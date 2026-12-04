@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v324 (owner: Android Auto): tells Android Auto that Liquid Dark is a music app it can show on the car screen. -->
+<automotiveApp>
+    <uses name="media"/>
+</automotiveApp>

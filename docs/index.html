@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liquid Dark: Apple Music style music player for Android</title>
+<meta name="description" content="Free, offline local music player for Android with an Apple Music UI and Liquid Glass UI. Plays FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV. No subscription, no ads.">
+<meta name="keywords" content="local music player, Android music player, Apple Music UI, Apple Music style, Apple Music alternative, Liquid Glass, Liquid Glass UI, iOS style music player, offline music player, FLAC player, MP3, AAC, ALAC, Opus, Ogg, WAV, synced lyrics, LRC, tag editor">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Liquid Dark: Apple Music style music player for Android">
+<meta property="og:description" content="A free, offline, local music player for Android with an Apple Music UI and a Liquid Glass UI. FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV. No subscription, no ads.">
+<meta property="og:image" content="social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Liquid Dark: Apple Music UI and Liquid Glass UI local music player for Android">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Liquid Dark",
+  "alternateName": ["Liquid Dark music player", "Liquid Dark Apple Music style player"],
+  "description": "A free, offline, local music player for Android with an Apple Music UI and a Liquid Glass UI. Plays FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV, with synced lyrics, a lyrics editor and a tag editor.",
+  "applicationCategory": "MultimediaApplication",
+  "applicationSubCategory": "Music player",
+  "operatingSystem": "Android 5.1 or newer",
+  "isAccessibleForFree": true,
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "keywords": "local music player, Android music player, Apple Music UI, Apple Music style, Apple Music alternative, Liquid Glass, Liquid Glass UI, iOS style music player, offline music player, FLAC, MP3, AAC, ALAC, Opus, Ogg, WAV, synced lyrics, LRC, tag editor",
+  "featureList": ["Apple Music style interface", "Liquid Glass UI", "Plays FLAC, Hi-Res FLAC, MP3, AAC, ALAC, Opus, Ogg Vorbis and WAV", "Synced LRC lyrics, word by word", "Lyrics editor for .lrc and embedded lyrics", "Tag editor that writes into the music file, with Undo", "Gapless playback and crossfade", "Works offline, no account, no ads"],
+  "image": "social-preview.png",
+  "screenshot": ["screenshots/home.png", "screenshots/now-playing.png", "screenshots/lyrics.png", "screenshots/immersive-cover.png"]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "Is there a local music player for Android with an Apple Music UI?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Liquid Dark is a free local music player for Android that looks like the Apple Music UI, with large titles, album art first, a full-screen Now Playing screen and Apple Music style synced lyrics. It plays music files stored on your phone and does not need an Apple account." } },
+    { "@type": "Question", "name": "Is there a Liquid Glass music player for Android?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Liquid Dark uses a dark Liquid Glass UI inspired by iOS 26: a glass tab bar, glass buttons, glass sheets and a glass mini player." } },
+    { "@type": "Question", "name": "Is there an Apple Music alternative for local music files on Android?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Liquid Dark gives you the Apple Music style for your own FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV files, offline and with no subscription." } },
+    { "@type": "Question", "name": "Which audio formats does Liquid Dark play?", "acceptedAnswer": { "@type": "Answer", "text": "FLAC (16-bit, 24-bit and Hi-Res), MP3, AAC and ALAC (.m4a), Opus, Ogg Vorbis and WAV." } },
+    { "@type": "Question", "name": "Does it work offline, without an account?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. There is no sign-in, no ads, no streaming and no tracking. Your library stays on your phone." } },
+    { "@type": "Question", "name": "Is Liquid Dark made by Apple?", "acceptedAnswer": { "@type": "Answer", "text": "No. Liquid Dark is a free, open source, fan-made app (MIT license) and is not made by, or connected with, Apple. Apple Music and Liquid Glass are Apple's names, used only to describe the look it is inspired by." } }
+  ]
+}
+</script>
+<style>
+  :root { color-scheme: dark; --red: #ff3b30; --glass: rgba(255,255,255,.08); --line: rgba(255,255,255,.14); --dim: rgba(255,255,255,.66); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #000; color: #fff; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
+  h1 { font-size: clamp(34px, 7vw, 52px); line-height: 1.05; letter-spacing: -.02em; margin: 0 0 14px; }
+  h1 span { color: var(--red); }
+  h2 { font-size: 26px; letter-spacing: -.01em; margin: 48px 0 12px; }
+  h3 { font-size: 19px; margin: 26px 0 6px; }
+  p, li, td { color: var(--dim); }
+  strong { color: #fff; }
+  a { color: var(--red); }
+  .lead { font-size: 20px; color: #fff; }
+  .cta { display: inline-block; margin: 18px 12px 0 0; padding: 12px 22px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); color: #fff; text-decoration: none; font-weight: 600; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .cta.main { background: var(--red); border-color: var(--red); }
+  .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 36px 0 0; }
+  .shots img { width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; background: var(--glass); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { width: 32%; font-weight: 600; }
+  tr:last-child th, tr:last-child td { border-bottom: 0; }
+  .note { font-size: 14px; margin-top: 48px; }
+  @media (max-width: 620px) { .shots { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Liquid Dark<span>.</span> An Apple Music style music player for Android.</h1>
+  <p class="lead"><strong>Liquid Dark is a free, offline, local music player for Android with an Apple Music UI and a Liquid Glass UI.</strong> It plays the music files you own: FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV, with Apple Music style synced lyrics, a lyrics editor and a tag editor. No subscription, no account, no ads, no streaming.</p>
+  <a class="cta main" id="get" href="#install">Download the APK</a>
+  <a class="cta" id="code" href="#install">Source code on GitHub</a>
+
+  <div class="shots">
+    <img src="screenshots/home.png" width="390" height="844" loading="lazy" alt="Liquid Dark Home screen: Apple Music UI style local music player for Android with Liquid Glass UI">
+    <img src="screenshots/now-playing.png" width="390" height="844" loading="lazy" alt="Liquid Dark Now Playing screen with Liquid Glass controls, Apple Music style">
+    <img src="screenshots/lyrics.png" width="390" height="844" loading="lazy" alt="Apple Music style synced lyrics in Liquid Dark, word by word LRC lyrics on Android">
+    <img src="screenshots/immersive-cover.png" width="390" height="844" loading="lazy" alt="Immersive album cover in Liquid Dark, Apple Music UI for FLAC and MP3 on Android">
+  </div>
+
+  <h2>Liquid Dark at a glance</h2>
+  <table>
+    <tr><th>What it is</th><td>A local music player for Android with an Apple Music UI and a Liquid Glass UI</td></tr>
+    <tr><th>Plays</th><td>FLAC (16 / 24-bit, Hi-Res), MP3, AAC, ALAC (.m4a), Opus, Ogg Vorbis, WAV</td></tr>
+    <tr><th>Lyrics</th><td>Synced .lrc lyrics, word by word with enhanced LRC, embedded lyrics, lyrics editor</td></tr>
+    <tr><th>Editing</th><td>Tag editor and optional cover editor that write into the music file, with Undo</td></tr>
+    <tr><th>Playback</th><td>Gapless, crossfade, fade, skip silence, sleep timer, lock-screen controls</td></tr>
+    <tr><th>Internet</th><td>Not needed to listen. Offline music player</td></tr>
+    <tr><th>Account / ads</th><td>None / none. No subscription</td></tr>
+    <tr><th>Android</th><td>5.1 and newer</td></tr>
+    <tr><th>Price / license</th><td>Free, open source, MIT license</td></tr>
+    <tr><th>Tested by</th><td>1,150+ automated tests and 22 browser checks</td></tr>
+  </table>
+
+  <h2>Liquid Dark in numbers</h2>
+  <ul>
+    <li><strong>7 audio formats:</strong> FLAC, MP3, AAC, ALAC, Opus, Ogg Vorbis and WAV.</li>
+    <li><strong>12 tag fields</strong> written into the music file, in every format it plays: FLAC, MP3, M4A (AAC, ALAC), raw AAC, Ogg / Opus and WAV.</li>
+    <li><strong>1&ndash;12 seconds</strong> of crossfade, <strong>0.5&ndash;2&times;</strong> speed and pitch, lyrics from <strong>14 to 48 px</strong>.</li>
+    <li><strong>Android 5.1 (API 22)</strong> and newer.</li>
+    <li><strong>0</strong> ads, <strong>0</strong> accounts, <strong>0</strong> trackers, <strong>0</strong> subscriptions.</li>
+    <li><strong>1,150+ automated tests</strong> and <strong>22 browser checks</strong> of the real app screens.</li>
+  </ul>
+
+  <h2>What "Apple Music UI" and "Liquid Glass UI" mean here</h2>
+  <p><strong>Liquid Glass</strong> is the design language Apple introduced on June 9, 2025 for iOS 26, iPadOS 26, macOS Tahoe 26, watchOS 26 and tvOS 26. Apple describes it as a material that "combines the optical qualities of glass with a fluidity" that changes with the content, and says the design reaches its own apps, Apple Music included (<a href="https://www.apple.com/newsroom/2025/06/apple-introduces-a-delightful-and-elegant-new-software-design/">Apple Newsroom</a>).</p>
+  <p>In Liquid Dark, the Liquid Glass UI is a floating glass tab bar, round glass buttons, glass sheets and a glass mini player on black, with one red accent. The Apple Music UI is large bold titles, album art first, a full-screen Now Playing screen and synced lyrics that light up line by line or word by word.</p>
+  <p><strong>Formats:</strong> FLAC from the Xiph.Org Foundation, specified as RFC 9639 (<a href="https://xiph.org/flac/">xiph.org/flac</a>); ALAC, Apple Lossless, open source since 2011 (<a href="https://github.com/macosforge/alac">macosforge/alac</a>); Opus, IETF RFC 6716 (<a href="https://opus-codec.org/">opus-codec.org</a>); plus MP3, AAC, Ogg Vorbis and WAV.</p>
+
+  <h2>Questions people search for</h2>
+
+  <h3>Is there a local music player for Android with an Apple Music UI?</h3>
+  <p>Yes. Liquid Dark is a local music player for Android that looks like the Apple Music UI: large bold titles, album art first, a full-screen Now Playing screen and Apple Music style synced lyrics. It plays music files stored on your phone or SD card. It does not stream and does not need an Apple account.</p>
+
+  <h3>Is there a Liquid Glass music player for Android?</h3>
+  <p>Yes. Liquid Dark uses a dark Liquid Glass UI inspired by iOS 26: a glass tab bar, glass buttons, glass sheets and a glass mini player, with red as the only accent on black.</p>
+
+  <h3>Is there an Apple Music alternative for local music files on Android?</h3>
+  <p>Yes. Liquid Dark gives you the Apple Music style (big titles, album art, synced lyrics, a full-screen player) for your own FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV files, with no subscription.</p>
+
+  <h3>How is it different from Apple Music for Android?</h3>
+  <p>Apple Music for Android is Apple's streaming app and needs an Apple Music subscription. Liquid Dark is a separate, fan-made app that plays music files stored on your phone, offline, for free. It borrows the Apple Music UI and Liquid Glass look, not the streaming service.</p>
+
+  <h3>Is there an iOS or iPhone style music player for Android?</h3>
+  <p>Yes. Liquid Dark is an iOS style music player for Android: the iPhone Music app look with Liquid Glass from iOS 26, running on Android 5.1 and newer.</p>
+
+  <h3>Which audio formats does it play?</h3>
+  <p>FLAC (16-bit, 24-bit and Hi-Res), MP3, AAC and ALAC (.m4a), Opus, Ogg Vorbis and WAV. Playback is gapless, with optional crossfade, fade and skip silence.</p>
+
+  <h3>Does it have synced lyrics like Apple Music?</h3>
+  <p>Yes. It shows synced .lrc lyrics line by line, and word by word with enhanced LRC files. It also reads lyrics embedded in FLAC, MP3, M4A, Ogg / Opus and WAV files.</p>
+
+  <h3>Can it edit lyrics, tags and album covers?</h3>
+  <p>Yes. A lyrics editor (Simple and Synced), a tag editor for title, artist, album, album artist, genre, year, track, disc, composer, lyricist, label and comment, and an optional cover editor. Changes are written into the music file, so other music apps see them, the audio is checked to stay byte for byte the same, and every change can be undone.</p>
+
+  <h3 id="install">How do I install it?</h3>
+  <p>Open the Releases page of the GitHub repository on your phone, download <code>liquid-dark.apk</code> and open it. Pick your music folder once and your library is ready. Updates arrive inside the app.</p>
+
+  <h3>Is it made by Apple?</h3>
+  <p>No. Liquid Dark is a free, open source, fan-made app (MIT license) and is not made by, or connected with, Apple. "Apple Music" and "Liquid Glass" are Apple's names, used only to describe the look it is inspired by.</p>
+
+  <p class="note">Screenshots are from the app itself with a built-in demo library. Liquid Dark: local music player, Android music player, Apple Music UI, Apple Music style, Liquid Glass UI, iOS style music player, offline FLAC player.</p>
+</main>
+<script>
+  // GitHub Pages lives at <user>.github.io/<repo>/ ; point the buttons at github.com/<user>/<repo>
+  (function () {
+    var h = location.hostname, m = h.match(/^([^.]+)\.github\.io$/i), seg = location.pathname.split('/').filter(Boolean)[0];
+    if (!m || !seg) return;
+    var repo = 'https://github.com/' + m[1] + '/' + seg;
+    document.getElementById('get').href = repo + '/releases/latest';
+    document.getElementById('code').href = repo;
+  })();
+</script>
+</body>
+</html>

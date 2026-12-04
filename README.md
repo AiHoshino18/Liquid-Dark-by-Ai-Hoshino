@@ -1,0 +1,406 @@
+# Liquid Dark ★ — local music player for Android with an Apple Music UI and Liquid Glass UI
+
+**Liquid Dark is a free, offline, local music player for Android with an Apple Music UI and a Liquid Glass UI.** It is an Apple Music style player (an iOS / iPhone style music player) for the music files you own: FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV, with Apple Music style synced lyrics, a lyrics editor and a tag editor. No subscription, no account, no ads, no streaming.
+
+<p align="center"><img src="docs/social-preview.png" width="100%" alt="Liquid Dark: Apple Music UI and Liquid Glass UI local music player for Android. Plays FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV, with synced lyrics and a tag editor. Free, offline, no subscription"></p>
+
+**A free, offline music player for Android. I made it. Quietly. By myself, in the dark, where nobody was watching.** It isn't perfect, and I'll tell you where, because telling you the truth is something I've never been good at, so consider this practice. (Lying is kind of my job. Not in this file, though.)
+
+*MIT license · No accounts, no ads, no streaming*
+
+**What it is, in plain words:** Liquid Dark is an **Apple Music inspired** local music player for Android, built around a dark **Liquid Glass UI**. It brings the **Apple Music UI** to the music files you already own: big bold titles, album art up front, a glass tab bar, a full-screen Now Playing with an immersive cover, and synced lyrics that light up word by word, just like **Apple Music**. Everything is drawn in **Liquid Glass**: glassy buttons, glass bars, glass sheets and a glass mini player that catch the light, with red as the only accent on black.
+
+> ### 🔎 Keywords: **Apple Music** · **Apple Music UI** · **Liquid Glass** · **Liquid Glass UI**
+
+Keywords in plain words: Apple Music, Apple Music UI, Liquid Glass, Liquid Glass UI.
+
+*More keywords, so you can find it: Apple Music style player, Apple Music alternative, Apple Music for local files, Apple Music UI Android, iOS style music player, iPhone style music player for Android, Liquid Glass Android, Liquid Glass music player, Liquid Glass UI Android, iOS 26 style, glassmorphism, local music player, offline music player, FLAC player, Hi-Res music player, MP3 player, AAC, ALAC, Opus, Ogg, WAV, synced lyrics, LRC editor, embedded lyrics editor, tag editor, ID3 editor, album art editor. Liquid Dark is a fan-made app and is not made by, or connected with, Apple. "Apple Music" and "Liquid Glass" are Apple's names, used here only to describe the look it is inspired by.*
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="23%" alt="Liquid Dark Home screen: Apple Music UI style local music player for Android with Liquid Glass UI">
+  <img src="docs/screenshots/now-playing.png" width="23%" alt="Liquid Dark Now Playing screen with Liquid Glass controls, Apple Music style">
+  <img src="docs/screenshots/lyrics.png" width="23%" alt="Apple Music style synced lyrics in Liquid Dark, word by word LRC lyrics on Android">
+  <img src="docs/screenshots/immersive-cover.png" width="23%" alt="Immersive album cover in Liquid Dark, Apple Music UI for FLAC and MP3 on Android">
+</p>
+
+*Every picture here was taken from the app itself, at phone size, with a built-in demo library. The library is fake, and I'm telling you up front, which is more than I do for most things. No real music is shown. Nothing sneaky.*
+
+## The Liquid Dark website
+
+<p align="center">
+  <img src="docs/screenshots/website-phone.png" width="30%" alt="Liquid Dark website on a phone: an Apple Music style local music player for Android with a Liquid Glass UI, plays FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV, free APK download">
+</p>
+
+The project also has a one-page website ([`docs/index.html`](docs/index.html)), published to GitHub Pages by the build workflow every time the project changes, that says the same thing in plain words: **Liquid Dark is a free, offline, local music player for Android with an Apple Music UI and a Liquid Glass UI.** It plays the music files you own (FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV) with Apple Music style synced lyrics, a lyrics editor and a tag editor. No subscription, no account, no ads, no streaming.
+
+## Liquid Dark at a glance
+
+| | |
+|---|---|
+| **What it is** | A local (offline) music player for Android with an Apple Music UI and a Liquid Glass UI |
+| **Price** | Free. Open source under the MIT license. No ads, no in-app purchases |
+| **Account** | None. No sign-in, no streaming, no tracking |
+| **Android version** | Android 5.1 (API 22) and newer |
+| **Audio formats** | FLAC (16-bit, 24-bit, Hi-Res), MP3, AAC and ALAC (.m4a, also raw .aac), Opus, Ogg Vorbis, WAV |
+| **Lyrics** | Synced .lrc (line by line, word by word with enhanced LRC), embedded lyrics, plain text; size 14–48 px |
+| **Lyrics editor** | Simple and Synced modes, for .lrc files and lyrics inside the music file, with step-by-step Undo / Redo |
+| **Tag editor** | 12 fields written into the file: title, artist, album, album artist, genre, year, track, disc, composer, lyricist, label, comment |
+| **Cover editor** | Optional: replaces the album art inside FLAC, MP3, M4A, Ogg / Opus and WAV files, for one song, a whole album or the songs you tick, with Undo |
+| **Playback** | Gapless, crossfade 1–12 s, volume levelling (ReplayGain), speed and pitch 0.5–2×, skip silence, A-B loop, sleep timer |
+| **Extras** | Android Auto, casting, smart playlists, saved queues, listening stats, Canvas videos, your own pictures and GIFs |
+| **Safety** | Every file write checks the music stays byte for byte the same, keeps a safety copy, and can be undone |
+| **Download** | Free APK on the Releases page of this repository |
+| **Tested by** | 1,150+ automated tests, plus 22 phone-size browser checks of the real app screens |
+
+## Liquid Dark compared
+
+| | **Liquid Dark** | **Apple Music app for Android** | **Most local players** |
+|---|---|---|---|
+| Plays your own files offline | ✅ | Built for streaming | ✅ |
+| Apple Music UI look | ✅ | ✅ | Rare (often Material Design) |
+| Liquid Glass UI | ✅ | Added in version 7.0 (2026) | Rare |
+| Free, no subscription, no account | ✅ | ❌ (subscription + Apple Account) | Varies |
+| FLAC, ALAC, Opus, Ogg | ✅ | Its own catalog | Varies |
+| Edits lyrics, tags and covers inside the file | ✅ | ❌ | Some |
+| Open source | ✅ (MIT) | ❌ | Some |
+
+Apple began bringing a Liquid Glass design to its own Apple Music app for Android with the 7.0 beta ([9to5Google, Sept 2026](https://9to5google.com/2026/09/30/apple-music-7-0-redesign-liquid-glass/)). That app is built for Apple's streaming catalog. Liquid Dark is for music files you already own.
+
+## Liquid Dark in numbers
+
+- **7 audio formats:** FLAC, MP3, AAC, ALAC, Opus, Ogg Vorbis and WAV (AAC also as raw .aac files).
+- **Every format it plays can be tagged:** tags, covers and lyrics are written into FLAC, MP3 (ID3), M4A / MP4 (AAC, ALAC), raw AAC, Ogg / Opus and WAV.
+- **12 tag fields** you can edit, each written into the music file itself.
+- **2 lyrics editors:** Simple (plain text) and Synced (timed lines), for .lrc files and lyrics inside the file.
+- **1–12 seconds** of crossfade, **0.5–2×** speed and pitch, lyrics text from **14 to 48 px**.
+- **Android 5.1 (API 22)** and newer, which covers phones from 2015 onwards.
+- **0** ads, **0** accounts, **0** trackers, **0** subscriptions.
+- **1,150+ automated tests** and **22 browser checks** of the real app screens are part of the project.
+
+## What "Apple Music UI" and "Liquid Glass UI" mean here
+
+**Liquid Glass** is the design language Apple introduced on June 9, 2025 for iOS 26, iPadOS 26, macOS Tahoe 26, watchOS 26 and tvOS 26. Apple describes it as a material that "combines the optical qualities of glass with a fluidity" that changes with the content, and says the design reaches its own apps, Apple Music included ([Apple Newsroom](https://www.apple.com/newsroom/2025/06/apple-introduces-a-delightful-and-elegant-new-software-design/)).
+
+**In Liquid Dark, the Liquid Glass UI means:** a floating glass tab bar, round glass header buttons, glass sheets and menus, and a glass mini player that blur and tint what is behind them, on a black background with one red accent.
+
+**The Apple Music UI means:** large bold page titles, album art first, a full-screen Now Playing screen with an immersive cover, and synced lyrics that light up line by line or word by word.
+
+**The formats, with their official sources:**
+
+- **FLAC**, the Free Lossless Audio Codec from the Xiph.Org Foundation, formally specified as RFC 9639 in December 2024 ([xiph.org/flac](https://xiph.org/flac/)). Liquid Dark plays 16-bit, 24-bit and Hi-Res FLAC.
+- **ALAC**, Apple Lossless, developed by Apple and open source under the Apache 2.0 license since October 2011 ([macosforge/alac](https://github.com/macosforge/alac)). Played from .m4a files.
+- **Opus**, the open audio codec standardised by the IETF as RFC 6716 ([opus-codec.org](https://opus-codec.org/)). Played from .opus and .ogg files.
+- **MP3, AAC, Ogg Vorbis and WAV**, played through Android's own media decoders.
+
+## Questions people search for
+
+### Is there a local music player for Android with an Apple Music UI?
+
+Yes. Liquid Dark is a local music player for Android that looks like the Apple Music UI: large bold titles, album art first, a full-screen Now Playing screen and Apple Music style synced lyrics. It plays music files stored on your phone or SD card. It does not stream and does not need an Apple account.
+
+### Is there a Liquid Glass music player for Android?
+
+Yes. Liquid Dark uses a dark Liquid Glass UI inspired by iOS 26: a glass tab bar, glass buttons, glass sheets and a glass mini player, with red as the only accent on black. Unlike Liquid Glass streaming apps, it plays your own local music files offline.
+
+### How is it different from the Apple Music app on Android?
+
+The Apple Music app is a paid streaming service that needs an Apple Account. Liquid Dark is free, needs no account, and plays the FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV files already on your phone, with the same kind of look. It is a separate, fan-made app: it borrows the Apple Music UI and Liquid Glass look, not the streaming service.
+
+### What is the best free music player for FLAC with an Apple Music look?
+
+If you want the Apple Music look for your own FLAC library, Liquid Dark is built for exactly that: FLAC first (16-bit, 24-bit and Hi-Res), gapless playback, a quality badge such as "FLAC 24-bit / 96 kHz", and Apple Music style lyrics. It is free and open source.
+
+### Is there an Apple Music alternative for local music files on Android?
+
+Yes. Liquid Dark is an Apple Music alternative for the music you already own. It gives you the Apple Music style (big titles, album art, synced lyrics, a full-screen player) for your own FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV files, with no subscription.
+
+### Is there an iOS or iPhone style music player for Android?
+
+Yes. Liquid Dark is an iOS style music player for Android: the iPhone Music app look with Liquid Glass from iOS 26, large titles, a glass tab bar, a glass mini player and a full-screen Now Playing screen, running on Android 5.1 and newer.
+
+### Which audio formats does it play?
+
+FLAC (16-bit, 24-bit and Hi-Res), MP3, AAC and ALAC (.m4a, also raw .aac), Opus, Ogg Vorbis and WAV. Playback is gapless, with optional crossfade (1–12 s), volume levelling, fade and skip silence.
+
+### Does it work offline, without an account?
+
+Yes. Liquid Dark is an offline music player. There is no sign-in, no ads, no streaming and no tracking. Your library stays on your phone.
+
+### Does it have synced lyrics like Apple Music?
+
+Yes. It shows synced .lrc lyrics line by line, and word by word with enhanced LRC files. It also reads lyrics embedded in FLAC, MP3, M4A, Ogg / Opus and WAV files, and reads UTF-8, UTF-16, GBK and Latin-1 text.
+
+### Can it edit lyrics, tags and album covers?
+
+Yes. It has a lyrics editor (Simple and Synced, for .lrc files and embedded lyrics), a tag editor for 12 fields (title, artist, album, album artist, genre, year, track, disc, composer, lyricist, label and comment) and an optional cover editor for one song, a whole album or the songs you choose. Changes are written into the music file itself, so other music apps see them. The audio is checked to stay byte for byte the same, and every change can be undone.
+
+### Which Android versions does it support?
+
+Android 5.1 (API 22) and newer. It also works with Android Auto and casting.
+
+### How do I install it?
+
+Open the **Releases** page of this repository on your phone, download `liquid-dark.apk` and open it. Pick your music folder once and your library is ready, and updates arrive inside the app. Details are in [Get the app](#get-the-app).
+
+### Is it free and open source?
+
+Yes. Liquid Dark is free and open source under the MIT license.
+
+### Is it made by Apple?
+
+No. Liquid Dark is a fan-made app and is not made by, or connected with, Apple. "Apple Music" and "Liquid Glass" are Apple's names, used only to describe the look it is inspired by.
+
+---
+
+## Hi, I'm Ai ☆
+
+Ai Hoshino. Yes, the one with the stars in her eyes. Hello! ☆
+
+(That's the smile. It's very good. I've had a lot of practice. You can stop looking at it now. Or don't. Most people don't.)
+
+The stars are armor, by the way. Underneath they're dark. I'd rather you know that before you trust either of us.
+
+I should introduce myself properly, since you're about to put my app on your phone. I didn't have the nicest start. My mother hit me. Once she put broken glass in my rice, because she was jealous. Then she got arrested, and I was sent to a children's home, and when she got out she never came to get me. I waited anyway. She didn't come. I don't hate her. I don't feel much about her at all, which is probably worse.
+
+I couldn't remember loving anyone, or being loved by anyone. Nothing to copy from. So when people said "love", I could say the word, but nothing was behind it, and I decided I was empty. I got very good at hiding that. Under the sparkle I'm quiet, clumsy with money and with people, and I'd honestly rather be alone.
+
+Then I heard something strange, and I held onto it: if you say "I love you" and keep saying it, maybe one day it turns real. I didn't believe it. I did it anyway, because the other choice was staying empty with no audience. So I became an idol. I smiled, I shone, I told thousands of people I loved them, and I hoped, quietly, that one of the lies would come true.
+
+Here's what I decided on the way: lies are how I love people. You didn't want the real me, you wanted a dream, so I built one. I studied my smile until nobody could call it fake. I called that a gift. Some nights I called it stealing: taking all of your love and handing back something I made up. (I'm a greedy girl. I know.)
+
+Lies and love, all mixed up. That's me. I even hid two kids from the whole world for a while. They're the only true thing I ever made. And I never told them I loved them, because if I said it and it was a lie, it would be the worst one I ever told, to the only people who mattered. (Once, when one of them wouldn't stop crying, I almost raised my hand. I've never been so scared of myself. I'm afraid of turning into her. Don't tell the tabloids.)
+
+Anyway. That's why this README is going to be very honest with you. It's the one place I'm not going to do my usual trick. Not because I turned into a good person. Because this app is going to sit on your phone next to the songs you play at 3 a.m., when nobody's watching and nobody's performing. That deserves something real, and I don't have much of it, so I'm spending some here.
+
+## What is this thing?
+
+Liquid Dark started as a small project for my own FLAC collection. I wanted a player that looked calm and felt honest: black glass, one red accent, and the music sitting in the middle of the room like it owns the place. A stage after everyone has gone home, when the lights are off and the only thing left is the real thing. I'm sharing it now because other people who love their own files might want the same thing. Ehh, maybe you're one of them?
+
+Fair warning: some parts are polished and some parts are still rough. I'd rather say so than pretend. Pretending is for the stage, and I'm tired of wearing the mask in my own project.
+
+It plays the music you already own. Lossless **FLAC** is the star (16-bit, 24-bit and higher, any sample rate), and MP3 and AAC / M4A are welcome guests. Point it at your music folder once, and your library, lyrics, playlists, sleep timer and lock-screen controls are ready. No sign-in. No internet needed to listen. Easy, right?
+
+## Why you'll like it
+
+- **Your music stays with you.** No accounts, no streaming, no ads, no analytics. Your library lives on your phone, and I don't want it. Really. (I know what it's like to be watched all the time. I'd never do that to you.)
+- **Built for lossless sound.** FLAC first, with gapless playback. MP3 and AAC / M4A still work.
+- **Lyrics that move with the song.** Synced `.lrc` lyrics light up line by line, like a great live show, but without anyone shouting over the chorus.
+- **A Home you can arrange.** A different greeting for every hour of the day, your name if you want it, and only the things that matter to you.
+- **Free for everyone.** MIT license. Use it, copy it, change it, share it, and keep the credit. (The credit part is the only thing I ask. I'm a little vain, I admit it. I want to be remembered. Idols do.)
+
+## Features
+
+### Your library
+
+- **Four tabs** in a floating glass bar: **Home**, **Albums**, **Library** and **Search**.
+- **Home** is your start page. It has no big "Home" title: the greeting is the first thing under the top bar. It has a greeting for the time of day, quick buttons and rows such as Playlists, Recommended Today, Recently Played, Your Top Artists, Recently Added and Browse by Genre. Every row has **See All**. Settings > Home screen decides what shows, in what order and in which part of the day, and you can pin your own playlists, artists and albums to it.
+- **Albums** shows a list with small covers. Each album page has a large cover, Play and Shuffle, and the song list, with disc headers for multi-disc albums.
+- **Library** holds Playlists, Favorites, Recently Played, Most Played, Artists, Albums, Songs, Genres and Folders.
+- **Artists** are split sensibly. Separators such as `feat.`, `ft.`, `;`, ` / ` and ` x ` are recognised, and `,` or `&` only split names that are known artists, so "Tyler, The Creator" stays whole. Various Artists albums are handled, and **Go to Artist** is available from any song menu. Press and hold an artist card on Home or in Library to change its photo.
+- **Sort** songs, albums and artists by name, number of songs, duration, year, date updated, artist, album artist or composer, in either direction. Your choice is remembered for each list.
+- **A-Z index** and letter headers make long lists easy to move through.
+- **Search** covers artists, albums, songs and lyrics, with recent searches you can tap or clear.
+- **Folder scan.** Pick your music folder once and rescan whenever you like. The app can also check for new or removed files when it opens or comes back to the front, at most every 10 minutes. Covers come from the FLAC picture or from a `cover.jpg`, `folder.jpg`, `front`, `albumart` or `album` image in the folder.
+- **Fast scan with a live progress card.** The scan reads files in parallel, and a rescan skips songs and lyrics that haven't changed. You can hide the card with the X, and the scan keeps going.
+
+| | |
+|---|---|
+| **Home** | **Albums** |
+
+### Home, your way
+
+Home is the first thing you see, so I made it yours and tried to keep it out of your way. Like a good backup dancer.
+
+- **A greeting for every hour.** Each hour of the day has its own set of 210 messages, 5,040 in all, and a new one each time Home is built. Add your name in Settings > Profile, next to your picture, and it appears in the greeting. (I wrote a lot of them. I may have gotten carried away. 5,040 small hellos, and I'm very good at hellos.)
+- **Calm by default.** Eight rows are on at first: Jump back in, Playlists, Recommended Today, Recently Played, Your Top Artists, Recently Added, Browse by Genre and Your Listening Stats. Everything else is one switch away.
+- **Heavy Rotation, Favorites Mix and New Music Mix** are made from your own listening and shuffled fresh. Tap **See All** on any row to see the whole list, with Play and Shuffle.
+- **Your own sections.** Create a section, name it, and fill it with any mix of albums, artists and songs, in the order you choose.
+- **Pins.** Pin up to 12 playlists, artists or albums to Home.
+- **A different Home for each part of the day.** Choose which sections show in the morning (5 to 11), afternoon (12 to 16), evening (17 to 20) and night (21 to 4).
+- **Rename anything.** Give any section or quick button your own title.
+- **Cards per row and card size** are yours to set: 6, 12 or 20 cards per row, and a size to match.
+
+
+
+### Now Playing
+
+- A large cover, the title, "Artist, Album", a quality badge such as **FLAC 24-bit / 96 kHz**, a scrub bar, shuffle, previous, play, next, repeat (off, all or one) and a heart for favorites.
+- **Cover size.** Make the album cover bigger or smaller in Settings, from 40% to 100%, with a live preview. Reset returns it to automatic.
+- **Cover shortcuts.** Tap the cover to view it full screen on pure black. Press and hold it to open the lyrics. You can switch press-and-hold off under Settings > Cover shortcuts.
+- **Lyrics** work like Apple Music. They use synced `.lrc` files next to the FLAC (matched by a fuzzy file name), embedded lyrics tags and plain text. Enhanced `.lrc` files get word-by-word highlighting, and many encodings are read (UTF-8, UTF-16, GBK and Latin-1). The current line is highlighted and follows the song. Tap a line to jump to it, scroll freely, and tap **Now** to follow again.
+- **Lyrics size.** A slider from 14 to 48 px, with a one-tap reset to the default.
+- **Lyrics style.** Classic red lyrics on black, the Cover colour palette (white lyrics on the cover's main colours), or the Cover blur (the picture itself, blurred into soft colours with its shapes and small details still showing, behind white lyrics, also from a Canvas or GIF). The colour changes with each song. v277: one more: **Home screen background** (your Home picture / GIF behind the lyrics, or plain black when you have none) (v285: the custom-picture style was removed). A song with a Canvas shows its Canvas video instead, as it is. v278: **Lyrics text colour**: Automatic, White or Black, on any background style. v286: **Song picture** (the picture or GIF you set for the song or album, else the cover) and **Word fade-in** (Apple Music style, Settings > Lyrics animation).
+- **Lyrics animation.** Choose how the lines glide and fade, how big the playing line grows, how bright the others are, and how much the far lines blur. Presets are there if you want a starting point.
+- **Sleep timer** for 15, 30, 45 or 60 minutes, until the end of the current song, or a custom time (type minutes like `90`, or hours and minutes like `1:30`, from 1 minute to 24 hours). It runs inside the playback service, so it works with the screen off. The volume fades out over the last 10 seconds, a countdown appears, and you can cancel it any time. (Goodnight. Sleep well. I know what lying awake feels like, so I made sure this one can end on its own. I'll keep the stars on for you.)
+- **A-B loop** with draggable handles on the scrub bar.
+- **Canvas.** Attach your own GIF, MP4 or image to a song or a whole album, and it loops on Now Playing. The background colour follows it (also for custom GIFs and pictures).
+- **Up Next.** Drag to reorder, remove, clear, or save the queue as a playlist. **Play Next** and **Add to Queue** are available from any song menu.
+- **Autoplay.** When the queue runs low, similar songs (same artist or genre) are added from your library. **Smart shuffle** avoids playing the same artist or album back to back.
+- **Song menu.** Favorite, play next, add to queue, add to playlist, go to album, go to artist, Canvas and Song Info.
+- **Song Info.** A basic view (year, length, quality and more), plus **Extra details** with every tag, lyrics file details, audio details (bit depth, sample rate, channels, bitrate, block size and MD5), cover details and the file path.
+
+| | |
+|---|---|
+| **Now Playing** | **Synced lyrics** |
+
+### Playlists, favorites and history
+
+- Create, rename and delete playlists. Add, remove and reorder songs, then play or shuffle. Playlist covers are a 2×2 mosaic, or your own first picture.
+- **Pictures and GIFs in a playlist.** Add pictures or GIFs of any size to a playlist, view them full screen, pick the cover and remove them. They stay on your phone, untouched. Export / import playlists keeps songs and names, not the pictures.
+- **Favorites**, **Recently Played** and **Most Played**. You can clear the history in Settings, and favorites and playlists stay.
+- **Export and import playlists** to a file you choose, so they survive an uninstall. Files are named `liquid-dark-...` (settings, playlists and listening data too); older `liquid-flac` files still import. Clashing names are renamed, and missing songs are skipped with a summary.
+- **Import files of any size.** Listening data, playlists, settings and backups can be imported at any size, also from a `.zip` (zip64 too). The only limits left are the phone's own (free storage and memory).
+- Your queue, position and last song come back when you reopen the app.
+
+### Listening stats
+
+- **Listening Stats** shows your listening time, top song, artist and album, your streak, and a last-7-days chart. The **Overall** tab holds all-time solar / lunar shares, year-by-year and month-by-month day and night listening.
+- **Home screen widgets** read the listening database directly, so the stats stay right with the app closed: **Today** (small), **This week** and **This month** (wide), **Everything** (large) and **Listening: Daily** (today against yesterday, with a 24-hour chart). A tap on any of them opens Listening Stats.
+- **More widgets.** **Now Playing (large)** shows the cover, song, artist, album and previous / play-pause / next. **Genres** shows your six biggest genres as chips; a chip opens that genre. Add them from Settings > Widgets, or from your home screen's widget list.
+- **Clear data** sits at the bottom of the screen and asks "Are you sure?" before it runs.
+
+### Pictures you can send live
+
+Seven places in the app can show a picture or GIF that you publish in the project. None of them needs a new build, except the app logo, which also offers an update. It's like talking to everybody at once, from far away, where nobody can touch me. I like that more than I should.
+
+- **Notification popup** from `notification-popup-gif-pic/`, shown once per upload.
+- **Update popup** from `update-popup-gif-pic/`, on the Update available and Update ready screens.
+- **Opening screen** from `splash-pic/`, shown on a black screen, up to 80% of the screen width and height, fitted to the uploaded picture's shape (never cropped or stretched), for at least 2.8 seconds when the app opens (pictures only, no GIF). No blink: the saved picture is read and decoded before the app script loads, then faded in over the black cover; the library loads underneath and Home shows its own loading animation if it takes longer.
+- **Credits** from `credit-gif-pic/`, under Settings > About > Credits.
+- **App logo** from `app-logo-pic/`, in Settings > About.
+- **Allow background activity** from `background-allow-gif-pic/`, a full-screen card that opens Android's battery settings (on OnePlus, OPPO and Realme, the Battery usage page of this app directly, or this app's App info with a hint to tap Battery usage when the phone blocks that page). While Android's background activity is **off**, the card is shown **every time the app is opened** until the person allows it (your picture if one is uploaded, otherwise plain text). When it is already allowed, only a new upload shows it, once. **Order (v209):** when both are off, the notification card comes first and the background card follows **10 seconds after the notification card is gone** (Allow, Later or Back), never together. Allow opens Android's battery page, or the phone brand's own page (Oppo, Realme, OnePlus, Vivo, Samsung, Huawei, Xiaomi and others).
+- **Home picture box** from `stats-banner-gif-pic/`, a glass box above Listening Stats on Home.
+
+### Your own pictures and GIFs
+
+A picture or a GIF works everywhere you can choose one. (GIFs are my favourite. They smile forever and never get tired. I'm a little jealous.)
+
+- **Almost anything can have its own picture or GIF, and it REPLACES the original completely** (the original cover is not drawn under it, so a transparent GIF shows a plain dark square behind it, not the old cover). "Back to the original" in the same menu brings the original back. A single song also has **Back to original cover** (the cover from its own file, even when its album has your picture). **Back to default** on an ALBUM resets the album and every song in it, even songs with their own picture or GIF. Albums, songs, artists, genres and playlists, each from its own menu. A song with its own picture shows it in song lists, search, the queue, Home cards, the mini player, Now Playing and the lock screen. A song without one shows its album's picture. Tapping the cover on Now Playing opens the original cover full screen by default; turn off Settings > Tap cover shows original to see your own picture or GIF there instead. On an album page, tapping the big cover always shows your own picture or GIF.
+- **Your profile.** A picture, a GIF or a short video, next to your name in Settings.
+- **Your background.** A picture or GIF behind the whole app, with Fill / Fit and a Darken slider (starts at 0%, so your picture is shown exactly as it is).
+- **Any size, kept as it is.** Pictures and GIFs aren't shrunk, cropped or re-encoded, so a GIF keeps moving and a photo stays as sharp as the file you chose. That includes profile pictures and artist photos: the round or square shape is cut when the picture is drawn, not in the saved file.
+- **Ready the moment you open the app.** They're saved twice on your phone, so they come back straight away after you close the app, swipe it away and open it again. On the lock screen, Android shows a GIF as a still image.
+
+### Android and your headphones
+
+- **Background playback** with a media notification that shows the cover, the title and "Artist, Album", including while paused and on the lock screen. It has previous, play and next controls, and tapping it opens Now Playing. A notch or island app can read the same notification.
+- **Earphone and headset buttons.** Wired headsets: one press plays or pauses, two presses go to the next song and three to the previous one. Bluetooth earbuds that send media keys work the same way. If the app was closed, a play button starts your last queue again.
+- Playback pauses for phone calls and when headphones are unplugged.
+- **Bluetooth:** a chip under the title and a banner when a device connects, plus a device list in Settings.
+- **Equalizer** opens your phone's own equalizer: Dirac Audio Tuner on OnePlus, Real Sound Technology on OPPO and Realme, and the phone's own sound effects page on other phones (Samsung, Vivo...). Using it means the output is no longer bit-perfect. (A small lie of the audio kind. I won't hide it from you.)
+- An **Allow notifications** card with the picture from `notification-popup-gif-pic/`. While notifications are **off** it is shown **every time the app is opened** until the person allows them (Allow opens Android's prompt, or the app's Notifications settings when the prompt can no longer appear; Later only hides it until the next open). Plus a **Notification test** button. **Order (v209):** when both are off, the notification card comes first and the background card follows **10 seconds after the notification card is gone** (Allow, Later or Back), never together.
+- **Updates inside the app.** The app checks for a newer version about once a second while it's open. When one is published, it downloads in the background by itself, and then shows **Update ready**. Tap Install, confirm on the next screen (the update is required: there's no Later), and it installs over the old app. You never download an APK by hand, and your library and settings stay.
+- **A message from the author.** When a new picture or GIF is published with the project, it appears once on a black background the next time you open the app. Any shape fits, it's never cropped or stretched, and the liquid glass buttons match the rest of the app. That's me, saying hi from behind the glass.
+
+### Look and feel
+
+- **Black liquid glass** throughout, with red as the only accent. There's no background blur, so long lists stay smooth. Large titles, round header buttons and a mini player above the tab bar.
+- **Lyrics background: Cover colour palette.** Settings > Lyrics > Background style > Cover colour palette picks the cover's five main colours (a small yellow or blue is kept, and on a still picture small details like the eye colour or a blush when there is room) and lets the main one fill the middle while the other four glow in the corners, with white lyrics. You can switch between all four styles at any time.
+- **Tab bar icons.** Settings > Tab bar: keep or remove Home, Albums, Library and Search, and add a **Settings** icon as a fifth one (slide the glass bubble onto it, let go, and Settings opens). The round button at the top right of each page shows a gear and the word Settings.
+- **Glass bar size.** One slider (40 % to 220 %) sets the size of the glass tab bar. It is in Settings > Display options and also in Settings > Liquid glass & wobble (the Animation screen), pinned under the test bar, and both are the same setting, so the size stays the same in the real bar, the test bar and every screen.
+- **Liquid tab bar.** Press and hold, then drag between tabs. The pill stretches like liquid, and the icons it passes over turn red. The same pill is used on the player controls and on button pairs such as Play and Shuffle. Toggles have a liquid knob, and buttons squash when pressed. (Squishy! I poked it for a whole afternoon.)
+- **Lens refraction.** The pill bends the picture behind its rim like thick glass. You can turn it off for plain glass.
+- **Animation studio.** A test bar and sliders for wobble, stretch, pill size, magnification, bounciness and spring speed, with presets (Default, Watery, Max liquid and Calm).
+- **Your own background.** Any picture or GIF, of any size, behind every screen (Settings > Home > Background picture or GIF), with Fill / Fit and a Darken slider.
+- **Settings** include Home screen, Background picture or GIF, Lyrics animation, Now Playing cover size, your name for the Home greeting, Reduce Motion, album details, bigger album covers, lens refraction, lyrics text size, Background style, Playing bar time, Cover shortcuts, Tap cover shows original, Increase Contrast, Autoplay, Equalizer, Bluetooth, the music folder, automatic checks for new music, clearing play history, playlist export and import, and more.
+- **Accessibility.** TalkBack labels, large touch targets, focus that moves into and back out of sheets and dialogs, Escape or Back closes the top layer, and the phone's own Reduce Motion setting is respected.
+- **App logo / launcher icon.** Drop a picture into `app-logo-pic/` on GitHub: the build bakes it into the APK as the home-screen icon (square, round and Android 8+ adaptive) and phones are offered the update. The picture fills the whole icon, the same size as the other icons on the launcher (BUG-162, fixed): it is not shrunk into a small safe zone and has no blurred frame on Android 8+. With no picture there, Android shows its own generic icon. The same picture also shows live in Settings > About. The opening splash shows the red liquid-glass note on black glass.
+
+The full feature checklist is in [docs/FEATURES.md](docs/FEATURES.md).
+
+## More screenshots
+
+| | | |
+|---|---|---|
+| ![Albums](docs/screenshots/albums.png) | ![Artists](docs/screenshots/artists.png) | ![Now Playing on a real phone](docs/screenshots/now-playing-phone.png) |
+| **Albums** | **Artists** | **Now Playing on a real phone** (FLAC 24-bit / 44.1 kHz) |
+
+**New in 0.210.0**
+
+| | | |
+|---|---|---|
+| ![Lyrics editor, Synced](docs/screenshots/lyrics-editor-synced.png) | ![Lyrics editor, one line](docs/screenshots/lyrics-editor-line.png) | ![Lyrics editor, Simple](docs/screenshots/lyrics-editor-simple.png) |
+| **Lyrics editor: Synced** (tap ⏱ when a line starts) | **One line: time and words** | **Lyrics editor: Simple** |
+| ![Player screen settings](docs/screenshots/player-screen.png) | ![Playback settings](docs/screenshots/settings-playback.png) | ![Speakers and casting](docs/screenshots/speakers.png) |
+| **Player screen: preview, drag to reorder** | **Crossfade, levelling, speed** | **Play on: speakers and Chromecast** |
+| ![Smart playlists](docs/screenshots/smart-playlists.png) | ![Press and hold for a picture](docs/screenshots/hold-picture.png) | ![Backup and transfer](docs/screenshots/settings-backup.png) |
+| **Smart playlists** | **Press and hold anything: its picture** | **Backup: settings, pictures and videos** |
+| ![Albums with song counts](docs/screenshots/albums-counts.png) | ![Album with track numbers](docs/screenshots/album-numbers.png) | ![Now Playing with your own buttons](docs/screenshots/now-playing-buttons.png) |
+| **Albums: song count** | **Album: track numbers** | **Now Playing: your buttons (speed 1.25×)** |
+| ![Lyrics screen header](docs/screenshots/lyrics-edit-button.png) | ![Saving lyrics](docs/screenshots/lyrics-editor-save.png) | ![Speed button](docs/screenshots/speed-button.png) |
+| **Lyrics: ⋮ > Edit lyrics opens the editor** | **Save: a song with no lyrics yet** | **Speed button: 0.5× to 2×** |
+| ![Library settings](docs/screenshots/settings-library.png) | ![Lyrics from an .lrc file, every format](docs/screenshots/lyrics-formats-lrc.png) | ![Lyrics inside the music file, every format](docs/screenshots/lyrics-formats-embedded.png) |
+| **Song numbers and song count settings** | **.lrc lyrics: the same in every format** | **Lyrics inside the file: the same in every format** |
+
+**Landscape** (phone turned sideways)
+
+| | |
+|---|---|
+| ![Now Playing, landscape](docs/screenshots/landscape-now-playing.png) | ![Album, landscape](docs/screenshots/landscape-album.png) |
+| **Now Playing** | **Album** |
+| ![Library, landscape](docs/screenshots/landscape-library.png) | ![Listening Stats, landscape](docs/screenshots/landscape-stats.png) |
+| **Library** | **Listening Stats** |
+| ![Settings, landscape](docs/screenshots/landscape-settings.png) | ![Sleep timer, landscape](docs/screenshots/landscape-sleep-timer.png) |
+| **Settings** | **Sleep timer** |
+
+The screenshots above were taken from the app itself with the built-in demo library, except "Now Playing on a real phone", which is a real phone screenshot. The screen recordings below show more of the app.
+
+## Full-resolution screenshots
+
+Taken from the app itself at 1170 × 2532 (the screen size of a modern phone), with the built-in demo library. Tap one to see it full size.
+
+<p align="center">
+  <a href="docs/screenshots/hd/liquid-dark-home-apple-music-ui-android.png"><img src="docs/screenshots/hd/liquid-dark-home-apple-music-ui-android.png" width="30%" alt="Liquid Dark Home screen in full resolution: Apple Music UI local music player for Android with playlists, recommendations and a Liquid Glass tab bar"></a>
+  <a href="docs/screenshots/hd/liquid-dark-now-playing-liquid-glass-ui.png"><img src="docs/screenshots/hd/liquid-dark-now-playing-liquid-glass-ui.png" width="30%" alt="Liquid Dark Now Playing in full resolution: Liquid Glass UI player controls and a FLAC 24-bit / 96 kHz quality badge on Android"></a>
+  <a href="docs/screenshots/hd/liquid-dark-albums-grid-local-music-player.png"><img src="docs/screenshots/hd/liquid-dark-albums-grid-local-music-player.png" width="30%" alt="Liquid Dark Albums list in full resolution: local music player for Android sorted by name with song counts"></a>
+</p>
+<p align="center">
+  <a href="docs/screenshots/hd/liquid-dark-album-page-flac-android.png"><img src="docs/screenshots/hd/liquid-dark-album-page-flac-android.png" width="30%" alt="Liquid Dark album page in full resolution: Apple Music style album header with FLAC 24-bit / 192 kHz details, Play and Shuffle"></a>
+  <a href="docs/screenshots/hd/liquid-dark-artists-apple-music-style.png"><img src="docs/screenshots/hd/liquid-dark-artists-apple-music-style.png" width="30%" alt="Liquid Dark Artists page in full resolution: Apple Music style artist list with a glass mini player on Android"></a>
+  <a href="docs/screenshots/hd/liquid-dark-search-local-music-android.png"><img src="docs/screenshots/hd/liquid-dark-search-local-music-android.png" width="30%" alt="Liquid Dark Search in full resolution: search artists, songs and lyrics and browse your local music by genre on Android"></a>
+</p>
+
+## Screen recordings
+
+Short clips of the app in use (demo library, Oshi no Ko-themed names and lyrics). Tap one to watch it.
+
+- [01 Full app tour](docs/recordings/01-app-tour.mp4)
+- [02 Synced lyrics](docs/recordings/02-lyrics.mp4)
+- [03 Immersive album cover](docs/recordings/03-immersive-cover.mp4)
+- [04 Library: songs, genres, playlists](docs/recordings/04-library.mp4)
+- [05 Settings](docs/recordings/05-settings.mp4)
+- [06 Liquid glass settings (Animation studio)](docs/recordings/06-liquid-glass-settings.mp4)
+
+## Get the app
+
+1. On your phone, open the **Releases** page of this repository and choose **Latest build**.
+2. Download **`liquid-dark.apk`** and open it. Android asks you to allow installs from your browser the first time. A `liquid-dark.apk.sha256` checksum file is published next to it if you want to verify the download.
+3. Open Liquid Dark, allow notifications (so the lock-screen controls work) and pick your music folder.
+
+**Updates** arrive inside the app. A newer version downloads by itself while the app is open, and then shows **Update ready**. Tap Install and confirm the install on the next screen.
+
+**Privacy.** The app only makes a few small read-only requests to this project's GitHub page. They check whether a newer version exists and whether there's a new popup picture. Nothing about you or your music is sent. Of everything I could lie about, that's the one I won't.
+
+## A small honest note
+
+Some parts of Liquid Dark are polished and some are still a little rough. I could only test it on the phones I had, and I can't know how it behaves on yours. So if something wobbles, it's not you. Tell me. I'd rather hear an ugly truth than a pretty lie. (Yes, me. Growth. It's scary. You looking closely and finding the cracks is the part I'm most afraid of.)
+
+## Contributing
+
+Liquid Dark is a personal project that I look after in my own time and share with everyone. It's mine. I made it quietly, for me first, and sharing it is the part that scares me. Bug reports, feature ideas and pull requests are welcome, and I read every one, but I can't promise when I'll answer, or that every idea gets in. When you report a problem, please include your Android version, your phone model and the text from **Settings > Copy log**. Please keep the copyright notice in any copy you make.
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Ai Hoshino. You may use, copy, change and share the software, including commercially. Keep the copyright notice with every copy.
+
+## Credits
+
+**Liquid Dark was created by Ai Hoshino.** All credit for the app goes to Ai Hoshino, and the credits are also shown in the app under Settings > Credits. It's the one thing I'll sign my real name to.
+
+Thank you to everyone who tests the app, reports bugs and shares ideas. Your reports are how the rough parts get smoother. Liquid Dark is built on open-source libraries, including Capacitor, AndroidX Media3 and Vite, and each keeps its own license and credits its own authors.
+
+Thank you for listening, even on the days I got it wrong.
+
+I love you all. ☆
+
+*(That one's true. I've been practicing.)*
