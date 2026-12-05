@@ -2626,12 +2626,18 @@ async function relinkSaved() {
   try {
     if (!tracks.length) return;
     const keys = cleanKeys(await store.get(IDKEYS_FILE).catch(() => null));
-    const r = relinkIds({ favs, stats, playlists: savablePlaylists(), keys, pics: Object.keys(spMap()) }, tracks);
+    const lyIds = [...Object.keys(lySrcAll()), ...Object.keys(lrcPins())];   // v383: the per-song lyrics choice (LRC file / Embedded lyrics) and a chosen .lrc follow the song too
+    const r = relinkIds({ favs, stats, playlists: savablePlaylists(), keys, pics: [...Object.keys(spMap()), ...lyIds] }, tracks);
     if (r.favsChanged) { favs = r.favs; saveUser(FAV_FILE, favs).catch(() => logLine('W', 'relink: could not save favorites')); }
     if (r.statsChanged) { stats = r.stats; saveUser(STATS_FILE, stats).catch(() => logLine('W', 'relink: could not save stats')); }
     if (r.playlistsChanged) { setPlaylists(r.playlists); savePl(); }
     if (r.keysChanged) store.set(IDKEYS_FILE, r.keys).catch(() => logLine('W', 'relink: could not save id keys'));
-    if (r.picMoves.length) await movePics(r.picMoves);
+    if (r.picMoves.length) {
+      const ls = { ...lySrcAll() }, lp = { ...lrcPins() }; let lc = false, pc = false;
+      for (const [from, to] of r.picMoves) { if (ls[from] && !ls[to]) { ls[to] = ls[from]; delete ls[from]; lc = true; } if (lp[from] && !lp[to]) { lp[to] = lp[from]; delete lp[from]; pc = true; } }
+      if (lc) lsSet('lf.lysrc', ls); if (pc) lsSet('lf.lrcpin', lp);
+      await movePics(r.picMoves);
+    }
     if (r.moved) { logLine('I', 'relink: ' + r.moved + ' saved song(s) matched to their new ids by path'); refreshHome(); }
   } catch (e) { logLine('W', 'relink failed:', e && e.message || e); }
 }
@@ -2942,14 +2948,17 @@ async function coverUndo(items) {
    (lf.mylyrics) and their "in the app" Previous versions are removed once, at start. */
 try { localStorage.removeItem('lf.mylyrics'); } catch {}
 try { const h = lsGet('lf.lyhist', {}); if (h && typeof h === 'object') { let ch = false; for (const k of Object.keys(h)) { if (!Array.isArray(h[k])) continue; const f = h[k].filter(e => !(e && /in the app/.test(e.label || ''))); if (f.length !== h[k].length) { ch = true; if (f.length) h[k] = f; else delete h[k]; } } if (ch) lsSet('lf.lyhist', h); } } catch {}
-/* v379: per song, where the lyrics screen reads from: 'lrc' (the .lrc file), 'embedded' (inside the music file); none = automatic (.lrc first). lf.lysrc { id: 'lrc' | 'embedded' } */
+/* v379: per song, where the lyrics screen reads from: 'lrc' (the .lrc file), 'embedded' (inside the music file); none = whatever the song has (.lrc first). lf.lysrc { id: 'lrc' | 'embedded' }
+   v382 (owner): only these two are offered (no "Automatic" row); a song nobody chose for simply shows what it has. */
 const lySrcAll = () => { const v = lsGet('lf.lysrc', {}); return v && typeof v === 'object' ? v : {}; };
 const lySrcOf = t => (t && lySrcAll()[t.id]) || '';
 function lySrcSet(t, v) { const m = { ...lySrcAll() }; if (v === 'lrc' || v === 'embedded') m[t.id] = v; else delete m[t.id]; lsSet('lf.lysrc', m); }
-/* v379: the lyrics the lyrics screen shows: the chosen place, else automatic (the .lrc file, else the lyrics inside the music file, else the other copy of the same song) */
+/* v379: the lyrics the lyrics screen shows. v382 (owner: "if the user chooses LRC or embedded for a song, remember it; even if it is empty, show that: No lyrics"):
+   a CHOSEN place is used alone, never another one (empty or missing = No lyrics). Nothing chosen = whatever the song has (the .lrc file, else the lyrics inside
+   the music file, else the other copy of the same song). */
 async function lyricsOf(t) {
   const want = lySrcOf(t);
-  if (want) { try { const r = await Native.getLyrics(t, want); if (r && r.text && r.text.trim()) return r; } catch {} }
+  if (want) { try { const r = await Native.getLyrics(t, want); return { text: r && r.from === want ? r.text || '' : '', from: want, ...(r && r.lrc ? { lrc: r.lrc } : {}) }; } catch { return { text: '', from: want }; } }
   return Native.getLyrics(t);
 }
 /* v379: the .lrc text, the embedded text, and the .lrc files that belong to the song, read FRESH from the phone (nothing remembered is trusted) */
@@ -3117,8 +3126,13 @@ const lytBanner = t => { const s = lytSource(t), pin = lrcPinOf(t);
   const info = isLrc ? (lyt.lrcUri ? `Editing <b>${escH(lrcName({ lrc: lyt.lrcUri }))}</b> on your phone${others ? ` · ${others + 1} LRC files belong to this song` : ''}` : lyt.lrcGone ? `<b>${escH(lyt.lrcGone)}</b> is no longer on your phone (deleted in the Files app?): ✓ makes a new LRC file` : 'No .lrc file for this song yet: type or paste the lyrics, ✓ makes one')
     : lytCanEmbed(t) ? (s ? `Editing the lyrics inside <b>${escH(s.name)}</b> on your phone` : `No lyrics embedded in this file yet: type or paste them, ✓ writes them inside <b>${escH(songFile(t))}</b>`) : lyt.song === false ? 'The music file is no longer on your phone: rescan the library' : `${escH(songFile(t))} can not hold lyrics inside it: use the LRC file`;
   const delOk = isLrc ? !!lyt.lrcUri : !!(lyt.embText.trim() && lytCanEmbed(t));
-  return `<div class="lyedfile" data-src="${s ? s.kind : isLrc && lyt.lrcGone ? 'gone' : 'none'}"><div class="lyedplaces">${tab('lrc', 'LRC file', lrcState)}${tab('embed', 'Inside the music file', embState)}</div>
-    <span>${info}</span><small class="lyedwhat">${what}</small><span class="lyedpick">${isLrc ? `<button class="chip" data-act="lyt-lrcchoose">Choose LRC file…</button>` : ''}${delOk ? `<button class="chip lyeddanger" data-act="lyt-fdel">${isLrc ? 'Delete this .lrc file' : 'Remove these lyrics from the music file'}</button>` : ''}</span></div>`; };
+  /* v382 (owner: "make Delete LRC file and Remove lyrics from the music file bigger, better and more accessible; choosing a specific .lrc a bit hidden"):
+     a full-width red Delete / Remove button with an icon and what it does; "Choose a specific LRC file…" sits behind "More…" (LRC file only). */
+  const delName = isLrc ? escH(lrcName({ lrc: lyt.lrcUri }) || 'the .lrc file') : escH(songFile(t) || 'the music file');
+  const delBtn = delOk ? `<button class="lyedbigdel" data-act="lyt-fdel" aria-label="${isLrc ? `Delete the LRC file ${delName}` : `Remove the lyrics from the music file ${delName}`}">${I.trash}<span><b>${isLrc ? 'Delete this LRC file' : 'Remove lyrics from the music file'}</b><small>${isLrc ? `${delName} is deleted from your phone` : `The music and other tags in ${delName} stay`} · asks first</small></span></button>` : '';
+  const more = isLrc ? `<button class="lyedmorebtn" data-act="lyt-more" aria-expanded="${!!lyt.more}" aria-controls="lyedmorebox">${lyt.more ? 'Fewer options' : 'More…'}</button><div class="lyedmorebox" id="lyedmorebox"${lyt.more ? '' : ' hidden'}><button class="row" data-act="lyt-lrcchoose"><span class="meta blk"><b>Choose a specific LRC file…</b><span>For a song with more than one .lrc, or one the app matched wrong. The app remembers it.</span></span></button></div>` : '';
+  return `<div class="lyedfile" data-src="${s ? s.kind : isLrc && lyt.lrcGone ? 'gone' : 'none'}"><div class="lyedplaces">${tab('lrc', 'LRC file', lrcState)}${tab('embed', 'Embedded lyrics', embState)}</div>
+    <span>${info}</span><small class="lyedwhat">${what}</small>${delBtn}${more}</div>`; };
 const lrcName = t => { const s = decodeURIComponent(String((t && t.lrc) || '')).split('?')[0]; return s ? s.split(/[\/:]/).pop() : ''; };   // v335: the .lrc file's own name, for the buttons
 const lytKB = n => !n ? '' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const lytWhen = m => { try { return m ? new Date(m).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; } catch { return ''; } };
@@ -3131,7 +3145,7 @@ function lytSaveNow() {
 }
 /* v379 (owner: "allow them to choose a specific lrc file; make sure the app doesn't forget"): which .lrc belongs to this song. The files that belong to it
    (its own folder, same version, never another song's), a new one named exactly like the song (in the editor), or any .lrc from the Files app. The choice is
-   remembered (lf.lrcpin) until "Let the app choose". Opened from the editor (LRC file) and from ⋯ > Lyrics from… (when LRC file is chosen). */
+   remembered (lf.lrcpin) until "Forget the file I chose". Opened from the editor (LRC file > More…) and from ⋯ > Lyrics… > More options. */
 let lrcChoose = null;   // { tid, files, inEd }
 async function lrcChooseSheet(t, inEd) {
   if (!t) return; const pin = lrcPinOf(t);
@@ -3145,17 +3159,17 @@ async function lrcChooseSheet(t, inEd) {
     ${files.length ? files.map((f, i) => row('lrcc-use', (f.uri === cur ? '✓ ' : '') + escH(f.name), (f.uri === cur ? 'In use' + (pin === f.uri ? ' (you chose it)' : '') : 'Use this file') + (fmeta(f) ? ' · ' + fmeta(f) : ''), i, f.uri === cur)).join('') : '<p class="lyednote">No .lrc file belongs to this song yet.</p>'}
     ${inEd && !exact ? row('lrcc-new', 'Make a new LRC file', `Named ${escH(lytExactName(t))}, next to the song. ✓ in the editor creates it.`, null, !cur) : ''}
     ${row('lrcc-pick', 'Choose from the Files app…', 'Any .lrc on your phone. The app remembers it for this song.')}
-    ${pin ? row('lrcc-auto', 'Let the app choose', 'Forget the file you chose: the app finds the .lrc by itself again (usually right).') : ''}
+    ${pin ? row('lrcc-auto', 'Forget the file I chose', 'The song uses the .lrc that belongs to it again (the one next to it, named like the song).') : ''}
     <div class="actions"><button data-act="sheet-close">Close</button></div>`);
 }
 async function lrcChooseDo(act, i) {
   const c = lrcChoose, t = c && tracks.find(x => x.id === c.tid); if (!t) return closeSheet();
   const ed = c.inEd && lyt && lyt.tid === t.id;
   if (act === 'lrcc-pick') { if (ed) return lytPickFile(false); closeSheet(); return Native.pickLrc({ uri: t.uri }).then(p => { if (p && p.uri) { lrcPinSet(t, p.uri, p.name || ''); lySrcSet(t, 'lrc'); toast(`${p.name || 'That file'} is now this song's LRC file`); const cu = Native.current(); if (cu && cu.id === t.id && $('#lyr.open')) lyricsLoad(); } }).catch(e => { if (!/cancel/i.test(String(e && e.message || e))) toast('Could not open that file: ' + fileErr(e && e.message || e)); }); }
-  if (act === 'lrcc-auto') { lrcPinSet(t, ''); closeSheet(); toast('The app chooses the .lrc file for this song again'); if (ed) return lyTimeOpen(t, lyt.from, 'lrc'); const cu = Native.current(); if (cu && cu.id === t.id && $('#lyr.open')) lyricsLoad(); return; }
+  if (act === 'lrcc-auto') { lrcPinSet(t, ''); closeSheet(); toast('This song uses its own .lrc file again'); if (ed) return lyTimeOpen(t, lyt.from, 'lrc'); const cu = Native.current(); if (cu && cu.id === t.id && $('#lyr.open')) lyricsLoad(); return; }
   if (act === 'lrcc-new') { if (!ed) return closeSheet(); closeSheet(); lytSnap(); lyt.lrcUri = ''; lyt.lrcGone = ''; lyt.place = 'lrc'; lyt.src = 'New lyrics for ' + lytExactName(t); renderSub(true); return toast(`✓ makes ${lytExactName(t)}. Type or paste the lyrics first`, 3200); }
   const f = (c.files || [])[+i]; if (!f) return closeSheet();
-  lrcPinSet(t, f.uri, f.name || ''); closeSheet();
+  lrcPinSet(t, f.uri, f.name || ''); closeSheet(); if (!ed) lySrcSet(t, 'lrc');   // v382: choosing a specific .lrc (Lyrics > More options) also chooses "LRC file"
   if (ed) { let txt = ''; try { const r = await Native.getLyrics({ uri: t.uri, lrc: f.uri }, 'lrc'); txt = r && r.from === 'lrc' ? r.text || '' : ''; } catch {}
     lytSnap(); lyt.lrcUri = f.uri; lyt.lrcText = txt; lyt.lrcGone = ''; lyt.place = 'lrc'; lyt.src = lytSrcLabel(t); lyTimeLoad(txt); lyt.base = txt; lyt.dirty = false; lytSnap(); renderSub(true); }
   toast(`${f.name} is now this song's LRC file`); const cu = Native.current(); if (!ed && cu && cu.id === t.id && $('#lyr.open')) lyricsLoad();
@@ -3167,7 +3181,7 @@ async function lyTimeCommit(toFile) {
   if (!lyt || lyt.busy) return; const t = tracks.find(x => x.id === lyt.tid); if (!t) return closeSheet();
   const note = s => s;
   const a = trackAlbum(t); let text = lytText().trim(); if (/^\s*\[\d/m.test(text) && !/^\[ti:/im.test(text)) text = `[ti:${unescHtml(t.title)}]\n[ar:${unescHtml(t.trackArtist || a.artist)}]\n` + text;   // v325: the text exactly as edited (word timings kept); a timed file gets a title / artist header
-  if (!text.trim()) return toast('There are no words to save');
+  const empty = !text.trim();   // v382 (owner): an EMPTY .lrc file, or empty lyrics inside the music file, can be saved too (Undo brings the old words back)
   const embed = toFile === 'embed', fresh = toFile === 'new', chosen = toFile && typeof toFile === 'object' ? toFile.lrc || '' : '';
   if (embed && !lytCanEmbed(t)) return toast(lyt.song === false ? 'The music file is no longer on your phone. Rescan the library' : 'This music file can not hold lyrics');
   let lu = embed || fresh ? '' : (chosen || lyt.lrcUri || ''); if (toFile === true && (!lu || lyt.lrcGone)) { lu = ''; }
@@ -3181,7 +3195,7 @@ async function lyTimeCommit(toFile) {
   if (prev && prev.trim() !== text.trim()) lyHistAdd(t.id, prev, embed ? 'The lyrics inside the music file before your edit' : 'The .lrc file before your edit');
   closeSheet(); lyt.busy = true;
   let gone = '';   // v378: the .lrc vanished (deleted in the Files app) between opening and saving: a new one is made instead
-  const write = nw => embed ? Native.writeTags({ uri: t.uri, lyrics: text, id: t.id }) : Native.writeLrc(nw ? { uri: t.uri, lrc: '', text, fresh: true } : { uri: t.uri, lrc: lu, text });   // v339: id = the playing song is reloaded when its audio had to move
+  const write = nw => embed ? Native.writeTags({ uri: t.uri, lyrics: text, id: t.id, ...(empty ? { emptyLyrics: true } : {}) }) : Native.writeLrc(nw ? { uri: t.uri, lrc: '', text, fresh: true } : { uri: t.uri, lrc: lu, text });   // v339: id = the playing song is reloaded when its audio had to move
   const go = (nw = fresh || !lu) => write(nw && !embed).then(r => {
     lyt.busy = false;
     if (!embed) {
@@ -3195,7 +3209,8 @@ async function lyTimeCommit(toFile) {
     const newFile = !embed && nw && (!prevUri || !!gone);   // gone: the old file vanished, so this one is brand-new (Undo deletes it)
     const done = embed ? (prev.trim() ? `The lyrics inside ${songFile(t) || 'the music file'} were overwritten` : `The lyrics were written inside ${songFile(t) || 'the music file'}`)
       : newFile ? `${gone ? gone + ' was gone, so a' : 'A'} new LRC file was made next to the song: ${(r && r.name) || lytExactName(t)}` : `${(r && r.name) || lrcName({ lrc: lu || prevUri }) || 'The LRC file'} was overwritten`;
-    toastUndo(note(done), () => lytUndoSave(t, { embed, lrc: (r && r.lrc) || lu, prev, newFile }));
+    const doneE = !empty ? done : embed ? `Empty lyrics were saved inside ${songFile(t) || 'the music file'}` : newFile ? `An empty LRC file was made next to the song: ${(r && r.name) || lytExactName(t)}` : `${(r && r.name) || lrcName({ lrc: lu || prevUri }) || 'The LRC file'} was saved empty`;   // v382
+    toastUndo(note(doneE), () => lytUndoSave(t, { embed, lrc: (r && r.lrc) || lu, prev, newFile }));
   }).catch(e => {
     const m = String(e && e.message || e);
     if (/lrc-missing/.test(m) && !embed && lu) {   // v378 (owner): "it can't overwrite something which doesn't even exist": make a new .lrc instead of failing
@@ -3211,7 +3226,7 @@ async function lyTimeCommit(toFile) {
 function lytUndoSave(t, u) {
   const back = txt => { if (lyt && lyt.tid === t.id) { if (u.embed) lyt.embText = txt; else lyt.lrcText = txt; lySearchNow(t); lyt.base = txt; lyTimeLoad(txt); lyt.dirty = false; lytU.last = txt; lyt.src = lytSrcLabel(t); renderSub(true); } };
   if (!u.embed && u.newFile) return Native.deleteLrc({ lrc: u.lrc }).then(() => { if (t.lrc === u.lrc) t.lrc = ''; if (lyt && lyt.tid === t.id) { lyt.lrcUri = ''; lyt.lrcText = ''; lyt.lrcFiles = (lyt.lrcFiles || []).filter(f => f.uri !== u.lrc); } back(''); toast('Undone: the new .lrc file was deleted'); }).catch(e => toast('Could not undo: ' + fileErr(e && e.message || e)));
-  const w = u.embed ? Native.writeTags({ uri: t.uri, lyrics: u.prev || '', id: t.id }) : Native.writeLrc({ uri: t.uri, lrc: u.lrc, text: u.prev || ' ' });
+  const w = u.embed ? Native.writeTags({ uri: t.uri, lyrics: u.prev || '', id: t.id }) : Native.writeLrc({ uri: t.uri, lrc: u.lrc, text: u.prev || '' });
   w.then(() => { back(u.prev || ''); toast(u.embed ? `Undone: ${songFile(t)} has its old lyrics again` : `Undone: ${lrcName({ lrc: u.lrc }) || 'the .lrc file'} has its old text again`); }).catch(e => toast('Could not undo: ' + fileErr(e && e.message || e)));
 }
 /* v379 (owner): "delete .lrc files and the lyrics inside the music file too". Asked first; the text is kept under Previous versions for 24 hours. */
@@ -3257,27 +3272,34 @@ function speakerSheet() {
     ${Native.castState && Native.castState().on ? '<button class="row" data-act="spk-stop"><span class="lbl" style="font-size:1.0625rem;color:var(--accent)">Stop casting</span></button>' : ''}
     <div class="actions"><button data-act="sheet-close">Close</button></div>`);
 }
-/* v379 (owner: "an option to switch between embedded lyrics and lrc files while a song is playing, in the 3 dots menu"): where the lyrics screen reads
-   this song's lyrics: Automatic (.lrc file first, else inside the music file), the .lrc file, or inside the music file. Both are read fresh from the phone. */
+/* v379 (owner: "an option to switch between embedded lyrics and lrc files while a song is playing, in the 3 dots menu").
+   v382 (owner: "only two options, LRC file and embedded lyrics; no Automatic; remember the choice; choosing a specific .lrc should be a bit hidden"):
+   two big choices. Nothing chosen = neither is marked (the song shows whatever it has). A choice is remembered for the song and is used even when that place is
+   empty (the lyrics screen then says No lyrics), also after the app is closed, until another choice is made. "More options" holds ONLY "Choose a specific LRC file…"
+   (that also chooses LRC file). v383 (owner: "keep editing in editing and the form in the form"): no edit button here; ⋯ > Edit lyrics… opens the editor with
+   both places (LRC file and Embedded lyrics) and the Delete / Remove buttons. Both are read fresh from the phone. */
 async function lySrcSheet(t) {
   if (!t) return; const id = t.id, cur = lySrcOf(t);
-  $('#sheet').innerHTML = sheetHtml(`<b>Lyrics from…</b><p>${t.title}</p><div class="empty">Looking at the files…</div>`);
+  $('#sheet').innerHTML = sheetHtml(`<b>Choose lyrics from</b><p>${t.title}</p><div class="empty">Looking at the files…</div>`);
   const sc = await lyScan(t); if (!$('#sheet .sheetbox') || menuTid !== id) return;
   const lines = x => x.split('\n').filter(l => l.trim() && !/^\[(ar|ti|al|by|offset|length|re|ve):/i.test(l.trim())).length;
-  const row = (v, b, sub, ok) => `<button class="row${cur === v ? ' lyedhot' : ''}" data-act="lysrc-set" data-id="${id}" data-v="${v}"${ok ? '' : ' disabled aria-disabled="true"'}><span class="meta blk"><b>${cur === v ? '✓ ' : ''}${b}</b><span>${sub}</span></span></button>`;
-  $('#sheet').innerHTML = sheetHtml(`<b>Lyrics from…</b><p>${t.title}</p>
-    ${row('', 'Automatic', 'The .lrc file when the song has one, else the lyrics inside the music file.', true)}
-    ${row('lrc', 'LRC file', sc.lrcText.trim() ? `${escH(lrcName({ lrc: sc.lrcUri }))} · ${pl(lines(sc.lrcText), 'line')}` : sc.gone ? `${escH(sc.gone)} is no longer on your phone` : 'This song has no .lrc file', !!sc.lrcText.trim())}
-    ${row('embedded', 'Inside the music file', sc.embText.trim() ? `${escH(songFile(t))} · ${pl(lines(sc.embText), 'line')}` : sc.song === false ? 'The music file is no longer on your phone' : `No lyrics inside ${escH(songFile(t))}`, !!sc.embText.trim())}
-    <button class="row" data-act="lysrc-lrc" data-id="${id}"${cur === 'lrc' ? '' : ' disabled aria-disabled="true"'}><span class="meta blk"><b>Choose which LRC file…</b><span>${cur === 'lrc' ? 'For the rare song where the app picked the wrong .lrc. The app remembers your choice.' : 'Choose “LRC file” above first'}</span></span></button>
-    <p class="lyednote">To make or change either one: ⋯ > Edit lyrics…</p><div class="actions"><button data-act="sheet-close">Close</button></div>`);
+  const opt = (v, icon, b, sub) => `<button class="lysrcopt${cur === v ? ' on' : ''}" data-act="lysrc-set" data-id="${id}" data-v="${v}" role="radio" aria-checked="${cur === v}"><span class="lysrcic" aria-hidden="true">${icon}</span><span class="lysrctx"><b>${b}</b><small>${sub}</small></span><span class="lysrcck" aria-hidden="true">${cur === v ? '✓' : ''}</span></button>`;
+  const lrcSub = sc.lrcUri ? `${escH(lrcName({ lrc: sc.lrcUri }))} · ${sc.lrcText.trim() ? pl(lines(sc.lrcText), 'line') : 'empty'}` : sc.gone ? `${escH(sc.gone)} is no longer on your phone` : 'This song has no .lrc file yet';
+  const embSub = sc.song === false ? 'The music file is no longer on your phone' : !canEmbed(t) ? `${escH(songFile(t))} can not hold lyrics` : sc.embText.trim() ? `Inside ${escH(songFile(t))} · ${pl(lines(sc.embText), 'line')}` : `Inside ${escH(songFile(t))} · no lyrics`;
+  $('#sheet').innerHTML = sheetHtml(`<b>Choose lyrics from</b><p>${t.title}</p>
+    <div class="lysrcopts" role="radiogroup" aria-label="Where this song's lyrics come from">${opt('lrc', I.lyrics, 'LRC file', lrcSub)}${opt('embedded', I.song, 'Embedded lyrics', embSub)}</div>
+    <button class="lysrcmore" data-act="lysrc-more" aria-expanded="false" aria-controls="lysrcdeep">More options</button>
+    <div class="lysrcdeep" id="lysrcdeep" hidden>
+      <button class="row" data-act="lysrc-lrc" data-id="${id}"><span class="meta blk"><b>Choose a specific LRC file…</b><span>For a song with more than one .lrc, or one the app matched wrong. Choosing one also picks “LRC file”.</span></span></button>
+    </div>
+    <div class="actions"><button data-act="sheet-close">Close</button></div>`);
 }
 function trackMenuSheet(t) {
   menuTid = t.id; const a = trackAlbum(t);
   const item = (act, label) => `<button class="row" data-act="${act}"><span class="lbl" style="font-size:1.0625rem">${label}</span></button>`;
   $('#sheet').innerHTML = sheetHtml(`<b>${t.title}</b><p>${t.trackArtist || a.artist}, ${a.title}</p>
     ${item('tm-fav', isFav(favs, t.id) ? 'Remove from Favorites' : 'Add to Favorites')}${item('tm-next', 'Play Next')}${item('tm-queue', 'Add to Queue')}${item('tm-addpl', 'Add to Playlist')}
-    ${item('tm-album', 'Go to Album')}${item('tm-artist', 'Go to Artist')}${item('sp-edit', 'Song picture or GIF…')}${item('tm-canvas', 'Canvas…')}${set.tagEdit !== false ? item('tm-tags', 'Edit tags…') : ''}${canEmbed(t) ? item('tm-cover', 'Cover inside the file…') : ''}${set.lyTimer !== false ? item('tm-lytime', 'Edit lyrics…') : ''}${item('lysrc', 'Lyrics from…')}${item('tm-info', 'Song Info')}`);
+    ${item('tm-album', 'Go to Album')}${item('tm-artist', 'Go to Artist')}${item('sp-edit', 'Song picture or GIF…')}${item('tm-canvas', 'Canvas…')}${set.tagEdit !== false ? item('tm-tags', 'Edit tags…') : ''}${canEmbed(t) ? item('tm-cover', 'Cover inside the file…') : ''}${set.lyTimer !== false ? item('tm-lytime', 'Edit lyrics…') : ''}${item('lysrc', 'Choose lyrics from…')}${item('tm-info', 'Song Info')}`);
 }
 function addPlSheet() {
   const rows = playlists.map(p => `<button class="row" data-act="tm-pl" data-plid="${p.id}">${plArt(p, plTracks(p), 'thumb')}<span class="lbl" style="font-size:1.0625rem">${p.name}</span><span class="cnt">${p.ids.length}</span></button>`).join('');
@@ -3792,7 +3814,7 @@ async function lyricsLoad() {
     el.innerHTML = `${lyApHtml()}${lyBlurHtml(t)}${lyBgHtml(t)}${lyTopHtml(t)}<div class="lyr-body" id="lyrbody"><div class="empty">Loading lyrics…</div></div><button class="lyr-now" data-act="lyr-follow" aria-label="Follow the song">${I.lyrics}<span>Now</span></button>`; lyBgAdopt(el);   // v293c: a Canvas loaded ahead is used as it is
   let text = '';
   let lyFail = false;
-  try { text = (await lyricsOf(t)).text || ''; } catch (e) {   // v379: from the .lrc file or inside the music file (the place chosen in ⋯ > Lyrics from…), never from the app
+  try { text = (await lyricsOf(t)).text || ''; } catch (e) {   // v379: from the .lrc file or inside the music file (the place chosen in ⋯ > Choose lyrics from…), never from the app
     lyFail = true; try { console.warn('lyrics read failed', e); } catch {} }   // BUG-15
   if (my !== lyrSeq) return;
   lyr = parseLrc(text); if (lyr.synced && set.lyWordFade !== false) lyr = { ...lyr, lines: fillWords(lyr.lines, set.lyWordSpeed) };   // v298: line-timed lyrics get word timings, so the Apple word fade-in works for every synced song
@@ -4311,18 +4333,20 @@ document.addEventListener('click', e => {
     case 'lyt-close': if (lyt && lyt.dirty) { $('#sheet').innerHTML = sheetHtml(`<b>Leave without saving?</b><p>Your changes to these lyrics will be lost.</p><div class="actions"><button data-act="sheet-close">Keep editing</button><button data-act="lyt-leave">Leave</button></div>`); } else lytExit(); break;
     case 'lyt-leave': closeSheet(); if (lyt) lyt.dirty = false; lytExit(); break;
     case 'lyt-restart': lyTimeRestart(); break;
-    case 'lyt-save': if (lyt && !lytText().trim()) { toast('There are no words to save'); break; } lytSaveNow(); break;   // v379: ✓ saves into the file right away
-    case 'lyt-overwrite': { if (lyt && !lytText().trim()) { toast('There are no words to save'); break; } const lt = lyt && tracks.find(x => x.id === lyt.tid), s = lt && lytSource(lt); if (s) lyTimeCommit(s.kind === 'lrc' ? true : 'embed'); break; }   // v335 / v339: the Overwrite button: the .lrc OR the lyrics inside the song   // v335: the Overwrite button in the editor
+    case 'lyt-save': lytSaveNow(); break;   // v379: ✓ saves into the file right away; v382 (owner): empty lyrics too (an empty .lrc / empty lyrics inside the file)   // v379: ✓ saves into the file right away
+    case 'lyt-overwrite': { const lt = lyt && tracks.find(x => x.id === lyt.tid), s = lt && lytSource(lt); if (s) lyTimeCommit(s.kind === 'lrc' ? true : 'embed'); break; }   // v335 / v339: the Overwrite button: the .lrc OR the lyrics inside the song   // v335: the Overwrite button in the editor
     case 'lyt-pick': lytPickFile(false); break;   // v378: an .lrc chosen in the Files app becomes this song's lyrics file (loaded into the editor)
-    case 'lyt-unpick': { const t2 = lyt && tracks.find(x => x.id === lyt.tid); if (!t2) break; lrcPinSet(t2, ''); toast('The app chooses the .lrc file for this song again'); lyTimeOpen(t2, lyt.from, 'lrc'); break; }
+    case 'lyt-unpick': { const t2 = lyt && tracks.find(x => x.id === lyt.tid); if (!t2) break; lrcPinSet(t2, ''); toast('This song uses its own .lrc file again'); lyTimeOpen(t2, lyt.from, 'lrc'); break; }
     case 'lyt-lrcchoose': if (lyt) lrcChooseSheet(tracks.find(x => x.id === lyt.tid), true); break;   // v379
+    case 'lyt-more': if (lyt) { lyt.more = !lyt.more; renderSub(true); } break;   // v382: LRC file > More… (Choose a specific LRC file…)
     case 'lrcc-use': case 'lrcc-new': case 'lrcc-pick': case 'lrcc-auto': lrcChooseDo(d.act, d.i); break;
     case 'lysrc-lrc': lrcChooseSheet(tracks.find(x => x.id === d.id), false); break;
     case 'lyt-place': lytPlace(d.pl === 'embed' ? 'embed' : 'lrc'); break;   // v379
     case 'lyt-fdel': lytDelAsk(); break;   // v379 (lyt-del is the line delete)
     case 'lyt-fdel-ok': lytDel(); break;
-    case 'lysrc': lySrcSheet(menuTrack()); break;   // v379: ⋯ > Lyrics from…
-    case 'lysrc-set': { const t2 = tracks.find(x => x.id === d.id); if (!t2) break; lySrcSet(t2, d.v); closeSheet(); toast(d.v === 'lrc' ? 'Lyrics from the .lrc file' : d.v === 'embedded' ? 'Lyrics from inside the music file' : 'Lyrics: automatic (.lrc file first)'); const c = Native.current(); if (c && c.id === t2.id && $('#lyr.open')) lyricsLoad(); break; }
+    case 'lysrc': lySrcSheet(menuTrack()); break;   // v379 / v382: ⋯ > Choose lyrics from…
+    case 'lysrc-more': { const dp = $('#lysrcdeep'); if (dp) { dp.hidden = !dp.hidden; b.setAttribute('aria-expanded', String(!dp.hidden)); b.textContent = dp.hidden ? 'More options' : 'Fewer options'; } break; }   // v382: the specific .lrc choice is one tap deeper
+    case 'lysrc-set': { const t2 = tracks.find(x => x.id === d.id); if (!t2 || (d.v !== 'lrc' && d.v !== 'embedded')) break; lySrcSet(t2, d.v); closeSheet(); toast(d.v === 'lrc' ? 'Lyrics from the LRC file' : 'Embedded lyrics (inside the music file)'); const c = Native.current(); if (c && c.id === t2.id && $('#lyr.open')) lyricsLoad(); break; }
     case 'lyt-discard': lyTimeDiscard(); break;
     case 'lyt-undo': lytUndoStep(-1); break;
     case 'lyt-redo': lytUndoStep(1); break;   // v344

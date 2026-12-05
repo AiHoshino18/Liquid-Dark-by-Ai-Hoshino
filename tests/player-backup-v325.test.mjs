@@ -172,7 +172,7 @@ test('v334: Rescan library / Rescan art: All = Original + Yours, each picture on
 test('v335 / v379: ✓ saves straight into the file being edited (owner: "only one option: always overwrite")', () => {
   const sv = M.slice(M.indexOf('function lytSaveNow()'), M.indexOf('let lrcChoose = null;'));
   assert.match(sv, /if \(lyt\.place === 'embed'\) \{[^\n]*return lyTimeCommit\('embed'\); \}/); assert.match(sv, /return lyTimeCommit\(lyt\.lrcUri && !lyt\.lrcGone \? true : 'new'\);/);
-  assert.match(M, /case 'lyt-save': if \(lyt && !lytText\(\)\.trim\(\)\) \{ toast\('There are no words to save'\); break; \} lytSaveNow\(\); break;/);
+  assert.match(M, /case 'lyt-save': lytSaveNow\(\); break;/); assert.doesNotMatch(M, /There are no words to save/, 'v382 (owner): empty lyrics can be saved');
   assert.doesNotMatch(M, /function lyTimeSave\(|function lytQuickSave\(|data-act="lyt-save-ask"|data-act="lyquick"/, 'no Save list, no Ask / Always choice');
 });
 test('v336: no red lines around a typing box when it is tapped', () => {
@@ -210,7 +210,7 @@ test('v339 (owner): .lrc and embedded lyrics are edited the same way, for every 
   assert.match(M, /const canEmbed = t => !!t && \/\\\.\(flac\|mp3\|m4a\|mp4\|m4b\|aac\|opus\|ogg\|oga\|wav\)\$\/i/, 'every format TagWriter writes (v357: WAV too)');
   const b = M.slice(M.indexOf('const lytBanner = t =>'), M.indexOf('const lrcName = t =>'));
   assert.match(b, /Editing <b>\$\{escH\(lrcName\(\{ lrc: lyt\.lrcUri \}\)\)\}<\/b> on your phone/); assert.match(b, /Editing the lyrics inside <b>\$\{escH\(s\.name\)\}<\/b> on your phone/, 'the same banner for both');
-  assert.match(b, /tab\('lrc', 'LRC file', lrcState\)\}\$\{tab\('embed', 'Inside the music file', embState\)/, 'v379: both places, side by side');
+  assert.match(b, /tab\('lrc', 'LRC file', lrcState\)\}\$\{tab\('embed', 'Embedded lyrics', embState\)/, 'v379: both places, side by side');
   assert.match(M, /<b>Saving edited lyrics<\/b><span>✓ in the lyrics editor saves straight into the file you are editing/, 'v379: one way to save, explained in Settings');
   assert.match(M, /canWrite = canEmbed\(t\), file = songFile\(t\);   \/\/ v339/, 'tag editing writes into the same formats');
   const J = fs.readFileSync(new URL('../native-android/LiquidNative.java', import.meta.url), 'utf8'), W = fs.readFileSync(new URL('../native-android/TagWriter.java', import.meta.url), 'utf8');

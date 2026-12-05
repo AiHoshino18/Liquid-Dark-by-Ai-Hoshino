@@ -3181,6 +3181,7 @@ public class LiquidNative extends Plugin {
     if (!canWrite()) { call.reject("needs-write"); return; }
     final Map<String, String> tags = new HashMap<>();
     for (String k : new String[] { "title", "artist", "album", "albumArtist", "genre", "year", "track", "composer", "lyricist", "disc", "comment", "label", "lyrics" }) if (call.getData().has(k)) tags.put(k, String.valueOf(call.getData().opt(k)).equals("null") ? "" : String.valueOf(call.getData().opt(k)));   // v345: + composer, lyricist, disc, comment
+    if (Boolean.TRUE.equals(call.getBoolean("emptyLyrics", false))) tags.put("lyrics", TagWriter.EMPTY_LYRICS);   // v382 (owner): save EMPTY lyrics inside the file (an empty lyrics tag, not "remove")
     final String songId = call.getString("id", "");
     // v347: the cover INSIDE the file: "cover" = a picture (base64 or a data: address), "coverFile" = a cover the app saved for Undo, "coverRemove" = take the front cover out
     final String coverB64 = call.getString("cover", null), coverFile = call.getString("coverFile", null); final boolean coverRemove = Boolean.TRUE.equals(call.getBoolean("coverRemove", false));
@@ -3383,7 +3384,7 @@ public class LiquidNative extends Plugin {
   public void writeLrc(final PluginCall call) {
     final String uri = call.getString("uri", ""), lrc = call.getString("lrc", ""), text = call.getString("text", "");
     final boolean fresh = Boolean.TRUE.equals(call.getBoolean("fresh", false));
-    if (uri.isEmpty() || text.trim().isEmpty()) { call.reject("nothing to write"); return; }
+    if (uri.isEmpty()) { call.reject("nothing to write"); return; }   // v382 (owner): an EMPTY .lrc file can be saved too
     new Thread(new Runnable() { @Override public void run() {
       try {
         byte[] data = text.getBytes(StandardCharsets.UTF_8);

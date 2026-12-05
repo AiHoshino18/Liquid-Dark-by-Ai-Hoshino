@@ -38,4 +38,5 @@ export const I = {
   grip: S('<path d="M5 8h14M5 12h14M5 16h14"/>'),
 };
 I.stats = F('<rect x="3.2" y="12.2" width="4.8" height="8.6" rx="1.5"/><rect x="9.6" y="7.2" width="4.8" height="13.6" rx="1.5"/><rect x="16" y="3.2" width="4.8" height="17.6" rx="1.5"/>');   // v381: the Stats icon of the glass bar (Listening Stats)
+I.trash = S('<path d="M4 7h16M9.5 7V4.8a.8.8 0 0 1 .8-.8h3.4a.8.8 0 0 1 .8.8V7M6.5 7l.9 12.2a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5L17.5 7M10 11v6M14 11v6"/>');   // v382: Delete LRC file / Remove lyrics
 I.settings = I.gear;   // v224: the Settings icon of the tab bar (tabs look their icon up by their key)

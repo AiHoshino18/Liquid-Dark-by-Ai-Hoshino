@@ -7,6 +7,27 @@
 
 
 
+## v384 "Edit lyrics…" and "Choose lyrics from…" are two separate menu items (owner) - version stays 0.210.0
+WHAT: the ⋯ menu item that opens the lyrics form is now called "Choose lyrics from…" (was "Lyrics: LRC file or embedded…") and the form's title is "Choose lyrics from". "Edit lyrics…" stays its own item and opens the editor (both places, Delete / Remove). The form only chooses (LRC file / Embedded lyrics, More options > Choose a specific LRC file…).
+TESTS: tests/lyrics-choice-v382-check.py (the two separate menu items, screenshot 0_menu_edit_and_choose.png), lrc-files-v378 test + check updated.
+
+## v383 Lyrics form only chooses; editing stays in Edit lyrics; the choice survives a new folder pick; README heart (owner) - version stays 0.210.0
+WHAT:
+- Owner: "keep editing in editing and the form in the form; in More options only Choose a specific LRC file should stay": the Lyrics sheet (⋯ > "Lyrics: LRC file or embedded…") lost its "Edit or delete lyrics…" button (lysrc-edit removed); More options holds only "Choose a specific LRC file…". ⋯ > Edit lyrics… opens the editor with both places (LRC file, Embedded lyrics) and the big Delete / Remove buttons.
+- Owner: "if the user chooses one, show that even when it has no lyrics, even after closing the app, until another option is chosen": lf.lysrc is in localStorage (kept across app restarts; checked by reopening the page in tests/lyrics-choice-v382-check.py). New: relinkSaved() also moves lf.lysrc and lf.lrcpin entries when a song's id changes (music folder picked again), through relinkIds' picMoves.
+- README: the title starts "Liquid Dark ❤︎⁠ ★" (owner asked for the heart before the star).
+TESTS: tests/lyrics-choice-v382.test.mjs and tests/lyrics-choice-v382-check.py updated (More options has one item, no edit button, the choice after reopening the app, the editor shows both places).
+
+## v382 Lyrics: only "LRC file" and "Embedded lyrics", a remembered choice even when empty, big Delete / Remove buttons, empty lyrics can be saved (owner) - version stays 0.210.0
+WHAT:
+- Owner: "keep two options, LRC file and embedded lyrics; no Automatic option; by default it takes whatever is available; when the user chooses one for a song, remember it; even if that one is empty, show No lyrics; the specific .lrc choice a bit hidden".
+  main.js lySrcSheet (⋯ > "Lyrics: LRC file or embedded…"): two big radio buttons (LRC file / Embedded lyrics, each with what it holds now), neither marked until chosen (lf.lysrc), no Automatic row; "Edit or delete lyrics…" opens the editor; "More options" reveals "Choose a specific LRC file…" (lrcChooseSheet; choosing a file there also sets lysrc = lrc). lysrc-set only accepts 'lrc' / 'embedded'.
+  lyricsOf(t): a chosen place is read ALONE (Native.getLyrics(t, want)); empty / missing / failed = '' -> the lyrics screen says "No lyrics for this song." (before: it fell back to the other place). Nothing chosen = Native.getLyrics(t) as before (.lrc, else inside the file, else the twin copy).
+  The LRC chooser's "Let the app choose" is now "Forget the file I chose" (no "automatic" wording anywhere in the lyrics choice).
+- Owner: "make Delete LRC file and Remove lyrics from the music file bigger, better, more accessible": the editor's small chips became one full-width red button (.lyedbigdel, trash icon I.trash, 60 px+, aria-label naming the file, "asks first"). "Choose a specific LRC file…" moved behind "More…" (lyt.more, data-act lyt-more). The editor's second place is called "Embedded lyrics".
+- Owner: "allow saving an empty LRC file, and empty embedded lyrics too": the "There are no words to save" blocks are gone (lyt-save, lyt-overwrite, lyTimeCommit). writeLrc (Java) accepts empty text. writeTags gets emptyLyrics: true -> TagWriter.EMPTY_LYRICS marker -> an EMPTY lyrics entry is written (FLAC / Ogg / Opus "LYRICS=", MP3 / WAV / raw AAC an empty USLT frame, M4A an empty ©lyr) instead of removing the lyrics. Toasts: "one.lrc was saved empty", "Empty lyrics were saved inside one.flac" (Undo brings the words back).
+TESTS: tests/lyrics-choice-v382.test.mjs (new), browser check tests/lyrics-choice-v382-check.py (new, 26 checks now), java-probe-allformats.py (empty lyrics on every format: one empty entry, no words, the marker never leaks, title / cover / audio kept), lrc-files-v378 test + check and player-backup-v325 updated.
+
 ## v381 Lyrics search finds every song, Listening Stats as its own glass-bar page, more accurate stats (owner) - version stays 0.210.0
 WHAT:
 - Owner: "some songs are not showing in search though I typed the right lyrics" ("All i want" found Kiss Land only, not Drunk In Love whose .lrc says "All I want to do is go on tour").

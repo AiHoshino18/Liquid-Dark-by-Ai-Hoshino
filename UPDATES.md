@@ -10,6 +10,20 @@
 
 
 
+## v384 Two separate lyrics items
+- In the ⋯ menu, "Edit lyrics…" (change, delete or remove lyrics) and "Choose lyrics from…" (pick LRC file or Embedded lyrics for the song) are two separate items.
+
+## v383 Lyrics menu tidy-up
+- The Lyrics menu only chooses where lyrics come from (LRC file or Embedded lyrics). "More options" holds only "Choose a specific LRC file…". Editing and deleting stay in ⋯ > Edit lyrics…, which shows both the LRC file and the embedded lyrics.
+- Your choice stays after you close and reopen the app (and after picking the music folder again), until you choose the other one.
+
+## v382 Lyrics: LRC file or Embedded lyrics
+- ⋯ > "Lyrics: LRC file or embedded…" now shows only two big choices: LRC file and Embedded lyrics. No "Automatic" option: until you choose, a song simply shows the lyrics it has.
+- Your choice is remembered for each song. If the one you chose is empty (or missing), the lyrics screen says No lyrics, it never switches to the other one.
+- "Choose a specific LRC file…" is now one tap deeper, under "More options" (in the editor: under "More…"). Choosing a file there also chooses LRC file for that song.
+- "Delete this LRC file" and "Remove lyrics from the music file" are now big, clear red buttons in the lyrics editor. "Edit or delete lyrics…" in the Lyrics menu takes you there.
+- You can save an empty LRC file and empty lyrics inside the music file (Undo brings the old words back).
+
 ## v381 Lyrics search, a Stats tab, more accurate stats
 - Search finds a song by its lyrics again for every music format: the words of the .lrc file AND the lyrics inside the music file are both searched (before, a song with lyrics inside the file was not found by words only in its .lrc). The next scan reads your songs once more.
 - Lyrics search ignores capitals, accents, apostrophes ("dont" finds "don't", straight or curly quotes), punctuation and line breaks.

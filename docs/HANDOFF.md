@@ -5,6 +5,12 @@
 # Liquid Dark: HANDOFF [v148]  (lives at `docs/HANDOFF.md` since v45; read this first; old long notes: docs/archive/HISTORY_v25.md, incl. the full v27 / v28 / v29 / v30 notes at the end)
 
 
+## Session: v383 - version stays 0.210.0
+Lyrics sheet = choice only (no lysrc-edit); More options = Choose a specific LRC file… only. relinkSaved moves lf.lysrc / lf.lrcpin with picMoves. README title heart.
+
+## Session: v382 lyrics choice - version stays 0.210.0
+⋯ > Lyrics: two places only (lf.lysrc 'lrc' | 'embedded', none = what the song has); lyricsOf() uses a chosen place alone (empty = No lyrics). lySrcSheet: big radio buttons, "More options" > Choose a specific LRC file… (also sets lrc). Editor: .lyedbigdel Delete / Remove button, lyt-more hides lyt-lrcchoose. Empty saves: writeLrc accepts '', writeTags emptyLyrics -> TagWriter.EMPTY_LYRICS (an empty lyrics entry in every format). Checks: tests/lyrics-choice-v382.test.mjs, tests/lyrics-choice-v382-check.py, java-probe-allformats (empty lyrics).
+
 ## Session: v381 lyrics search + Stats tab - version stays 0.210.0
 Lyrics search text = embedded + .lrc (LiquidNative.joinLy, scan marker lv 2; JS lySearchSet after editor reads / saves / undo / file choice / pinned .lrc). Matching: lyNorm (case, accents, apostrophes, punctuation). Glass bar: TAB_DEFS stats (off by default), pageKey() / barIdx(), openStatsPage() + statTabTemp (like setTabTemp for Settings), barTabs(); lstats ls-open -> D.openStats; widgets -> openStatsPage. Stats meta(): twinOf() maps a dead song id to the library song with the same title + artist (+ album). Tests: lyrics-search-stats-tab-v381.test.mjs, stats-tab-search-check.py.
 

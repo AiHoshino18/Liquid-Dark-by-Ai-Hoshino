@@ -109,6 +109,15 @@ for name, (args, fn, pic) in files.items():
         check(not (lyr(t) or '').strip() and not any(l.startswith(key) for l in rb.splitlines()), f'{name}: Remove these lyrics: no lyrics left in the file')
         check((t.get('title') == 'Starboy' or name.startswith('AAC raw')) and p == p0, f'{name}: Remove these lyrics: title and cover kept')
         check(amd5(out) == md5 and decodes(out), f'{name}: Remove these lyrics: every audio sample unchanged')
+    # v382 (owner: "make sure we can add empty embedded lyrics too"): EMPTY lyrics saved on purpose = one empty lyrics entry in the file (not removed); title, cover, audio kept
+    (d / 'le').write_text('\u0001liquid-empty-lyrics', encoding='utf-8'); out = d / f'emptylyr-{fn}'; r = cli('write', cur, out, 'lyrics', d / 'le')
+    if not r.endswith(('=true', '=false')): check(False, f'{name}: saving empty lyrics failed: {r}')
+    else:
+        t, p = tags(out); rb = cli('read', out).splitlines(); key = 'USLT=' if kind in ('mp3', 'wav') else 'LYRICS='
+        ent = [l for l in rb if l.startswith(key)]
+        check(len(ent) == 1 and (key == 'USLT=' or ent[0] == key), f'{name}: empty lyrics saved: exactly one EMPTY lyrics entry {ent}' + (' (ID3 lists a USLT frame by its size: encoding + language + description only, no words)' if key == 'USLT=' else ''))
+        check(not (lyr(t) or '').strip() and 'liquid-empty' not in str(t), f'{name}: empty lyrics: another program reads no words (and never the marker)')
+        check((t.get('title') == 'Starboy' or name.startswith('AAC raw')) and p == p0 and amd5(out) == md5 and decodes(out), f'{name}: empty lyrics: title, cover and every audio sample kept')
     if kind:   # v344 (owner: "tags written into the file must really be there, especially the year"): EVERY tag, every format, read back by ffprobe
         vals = {'title': 'Starboy (Remix)', 'artist': 'The Weeknd, Daft Punk', 'album': 'Starboy (Deluxe)', 'albumArtist': 'The Weeknd', 'genre': 'Contemporary R&B', 'year': '2016', 'track': '3',
                 'composer': 'Martin McKinney, Thomas Bangalter', 'lyricist': 'Abel Tesfaye', 'disc': '1', 'comment': 'https://www.tidal.com/album/77706587'}   # v345: + composer, lyricist, disc, comment

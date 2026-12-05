@@ -21,6 +21,9 @@ import java.util.Map;
  * Keys in `tags`: title, artist, album, albumArtist, genre, year, track. A key that is present with "" removes that tag; a missing key leaves it alone.
  */
 final class TagWriter {
+  /** v382 (owner: "we can add empty embedded lyrics too"): the "lyrics" value that means "write an EMPTY lyrics tag" (not: remove the lyrics) */
+  static final String EMPTY_LYRICS = "\u0001liquid-empty-lyrics";
+
   private TagWriter() {}
 
   static final class Unsupported extends IOException { Unsupported(String m) { super(m); } }
@@ -103,7 +106,8 @@ final class TagWriter {
     }
     if (tags.containsKey("lyrics")) {   // v326: embedded lyrics. Every old lyrics comment goes (a stale SYNCEDLYRICS would win when read back), LYRICIST stays
       for (int i = comments.size() - 1; i >= 0; i--) { String c = comments.get(i); int eq = c.indexOf('='); if (eq > 0 && isLyricKey(c.substring(0, eq))) comments.remove(i); }
-      String v = tags.get("lyrics"); if (v != null && !v.trim().isEmpty()) comments.add("LYRICS=" + v.replace("\r\n", "\n").trim());
+      String v = tags.get("lyrics"); if (EMPTY_LYRICS.equals(v)) comments.add("LYRICS=");   // v382 (owner): empty lyrics can be saved inside the file too
+      else if (v != null && !v.trim().isEmpty()) comments.add("LYRICS=" + v.replace("\r\n", "\n").trim());
     }
     if (cover != null) {   // v347: Ogg keeps pictures as METADATA_BLOCK_PICTURE (a FLAC picture block, base64); the old front cover goes, the new one comes first
       for (int i = comments.size() - 1; i >= 0; i--) { String c = comments.get(i), u = c.toUpperCase(java.util.Locale.ROOT);
@@ -187,7 +191,8 @@ final class TagWriter {
     if (tags.containsKey("lyrics")) {   // v326: embedded lyrics = one USLT frame; old USLT / SYLT and TXXX "LYRICS ..." frames go
       frames.remove("USLT"); frames.remove("SYLT");
       List<byte[]> tx = frames.get("TXXX"); if (tx != null) { for (int i = tx.size() - 1; i >= 0; i--) if (isLyricTxxx(txxxDesc(tx.get(i)))) tx.remove(i);   /* v347: no removeIf (Android 7+) */ if (tx.isEmpty()) frames.remove("TXXX"); }
-      String v = tags.get("lyrics"); if (v != null && !v.trim().isEmpty()) { List<byte[]> l = new ArrayList<>(); l.add(usltFrame(v.replace("\r\n", "\n").trim(), major)); frames.put("USLT", l); }
+      String v = tags.get("lyrics"); boolean none = EMPTY_LYRICS.equals(v);   // v382: none = an empty USLT frame (empty lyrics saved on purpose)
+      if (none || (v != null && !v.trim().isEmpty())) { List<byte[]> l = new ArrayList<>(); l.add(usltFrame(none ? "" : v.replace("\r\n", "\n").trim(), major)); frames.put("USLT", l); }
     }
     ByteArrayOutputStream body = new ByteArrayOutputStream();
     for (List<byte[]> l : frames.values()) for (byte[] f : l) body.write(f, 0, f.length);
@@ -321,7 +326,8 @@ final class TagWriter {
       for (String[] k : MP4KEYS) { String v = tags.get(k[0]); if (v != null && !v.trim().isEmpty()) { byte[] i = textItem(k[1], v.trim()); o.write(i, 0, i.length); } }
       String tr = tags.get("track"); int n = 0; if (tr != null) { java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*(\\d{1,5})(?:\\s*/\\s*(\\d{1,5}))?").matcher(tr); if (m.find()) { n = Integer.parseInt(m.group(1)); if (m.group(2) != null) trkTotal[0] = Integer.parseInt(m.group(2)); } }
       if (n > 0 && n < 65536) { byte[] i = box("trkn", box("data", new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 }, new byte[] { 0, 0, (byte) (n >> 8), (byte) n, (byte) (trkTotal[0] >> 8), (byte) trkTotal[0], 0, 0 })); o.write(i, 0, i.length); }
-      String ly = tags.get("lyrics"); if (ly != null && !ly.trim().isEmpty()) { byte[] i = textItem("\u00A9lyr", ly.replace("\r\n", "\n").trim()); o.write(i, 0, i.length); }
+      String ly = tags.get("lyrics"); if (EMPTY_LYRICS.equals(ly)) { byte[] i = textItem("\u00A9lyr", ""); o.write(i, 0, i.length); }   // v382: empty lyrics item
+      else if (ly != null && !ly.trim().isEmpty()) { byte[] i = textItem("\u00A9lyr", ly.replace("\r\n", "\n").trim()); o.write(i, 0, i.length); }
       String dc = tags.get("disc"); int dn = 0, dt = 0; if (dc != null) { java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*(\\d{1,5})(?:\\s*/\\s*(\\d{1,5}))?").matcher(dc); if (m.find()) { dn = Integer.parseInt(m.group(1)); if (m.group(2) != null) dt = Integer.parseInt(m.group(2)); } }
       if (dn > 0 && dn < 65536) { byte[] i = box("disk", box("data", new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 }, new byte[] { 0, 0, (byte) (dn >> 8), (byte) dn, (byte) (dt >> 8), (byte) dt })); o.write(i, 0, i.length); }
       String lc = tags.get("lyricist"); if (lc != null && !lc.trim().isEmpty()) { byte[] i = freeItem("LYRICIST", lc.trim()); o.write(i, 0, i.length); }

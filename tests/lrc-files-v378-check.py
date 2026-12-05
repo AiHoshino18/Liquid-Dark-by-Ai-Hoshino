@@ -66,9 +66,18 @@ with sync_playwright() as pw:
       return 1; }""", [U1, OLD, S2, EMB, PICK])
     p.evaluate("document.querySelector('#tabs > .tab[data-tab=albums]').click()"); p.wait_for_timeout(500)
     p.evaluate("__lf.push('album', document.querySelector('#main [data-act=album][data-id]').dataset.id)"); p.wait_for_timeout(500)
+    def choose_lrc():   # v382: "Choose a specific LRC file…" sits behind More…
+        if not p.locator('[data-act=lyt-lrcchoose]').is_visible(): p.tap('[data-act=lyt-more]'); p.wait_for_timeout(300)
+        p.tap('[data-act=lyt-lrcchoose]')
     def editor(title):
         notices(); p.evaluate(f"[...document.querySelectorAll('#sub .songwrap')].find(w => w.textContent.includes({title!r})).querySelector('[data-act=trackmenu]').click()"); p.wait_for_selector('[data-act=tm-lytime]'); p.tap('[data-act=tm-lytime]'); p.wait_for_selector('.lyedtop'); p.wait_for_timeout(500); notices()
+    def popup_off():   # the app's timed welcome / notice popup (OK) can come up over the editor: close it first
+        for _ in range(3):
+            ok = p.locator('button:visible', has_text='OK')
+            if ok.count() and p.evaluate("(()=>{const b=document.querySelector('[data-act=lyt-save]'); if(!b) return false; const r=b.getBoundingClientRect(), e=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2); return !(e && e.closest('[data-act=lyt-save]'))})()"): ok.first.click(); p.wait_for_timeout(400)
+            else: break
     def change(words):
+        popup_off()
         if p.locator('.lyedrow').count(): p.tap('.lyedrow[data-i="0"] .lyedtxt'); p.wait_for_selector('#lytshtext'); p.fill('#lytshtext', words); p.tap('[data-act=lyt-sh-ok]')
         else: p.fill('#lyedtext', words)
         p.wait_for_timeout(200)
@@ -82,6 +91,7 @@ with sync_playwright() as pw:
 
     ed_text = lambda: p.evaluate("document.querySelector('.lyedrow') ? [...document.querySelectorAll('.lyedrow')].map(e => e.innerText).join(' ') : document.querySelector('#lyedtext').value")
     def save():
+        popup_off()
         n = len(p.evaluate("__w")) + len(p.evaluate("__t")); p.tap('[data-act=lyt-save]'); p.wait_for_timeout(800)
         return not p.evaluate("!!document.querySelector('#sheet .sheetbox')")   # v379: ✓ never opens a list
     undo = lambda: (p.evaluate("document.querySelector('#toast .toastundo') && document.querySelector('#toast .toastundo').click()"), p.wait_for_timeout(800))
@@ -90,19 +100,19 @@ with sync_playwright() as pw:
     p.evaluate(f"(() => {{ __fs[{U1b!r}] = '[00:01.00]copy one'; return 1; }})()")
     editor('One')
     pl = p.evaluate("[...document.querySelectorAll('.lyedplace')].map(b => b.innerText.replace(/\\n/g, ' | '))")
-    check(len(pl) == 2 and pl[0].startswith('LRC file | one.lrc') and pl[1].startswith('Inside the music file | No lyrics embedded in one.flac'), f'the editor shows both places and what each holds now ({pl})')
+    check(len(pl) == 2 and pl[0].startswith('LRC file | one.lrc') and pl[1].startswith('Embedded lyrics | No lyrics embedded in one.flac'), f'the editor shows both places and what each holds now ({pl})')
     check(set(p.evaluate("__q")) >= {'lrc', 'embedded'}, 'both were read from the phone when the editor opened')
     ban = p.inner_text('.lyedfile'); check('✓ overwrites one.lrc' in ban and '2 LRC files belong to this song' in ban and 'Save options' not in ban, f'the banner says ✓ overwrites one.lrc (one way to save, no list) ({ban[-120:]!r})')
     p.screenshot(path=str(OUT / '1-lrc-editor.png'))
     change('EDIT A'); check(save() and 'EDIT A' in p.evaluate(f"__fs[{U1!r}]") and not p.evaluate("__w")[-1].get('fresh'), '✓ writes straight into one.lrc (no list)')
     undo(); check(p.evaluate(f"__fs[{U1!r}]") == OLD, 'Undo puts the old text back into one.lrc')
-    p.tap('[data-act=lyt-lrcchoose]'); p.wait_for_selector('#sheet [data-act=lrcc-use]'); p.wait_for_timeout(400)
+    choose_lrc(); p.wait_for_selector('#sheet [data-act=lrcc-use]'); p.wait_for_timeout(400)
     r = rows(); check(r[:2] == ['lrcc-use|✓ one.lrc', 'lrcc-use|one (1).lrc'] and 'lrcc-pick|Choose from the Files app…' in r and not any(x.startswith('lrcc-new') for x in r), f'Choose LRC file…: the files that belong to the song (the one in use ticked), the Files app; no "make new" while one.lrc exists ({r})')
     p.screenshot(path=str(OUT / '2-choose-lrc.png'))
     p.tap('#sheet [data-act=lrcc-use][data-i="1"]'); p.wait_for_timeout(700)
     check('copy one' in ed_text() and '✓ overwrites one (1).lrc' in p.inner_text('.lyedfile') and any(x['uri'] == U1b for x in p.evaluate("Object.values(JSON.parse(localStorage.getItem('lf.lrcpin') || '{}'))")), 'tapping one (1).lrc loads it, ✓ now overwrites it, and the app remembers the choice')
     change('EDIT B'); save(); check('EDIT B' in p.evaluate(f"__fs[{U1b!r}]") and p.evaluate(f"__fs[{U1!r}]") == OLD, '✓ writes one (1).lrc; one.lrc is untouched')
-    p.tap('[data-act=lyt-lrcchoose]'); p.wait_for_selector('#sheet [data-act=lrcc-auto]'); p.tap('#sheet [data-act=lrcc-auto]'); p.wait_for_timeout(900)
+    choose_lrc(); p.wait_for_selector('#sheet [data-act=lrcc-auto]'); p.tap('#sheet [data-act=lrcc-auto]'); p.wait_for_timeout(900)
     check(p.evaluate("Object.keys(JSON.parse(localStorage.getItem('lf.lrcpin') || '{}')).length") == 0 and '✓ overwrites one.lrc' in p.inner_text('.lyedfile'), 'Let the app choose: back to one.lrc')
     back(); p.evaluate(f"(() => {{ delete __fs[{U1b!r}]; return 1; }})()")
 
@@ -149,23 +159,23 @@ with sync_playwright() as pw:
     p.tap('[data-act=lyt-fdel]'); p.wait_for_selector('#sheet [data-act=lyt-fdel-ok]'); p.tap('#sheet [data-act=lyt-fdel-ok]'); p.wait_for_timeout(900)
     check(p.evaluate(f"__fs[{U1!r}] == null") and 'No .lrc file' in p.inner_text('.lyedplace[data-pl=lrc]'), 'Delete this .lrc file: deleted on the phone, the editor shows no .lrc')
     # choose any .lrc from the Files app (remembered), ✓ saves into it
-    p.tap('[data-act=lyt-lrcchoose]'); p.wait_for_selector('#sheet [data-act=lrcc-pick]')
+    choose_lrc(); p.wait_for_selector('#sheet [data-act=lrcc-pick]')
     check(p.locator('#sheet [data-act=lrcc-new]').count() == 1, 'no one.lrc any more: the chooser offers "Make a new LRC file"')
     p.tap('#sheet [data-act=lrcc-pick]'); p.wait_for_timeout(800)
     check('custom words' in ed_text() and '✓ overwrites custom.lrc' in p.inner_text('.lyedfile'), 'the file chosen in the Files app is loaded; ✓ overwrites it')
     change('custom edited'); save(); check('custom edited' in p.evaluate(f"__fs[{PICK!r}]"), 'saved into the chosen file')
     back()
 
-    # 6) ⋯ > Lyrics from…: Automatic, LRC file, Inside the music file; "Choose which LRC file…" only once LRC file is chosen
+    # 6) ⋯ > Lyrics: only LRC file and Embedded lyrics (v382: no Automatic); "Choose a specific LRC file…" behind More options
     p.evaluate(f"(() => {{ __fs[{U1!r}] = '[00:01.00]from the lrc'; __emb[{S1!r}] = '[00:01.00]from inside the flac'; const m = JSON.parse(localStorage.getItem('lf.lrcpin') || '{{}}'); localStorage.setItem('lf.lrcpin', '{{}}'); return 1; }})()")
     p.evaluate("r => __lf.libRaw(r)", raw); p.wait_for_timeout(400)
     def lysrc():
         notices(); p.evaluate("[...document.querySelectorAll('#sub .songwrap')].find(w => w.textContent.includes('One')).querySelector('[data-act=trackmenu]').click()"); p.wait_for_selector('#sheet [data-act=lysrc]')
         p.tap('#sheet [data-act=lysrc]'); p.wait_for_selector('#sheet [data-act=lysrc-set][data-v=embedded]'); p.wait_for_timeout(500)
     lysrc(); sh = p.inner_text('#sheet')
-    check('Automatic' in sh and 'one.lrc' in sh and 'one.flac' in sh and p.evaluate("document.querySelector('#sheet [data-act=lysrc-lrc]').disabled"), f'Lyrics from…: Automatic, the .lrc and inside the music file; "Choose which LRC file…" is off until LRC file is chosen ({sh[:80]!r})')
+    check('utomatic' not in sh and 'one.lrc' in sh and 'one.flac' in sh and not p.locator('#sheet [data-act=lysrc-lrc]').is_visible(), f'Lyrics: LRC file and Embedded lyrics only; "Choose a specific LRC file…" hidden until More options ({sh[:80]!r})')
     p.tap('#sheet [data-act=lysrc-set][data-v=lrc]'); p.wait_for_timeout(300); lysrc()
-    check(not p.evaluate("document.querySelector('#sheet [data-act=lysrc-lrc]').disabled"), 'with LRC file chosen, "Choose which LRC file…" is on')
+    p.tap('#sheet [data-act=lysrc-more]'); p.wait_for_timeout(300); check(p.locator('#sheet [data-act=lysrc-lrc]').is_visible(), 'More options shows "Choose a specific LRC file…"')
     p.screenshot(path=str(OUT / '7-lyrics-from.png'))
     p.tap('#sheet [data-act=lysrc-lrc]'); p.wait_for_selector('#sheet [data-act=lrcc-pick]'); p.wait_for_timeout(500)
     check(p.locator('#sheet [data-act=lrcc-use]').count() == 1 and not p.locator('#sheet [data-act=lrcc-new]').count(), 'it lists the .lrc files of this song (making a new one is in the editor)')
@@ -175,7 +185,7 @@ with sync_playwright() as pw:
     p.evaluate("[...document.querySelectorAll('#sub .songwrap')].find(w => w.textContent.includes('One')).querySelector('[data-act=play]').click()"); p.wait_for_timeout(700)
     p.evaluate("(() => { const b = document.createElement('button'); b.dataset.act = 'open-np'; document.body.appendChild(b); b.click(); b.remove(); })()"); p.wait_for_timeout(700)
     notices(); p.evaluate("document.querySelector('#np [data-act=trackmenu]').click()"); p.wait_for_selector('#sheet [data-act=lysrc]'); p.wait_for_timeout(300)
-    check(p.locator('#sheet [data-act=lysrc]').count() == 1, 'the player\'s ⋯ menu has "Lyrics from…" too')
+    check(p.locator('#sheet [data-act=lysrc]').count() == 1, 'the player\'s ⋯ menu has "Choose lyrics from…" too')
     p.evaluate("document.querySelector('#sheet [data-act=sheet-close]') ? document.querySelector('#sheet [data-act=sheet-close]').click() : document.querySelector('#sheet').click()"); p.wait_for_timeout(300)
     p.evaluate("(() => { const s = document.querySelector('#sheet'); if (s && s.firstElementChild) s.innerHTML = ''; })()")
     notices(); p.evaluate("document.querySelector('#np [data-act=lyrics]').click()"); p.wait_for_timeout(1300)

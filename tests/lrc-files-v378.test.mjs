@@ -12,7 +12,7 @@ const chooser = M.slice(M.indexOf('async function lrcChooseSheet('), M.indexOf('
 
 test('v379 (owner): one way to save: ✓ writes straight into the file; no list, no app copy, no Settings choice', () => {
   assert.doesNotMatch(M, /data-act="lyt-remember"|lytRemember|Always save this way<\/b>|const lytPick|function lyTimeSave\(|data-act="lyquick"|data-act="lyt-save-ask"/);
-  assert.match(M, /function lytSaveNow\(\)/); assert.match(M, /case 'lyt-save': if \(lyt && !lytText\(\)\.trim\(\)\) \{ toast\('There are no words to save'\); break; \} lytSaveNow\(\); break;/);
+  assert.match(M, /function lytSaveNow\(\)/); assert.match(M, /case 'lyt-save': lytSaveNow\(\); break;/); assert.doesNotMatch(M, /There are no words to save/, 'v382 (owner): empty lyrics can be saved');
   assert.match(M, /<b>Saving edited lyrics<\/b><span>✓ in the lyrics editor saves straight into the file you are editing/);
 });
 
@@ -32,7 +32,7 @@ test('v379: a new .lrc is named exactly like the song ("Song.flac" -> "Song.lrc"
 });
 
 test('v378 / v379: choose which .lrc belongs to the song: only its own folder, same version, never another song\'s; remembered', () => {
-  assert.match(chooser, /row\('lrcc-use'/); assert.match(chooser, /row\('lrcc-new', 'Make a new LRC file'/); assert.match(chooser, /row\('lrcc-pick', 'Choose from the Files app…'/); assert.match(chooser, /row\('lrcc-auto', 'Let the app choose'/);
+  assert.match(chooser, /row\('lrcc-use'/); assert.match(chooser, /row\('lrcc-new', 'Make a new LRC file'/); assert.match(chooser, /row\('lrcc-pick', 'Choose from the Files app…'/); assert.match(chooser, /row\('lrcc-auto', 'Forget the file I chose'/);
   const L = J.slice(J.indexOf('public void lrcFiles('), J.indexOf('public void pickLrc('));
   assert.match(L, /if \(isAudioName\(nm\)\) \{ String k = normName\(stripExt\(nm\)\); if \(!k\.equals\(songKey\)\) others\.add\(k\); continue; \}/, 'the other songs in the folder are known');
   assert.match(L, /if \(!mine \|\| others\.contains\(k\) \|\| !versionMarks\(b\)\.equals\(songMarks\)\) continue;/, 'another song\'s .lrc or another version is never offered');
@@ -62,8 +62,8 @@ test('v379 (owner): both places can be loaded, saved and deleted: the .lrc file 
 });
 
 test('v379 (owner): ⋯ > Lyrics from… switches between the .lrc file and the lyrics inside the music file; "Choose which LRC file…" only with LRC file', () => {
-  assert.match(M, /item\('lysrc', 'Lyrics from…'\)/); assert.match(M, /async function lySrcSheet\(t\)/); assert.match(M, /case 'lysrc-set':/);
-  assert.match(M, /data-act="lysrc-lrc" data-id="\$\{id\}"\$\{cur === 'lrc' \? '' : ' disabled aria-disabled="true"'\}/);
+  assert.match(M, /item\('lysrc', 'Choose lyrics from…'\)/); assert.match(M, /async function lySrcSheet\(t\)/); assert.match(M, /case 'lysrc-set':/);
+  assert.match(M, /<div class="lysrcdeep" id="lysrcdeep" hidden>\s*<button class="row" data-act="lysrc-lrc" data-id="\$\{id\}">/, 'v382: the specific .lrc is behind More options');
   assert.match(M, /async function lyricsOf\(t\) \{\n  const want = lySrcOf\(t\);/); assert.match(N, /getLyrics: \(t, only = ''\) =>/);
   assert.ok(fs.existsSync(new URL('./lrc-files-v378-check.py', import.meta.url)), 'the browser check');
 });
