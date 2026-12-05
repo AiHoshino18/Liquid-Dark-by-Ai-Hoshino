@@ -77,12 +77,13 @@ with sync_playwright() as pw:
     p.screenshot(path=str(OUT / 'choose-songs.png'))
     p.tap('#sheet .row.covsel[disabled]', force=True); p.wait_for_timeout(150)
     check('2 of 5 chosen' in p.inner_text('#sheet'), 'tapping the .wma song changes nothing')
-    with p.expect_file_chooser() as fc: p.tap('#sheet [data-act=cov-next]')
+    p.tap('#sheet [data-act=cov-next]'); p.wait_for_selector('#sheet [data-act=cov-choose]'); p.wait_for_timeout(200)
+    check('Choose a picture' in p.inner_text('#sheet') and 'GIF' in p.inner_text('#sheet'), 'v380: a clear "Choose a picture" step that says a GIF / video can not be a cover inside a music file')
+    with p.expect_file_chooser() as fc: p.tap('#sheet [data-act=cov-choose]')
     fc.value.set_files(str(OUT / 'new.png')); p.wait_for_selector('#sheet .covprev img'); p.wait_for_timeout(200)
     check('2 of 5 songs of Afterglow Atlas' in p.inner_text('#sheet') and 'all 2 songs' in p.inner_text('#sheet'), 'the preview names the choice: 2 of 4 songs of the album')
-    p.tap('#sheet [data-act=cov-save]'); p.wait_for_timeout(250)
-    check('Replace the cover?' in p.inner_text('#sheet') and not p.evaluate("__tw.length"), 'it still asks "Replace the cover?" and writes nothing before')
-    p.tap('#sheet [data-act=cov-ok]'); p.wait_for_timeout(1200)
+    check(not p.evaluate("__tw.length"), 'the preview writes nothing yet')
+    p.tap('#sheet [data-act=cov-save]'); p.wait_for_timeout(300); p.tap('#sheet [data-act=cov-ok]'); p.wait_for_timeout(1500)   # v380: asks first
     tw = p.evaluate("__tw")
     check([o['uri'].rsplit('%2F', 1)[1] for o in tw] == ['Afterglow.flac', 'Glass%20Hours.m4a'] and all(o['cover'].startswith('data:image/png') for o in tw), f'only the 2 chosen songs are written ({[o["uri"][-18:] for o in tw]})')
     toasts = p.evaluate("__toasts")
@@ -93,8 +94,10 @@ with sync_playwright() as pw:
     check(len(tw) == 3 and tw[2].get('coverFile', '').endswith('.jpg') and tw[2]['uri'].endswith('Afterglow.flac'), 'one Undo puts the old cover back in the song that changed')
     # ---- the whole album
     album(); p.tap('#sub [data-act=alc-cover]'); p.wait_for_selector('#sheet [data-act=cov-all]')
-    with p.expect_file_chooser() as fc: p.tap('#sheet [data-act=cov-all]')
-    fc.value.set_files(str(OUT / 'new.png')); p.wait_for_selector('#sheet .covprev img'); p.tap('#sheet [data-act=cov-save]'); p.wait_for_timeout(250); p.tap('#sheet [data-act=cov-ok]'); p.wait_for_timeout(1500)
+    p.tap('#sheet [data-act=cov-all]'); p.wait_for_selector('#sheet [data-act=cov-choose]'); p.wait_for_timeout(200)
+    check('Choose a picture' in p.inner_text('#sheet') and 'GIF' in p.inner_text('#sheet'), 'v380: a clear "Choose a picture" step that says a GIF / video can not be a cover inside a music file')
+    with p.expect_file_chooser() as fc: p.tap('#sheet [data-act=cov-choose]')
+    fc.value.set_files(str(OUT / 'new.png')); p.wait_for_selector('#sheet .covprev img'); p.tap('#sheet [data-act=cov-save]'); p.wait_for_timeout(300); p.tap('#sheet [data-act=cov-ok]'); p.wait_for_timeout(1500)
     tw = p.evaluate("__tw")[3:]
     check(len(tw) == 5 and any(o['uri'].endswith('.wav') for o in tw) and not any(o['uri'].endswith('.wma') for o in tw), f'Whole album: all 5 songs are written, the WAV one included; the .wma is skipped ({len(tw)})')
     # ---- press and hold an album: its picture sheet has the row too
@@ -107,11 +110,13 @@ with sync_playwright() as pw:
     close()
     # ---- a single song still goes straight to the picture
     album(); p.evaluate("[...document.querySelectorAll('#sub .songwrap')][0].querySelector('[data-act=trackmenu]').click()"); p.wait_for_selector('#sheet [data-act=tm-cover]')
-    with p.expect_file_chooser() as fc: p.tap('#sheet [data-act=tm-cover]')
+    p.tap('#sheet [data-act=tm-cover]'); p.wait_for_selector('#sheet [data-act=cov-choose]'); p.wait_for_timeout(200)
+    check('Choose a picture' in p.inner_text('#sheet') and 'GIF' in p.inner_text('#sheet'), 'v380: a clear "Choose a picture" step that says a GIF / video can not be a cover inside a music file')
+    with p.expect_file_chooser() as fc: p.tap('#sheet [data-act=cov-choose]')
     fc.value.set_files(str(OUT / 'new.png')); p.wait_for_selector('#sheet .covprev img')
     check('Afterglow.flac' in p.inner_text('#sheet'), 'one song: straight to the preview, naming its file')
     close()
-    # ---- off: no option anywhere
+    # ---- v379: the old switch is gone: an old saved "off" does not hide it
     p.evaluate("(() => { const s = JSON.parse(localStorage.getItem('lf.settings') || '{}'); s.coverWrite = false; localStorage.setItem('lf.settings', JSON.stringify(s)); })()")
     p.reload(); p.wait_for_selector('.tabbar'); p.wait_for_timeout(600)
     for _ in range(3):
@@ -119,7 +124,7 @@ with sync_playwright() as pw:
         if b.count(): b.first.click(); p.wait_for_timeout(300)
         else: break
     p.evaluate("r => __lf.libRaw(r)", raw); p.wait_for_timeout(300); album()
-    check(not p.locator('#sub [data-act=alc-cover]').count(), 'turned off: the album page has no cover option')
+    check(p.locator('#sub [data-act=alc-cover]').count() == 1, 'v379: an old "off" setting no longer hides it: the album page still has the cover option (it asks first)')
     check(not errs, f'no page errors {errs[:2]}')
     br.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

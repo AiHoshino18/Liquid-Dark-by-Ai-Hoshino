@@ -10,6 +10,35 @@
 
 
 
+## v381 Lyrics search, a Stats tab, more accurate stats
+- Search finds a song by its lyrics again for every music format: the words of the .lrc file AND the lyrics inside the music file are both searched (before, a song with lyrics inside the file was not found by words only in its .lrc). The next scan reads your songs once more.
+- Lyrics search ignores capitals, accents, apostrophes ("dont" finds "don't", straight or curly quotes), punctuation and line breaks.
+- Lyrics you save, undo or delete in the editor are searchable at once, no rescan needed.
+- New Stats icon for the glass bar (Settings > Customize navigation, off by default, can be moved like the others). It opens Listening Stats as its own page.
+- "View All Stats" on Home and the stats widgets open that page with the Stats icon lit. When the icon is off it shows up while Listening Stats is open and goes away when you leave, just like the Settings icon does when you open Settings with the Settings button on Home (even when it is turned off). Customize navigation now says this under both icons.
+- More accurate stats: a song that was moved, renamed or found again after picking the music folder again no longer shows twice; an artist or genre written twice in one song counts once.
+
+## v380 Safer edits, fresher covers
+- Edit tags asks before it writes: it lists every change (old → new) and the file. "Back" keeps what you typed.
+- "Cover inside the file" says plainly that it takes a picture (JPEG, PNG or WebP) and asks "Replace the cover?" before writing. GIFs and videos stay with "Song / Album picture or GIF".
+- After you change a cover, the lyrics background, the player, the notification and the widgets show the new cover at once (the old colours could stay before).
+- Snapshot: choose "Original covers" or "Your pictures & GIFs" for the picture you share.
+- The top genre in Stats and the Snapshot is correct again: a record label written into the genre tag (like "XO") is no longer counted as a genre. The next scan reads your songs once more to learn their labels.
+- Every page inside Settings (Lyrics animation, Phone info, Background, Widgets, Home screen …) now lights the Settings icon in the glass bar, not Home.
+
+## v379 Lyrics, tags and covers: only the real files
+- Nothing is saved inside the app any more: lyrics, tags and covers are changed only in the real files on your phone. Lyrics or tags an older version kept in the app are removed. Your own pictures, GIFs, backgrounds and Canvas videos are not touched.
+- The lyrics editor shows both places side by side: the song's .lrc file and the lyrics inside the music file, read fresh from your phone each time. Tap one to load it.
+- ✓ saves straight into the file you are editing: no list to choose from. The .lrc file is overwritten, or made new when the song has none; the lyrics inside the music file are written in (the first time) or overwritten.
+- A new .lrc file is named exactly like the song ("Song.flac" gets "Song.lrc").
+- A song without embedded lyrics says "No lyrics embedded in this file yet": type or paste them and ✓ writes them inside the music file.
+- "Delete this .lrc file" and "Remove these lyrics from the music file" (asked first; the text is kept under Previous versions for 24 hours).
+- An .lrc you deleted in the Files app is never "overwritten" (which failed): the editor says it is gone and ✓ makes a new one.
+- "Choose LRC file…" (in the editor) and ⋯ > Lyrics from… > "Choose which LRC file…": pick the exact .lrc for a song, from the files that belong to it or from the Files app. The app remembers it. Files of other songs, other albums or other versions (remix, live …) are never offered.
+- New in the ⋯ menu (also in the player): "Lyrics from…" switches the lyrics screen between the .lrc file and the lyrics inside the music file.
+- Edit tags writes into the file only. "Cover inside the file" is always in the ⋯ menu and on album pages; its Save writes the picture into the file at once (and can be undone).
+- When saving fails, nothing is kept in the app: your text stays in the editor and the message says why.
+
 ## v360 The website is published more reliably
 - The build now publishes the project website in its own step, and tries up to three times. Before, GitHub sometimes answered "No artifacts named github-pages were found" because it looked for the website half a second too early.
 - The app itself did not change, so phones are not offered an update for this.

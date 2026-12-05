@@ -41,7 +41,7 @@ function pluginMethods(code) {
 const code = stripComments(J), methods = pluginMethods(code);
 
 // These hand their PluginCall to Android (activity result / permission callback) or to a helper method, which answers it. Checked by hand.
-const HANDED_OFF = new Set(['pickFolder', 'getLibrary', 'requestAllFiles', 'importPlaylists', 'openFiles', 'pickMedia', 'putPic', 'listPics', 'requestNotifications', 'importMedia']);   // v325: importMedia answers in importMediaResult
+const HANDED_OFF = new Set(['pickFolder', 'getLibrary', 'requestAllFiles', 'importPlaylists', 'openFiles', 'pickMedia', 'putPic', 'listPics', 'requestNotifications', 'importMedia', 'pickLrc']);   // v325: importMedia answers in importMediaResult; v378: pickLrc answers in pickLrcResult
 
 test('the Java parser really finds the native methods (guards this test itself)', () => {
   assert.ok(methods.length >= 60, 'found ' + methods.length + ' @PluginMethod methods');

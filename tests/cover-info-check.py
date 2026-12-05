@@ -1,4 +1,4 @@
-"""v347 (owner): the cover INSIDE music files can be changed, but only after turning it on deep in Settings, and it always asks "Replace the cover?" before
+"""v347 / v379 (owner): the cover INSIDE music files can be changed (v379: always offered; the preview's Save writes it, Undo stays) before
 anything is written (Undo for 24 h); Song info shows every detail below (none hidden) and every detail that can be changed is tappable (tags -> Edit tags at that
 field, lyrics -> the lyrics editor, cover -> the cover inside the file), the ones that come from the music (quality, length, size ...) are not.
 Run: python3 tests/cover-info-check.py"""
@@ -59,32 +59,29 @@ with sync_playwright() as pw:
     def menu(i=0):
         p.evaluate(f"[...document.querySelectorAll('#sub .songwrap')][{i}].querySelector('[data-act=trackmenu]').click()"); p.wait_for_selector('#sheet [data-act=tm-info]'); p.wait_for_timeout(250)
     def close(): p.evaluate("(() => { const b = document.querySelector('#sheet [data-act=sheet-close], #sheet [data-act=cov-back]'); if (b) b.click(); })()"); p.wait_for_timeout(300)
-    # ---- off by default: no cover option anywhere
+    # ---- v379 (owner: "overwrite into music files embedded cover ... options should be there"): always offered, no Settings switch (it still asks first)
     album(); menu()
-    check(not p.locator('#sheet [data-act=tm-cover]').count() and not p.locator('#sub [data-act=alc-cover]').count(), 'off by default: no "Cover inside the file" in the song menu or on the album page')
+    check(p.locator('#sheet [data-act=tm-cover]').count() == 1 and p.locator('#sub [data-act=alc-cover]').count() == 1, 'v379: "Cover inside the file" is in the song menu and on the album page, no switch needed')
     close()
     p.evaluate("__lf.push('settings')"); p.wait_for_timeout(500)
-    row = p.evaluate("(() => { const b = document.querySelector('[data-act=tg][data-k=coverWrite]'); if (!b) return null; const r = b.closest('.setrow'); let h = r; while (h && !(h.previousElementSibling && h.previousElementSibling.classList && h.previousElementSibling.classList.contains('sethead'))) h = h.parentElement; return { text: r.innerText, on: b.classList.contains('on'), section: h && h.previousElementSibling ? h.previousElementSibling.textContent : '' }; })()")
-    check(row and 'Covers inside music files' in row['text'] and not row['on'] and 'Library' in row['section'] and 'asks before it saves' in row['text'], f'Settings > Library > "Covers inside music files": off, explained ({row and row["section"]})')
-    p.evaluate("document.querySelector('[data-act=tg][data-k=coverWrite]').scrollIntoView({block: 'center'})"); p.wait_for_timeout(150); p.screenshot(path=str(OUT / 'setting.png'))
-    p.evaluate("document.querySelector('[data-act=tg][data-k=coverWrite]').click()"); p.wait_for_timeout(300)
-    check(p.evaluate("JSON.parse(localStorage.getItem('lf.settings')).coverWrite") is True, 'turned on: kept in the settings')
+    check(not p.locator('[data-act=tg][data-k=coverWrite]').count(), 'v379: Settings has no "Covers inside music files" switch any more')
     p.evaluate("(() => { const b = document.querySelector('#sub [data-act=back]'); if (b) b.click(); })()"); p.wait_for_timeout(300)
     # ---- one song: pick -> preview -> Save -> "Replace the cover?" -> nothing written until Replace
     album(); menu()
     check(p.locator('#sheet [data-act=tm-cover]').count() == 1, 'on: the song menu has "Cover inside the file…"')
-    with p.expect_file_chooser() as fc: p.tap('#sheet [data-act=tm-cover]')
+    p.tap('#sheet [data-act=tm-cover]'); p.wait_for_selector('#sheet [data-act=cov-choose]'); p.wait_for_timeout(200)
+    check('Choose a picture' in p.inner_text('#sheet') and 'GIF' in p.inner_text('#sheet'), 'v380: a clear "Choose a picture" step that says a GIF / video can not be a cover inside a music file')
+    with p.expect_file_chooser() as fc: p.tap('#sheet [data-act=cov-choose]')
     fc.value.set_files(str(OUT / 'new.png')); p.wait_for_selector('#sheet .covprev img'); p.wait_for_timeout(300)
     check('Stargirl.flac' in p.inner_text('#sheet') and p.locator('#sheet [data-act=cov-save]').count(), 'a preview of the new cover, naming the file it goes into')
     p.screenshot(path=str(OUT / 'preview.png'))
+    check(len(p.evaluate("__tw")) == 0, 'the preview writes nothing yet')
     p.tap('#sheet [data-act=cov-save]'); p.wait_for_timeout(300)
-    check('Replace the cover?' in p.inner_text('#sheet') and len(p.evaluate("__tw")) == 0, 'Save asks "Replace the cover?" first; nothing is written yet')
+    check('Replace the cover?' in p.inner_text('#sheet') and len(p.evaluate("__tw")) == 0, 'v380 (owner): Save asks "Replace the cover?" first; nothing is written yet')
     p.screenshot(path=str(OUT / 'confirm.png'))
-    p.tap('#sheet [data-act=cov-back]'); p.wait_for_timeout(300)
-    check(p.locator('#sheet .covprev').count() == 1 and len(p.evaluate("__tw")) == 0, 'Cancel goes back to the preview, still nothing written')
-    p.tap('#sheet [data-act=cov-save]'); p.wait_for_timeout(200); p.tap('#sheet [data-act=cov-ok]'); p.wait_for_timeout(900)
+    p.tap('#sheet [data-act=cov-ok]'); p.wait_for_timeout(900)
     tw = p.evaluate("__tw")
-    check(len(tw) == 1 and tw[0]['cover'].startswith('data:image/png;base64,') and tw[0]['uri'].endswith('Stargirl.flac') and tw[0].get('id'), 'Replace writes the picture into THAT file')
+    check(len(tw) == 1 and tw[0]['cover'].startswith('data:image/png;base64,') and tw[0]['uri'].endswith('Stargirl.flac') and tw[0].get('id'), 'Save writes the picture into THAT file, in one step')
     check('Cover replaced in 1 song' in p.inner_text('#toast') and p.evaluate("!!document.querySelector('#toast.show.act .toastundo')"), 'the message has Undo')
     p.click('#toast .toastundo'); p.wait_for_timeout(700); tw = p.evaluate("__tw")
     check(len(tw) == 2 and tw[1].get('coverFile') == '/data/files/cover-undo/c1.jpg', 'Undo writes the OLD cover back into the file')
@@ -92,10 +89,12 @@ with sync_playwright() as pw:
     album(); check(p.locator('#sub [data-act=alc-cover]').count() == 1, 'on: the album page has "Cover inside the files"')
     p.tap('#sub [data-act=alc-cover]'); p.wait_for_selector('#sheet [data-act=cov-all]')   # v356: an album first asks: the whole album or chosen songs
     check(p.locator('#sheet [data-act=cov-some]').count() == 1 and 'All 3 songs' in p.inner_text('#sheet'), 'an album asks first: Whole album (all 3 songs) or Choose songs')
-    with p.expect_file_chooser() as fc: p.tap('#sheet [data-act=cov-all]')
-    fc.value.set_files(str(OUT / 'new.png')); p.wait_for_selector('#sheet .covprev img'); p.tap('#sheet [data-act=cov-save]'); p.wait_for_timeout(300)
-    check('all 3 songs' in p.inner_text('#sheet'), 'for an album it says how many songs will change')
-    p.tap('#sheet [data-act=cov-ok]'); p.wait_for_timeout(1200)
+    p.tap('#sheet [data-act=cov-all]'); p.wait_for_selector('#sheet [data-act=cov-choose]'); p.wait_for_timeout(200)
+    check('Choose a picture' in p.inner_text('#sheet') and 'GIF' in p.inner_text('#sheet'), 'v380: a clear "Choose a picture" step that says a GIF / video can not be a cover inside a music file')
+    with p.expect_file_chooser() as fc: p.tap('#sheet [data-act=cov-choose]')
+    fc.value.set_files(str(OUT / 'new.png')); p.wait_for_selector('#sheet .covprev img'); p.wait_for_timeout(300)
+    check('all 3 songs' in p.inner_text('#sheet'), 'for an album the preview says how many songs will change')
+    p.tap('#sheet [data-act=cov-save]'); p.wait_for_timeout(300); p.tap('#sheet [data-act=cov-ok]'); p.wait_for_timeout(1500)
     check(len(p.evaluate("__tw")) == 5, f'all 3 songs of the album get the cover ({len(p.evaluate("__tw")) - 2})')
     # ---- Song info: everything shown, editable details tappable
     album(); menu(); p.evaluate("document.querySelector('#sheet [data-act=tm-info]').click()"); p.wait_for_selector('#infobox .isec'); p.wait_for_timeout(300)

@@ -15,9 +15,23 @@ export function initLStats(D) {
   /* ---------- metadata: library first, the snapshot stored with the playback otherwise (never invented) ---------- */
   let idMap = null, idN = -1, idArr = null;
   const byId = id => { const arr = D.tracks(); if (!idMap || idArr !== arr || idN !== arr.length) { idMap = new Map(arr.map(t => [t.id, t])); idN = arr.length; idArr = arr; } return idMap.get(id); };   // BUG-244: a replaced library rebuilds the map too
+  /* v381 (owner: "make the listening stats more accurate"): a song whose id changed (the music folder was picked again, the file was moved or renamed) used to show
+     twice: once under its old id (no cover, no genre, the stored names) and once under its new one. A history row whose id is no longer in the library is matched
+     to the library song with the same title + artist + album (or the same title + artist, when only one song has them), so its plays, time, cover and genres
+     count for that one song. No match (or more than one) = the stored names, as before. */
+  let twinMap = null, twinArr = null, twinN = -1;
+  const twinKey = (...p) => p.map(x => fold(unesc(String(x || ''))).replace(/[^\p{L}\p{N}]+/gu, '')).join('|');
+  const twinOf = g => {
+    const arr = D.tracks(); if (!arr || !arr.length || !g || !g.t) return null;
+    if (!twinMap || twinArr !== arr || twinN !== arr.length) {
+      twinMap = new Map(); twinArr = arr; twinN = arr.length; const add = (k, t) => twinMap.set(k, twinMap.has(k) && twinMap.get(k) !== t ? false : t);
+      for (const t of arr) { add('3:' + twinKey(t.title, t.trackArtist, (D.trackAlbum(t) || {}).title), t); add('2:' + twinKey(t.title, t.trackArtist), t); }
+    }
+    return twinMap.get('3:' + twinKey(g.t, g.a, g.al)) || twinMap.get('2:' + twinKey(g.t, g.a)) || null;
+  };
   const meta = g => {
-    const t = byId(g.i), al = t ? D.trackAlbum(t) : null;
-    if (t) return { id: g.i, title: t.title, artists: D.trackArtists(t), albumKey: t.albumId || 'x:' + (g.al || ''), album: al && al.title || escH(g.al || 'Unknown Album'), genres: (t.genres || []).filter(n => n && !/^unknown$/i.test(n)) };
+    const t = byId(g.i) || twinOf(g), al = t ? D.trackAlbum(t) : null;
+    if (t) return { id: t.id, title: t.title, artists: [...new Set(D.trackArtists(t))], albumKey: t.albumId || 'x:' + (g.al || ''), album: al && al.title || escH(g.al || 'Unknown Album'), genres: (t.genres || []).filter(n => n && !/^unknown$/i.test(n)) };
     return { id: g.i, title: escH(g.t || 'Unknown song'), artists: D.snapshotArtists ? D.snapshotArtists(g.a, g.t, g.aa) : [escH(g.a || 'Unknown Artist')], albumKey: 'x:' + (g.al || ''), album: escH(g.al || 'Unknown Album'), genres: [] };   // v158: same grouping rules as the library
   };
   const albumObj = (key, name) => (key && D.byAlbum(key)) || { g: 'var(--row-fill)', title: name };
@@ -33,7 +47,7 @@ export function initLStats(D) {
   async function seenBefore(from) {
     if (seenCache.has(from)) return seenCache.get(from);
     let r = []; try { r = (await Native.getListenSeen(from)).seen || []; } catch { }
-    const v = { songs: new Set(r.map(x => x.i)), artists: new Set(r.flatMap(x => meta({ i: x.i, a: x.a, al: x.al, aa: x.aa, t: x.t }).artists)) };
+    const ms = r.map(x => meta({ i: x.i, a: x.a, al: x.al, aa: x.aa, t: x.t })), v = { songs: new Set(ms.map(m => m.id)), artists: new Set(ms.flatMap(m => m.artists)) };   // v381: the same song ids as the lists (a song whose id changed is not a new discovery)
     seenCache.set(from, v); if (seenCache.size > 8) seenCache.delete(seenCache.keys().next().value); return v;
   }
   const keyOf = () => S.period + ':' + rangeOf(S.period, S.ref).from;
@@ -188,7 +202,7 @@ export function initLStats(D) {
     if (S.follow) S.ref = Date.now();   // showing "now": the day / week / month rolls over by itself (midnight) while the screen is open
     const key = keyOf(); if (S.period !== 'overall' && (!S.data || S.key !== key || S.stale)) load(S.stale); ensureAll();
     const ov = S.period === 'overall', cur = ov || isCurrent(S.period, S.ref), fut = ov || isFuture(S.period, shiftRef(S.period, S.ref, 1));
-    return `<div class="lsw"><div class="lshd">${D.header({ back: 1, right: 'none' })}<h1 class="large">Listening Stats</h1>
+    return `<div class="lsw"><div class="lshd">${D.header(D.stack && D.stack().length <= 1 ? { back: 0 } : { back: 1, right: 'none' })}<h1 class="large">Listening Stats</h1>
     <div class="hsseg lsper">${PERIODS.map(([v, l]) => `<button class="chip ${S.period === v ? 'sel' : ''}" data-act="ls-period" data-v="${v}">${l}</button>`).join('')}</div>
     ${ov ? '' : `<div class="lsnav"><button class="gbtn sm" data-act="ls-prev" aria-label="Previous">${I.back}</button><b>${label(S.period, S.ref)}</b><button class="gbtn sm" data-act="ls-next" aria-label="Next" ${fut ? 'disabled' : ''}>${I.chev}</button></div>`}
     ${cur ? '' : `<button class="chip lstoday" data-act="ls-today">Back to today</button>`}
@@ -281,8 +295,10 @@ export function initLStats(D) {
     if (kind === 'album') a = D.byAlbum(e.id);
     else if (kind === 'song') { const t = byId(e.id); a = t ? D.trackAlbum(t) : null; }
     else { const t = D.tracks().find(x => D.trackArtists(x).includes(e.id)); a = t ? D.trackAlbum(t) : null; }
-    return { url: (a && a.cover) || '', g: (a && (a.g0 || a.g)) || '', seed: String(e.name || e.id || '') };
+    let own = ''; if (snapOwn() && D.ownCover) { try { own = D.ownCover(kind, e) || ''; } catch { own = ''; } }   // v380 (owner): the snapshot can show your own pictures / GIFs (first frame) instead of the original covers
+    return { url: own || (a && a.cover) || '', g: (a && (a.g0 || a.g)) || '', seed: String(e.name || e.id || '') };
   };
+  const snapOwn = () => { try { return localStorage.getItem('lf.snapown') === '1'; } catch { return false; } };
   const snapRange = (period, ref, A) => {
     if (period === 'overall') return 'Since ' + fdate(A.first.at);
     const r = rangeOf(period, ref), t = period === 'daily' ? new Date(r.from).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : label(period, ref);
@@ -311,7 +327,7 @@ export function initLStats(D) {
       if (!snapAlive(job)) return;
       if (snapOut && snapOut.url) { try { URL.revokeObjectURL(snapOut.url); } catch { } }
       snapOut = { blob: png.blob, url: URL.createObjectURL(png.blob), name: snapshotName(period, r.from, r.now), text: shareText(r.model), title: r.model.title };
-      snapBox(`<b>${escH(r.model.title)}</b><p>${escH(r.model.rangeText)}</p><img class="snapimg" src="${snapOut.url}" alt="${escH(r.model.title)}"><div class="actions"><button data-act="ls-snap-save">Save image</button><button data-act="ls-snap-share">Share</button></div><div class="actions"><button data-act="sheet-close">Close</button></div>`);
+      snapBox(`<b>${escH(r.model.title)}</b><p>${escH(r.model.rangeText)}</p><img class="snapimg" src="${snapOut.url}" alt="${escH(r.model.title)}"><div class="hsseg gearseg snapcov" role="group" aria-label="Covers on the picture"><button class="chip ${snapOwn() ? '' : 'sel'}" data-act="ls-snap-cov" data-v="orig" aria-pressed="${!snapOwn()}">Original covers</button><button class="chip ${snapOwn() ? 'sel' : ''}" data-act="ls-snap-cov" data-v="own" aria-pressed="${snapOwn()}">Your pictures &amp; GIFs</button></div><div class="actions"><button data-act="ls-snap-save">Save image</button><button data-act="ls-snap-share">Share</button></div><div class="actions"><button data-act="sheet-close">Close</button></div>`);
     } catch (e) {
       if (snapAlive(job)) snapBox(`<b>Could not create the snapshot</b><p>${escH((e && e.message) || 'Unknown error')}</p><div class="actions"><button data-act="sheet-close">Close</button><button data-act="ls-snap">Try again</button></div>`);
     }
@@ -356,7 +372,7 @@ export function initLStats(D) {
     if (act.startsWith('ls-day:')) { S.period = 'daily'; S.ref = +act.slice(7); S.follow = isCurrent('daily', S.ref); S.key = ''; D.rerender(); load(); return true; }
     if (act.startsWith('ls-month:')) { S.period = 'monthly'; S.ref = +act.slice(9); S.follow = isCurrent('monthly', S.ref); S.key = ''; D.rerender(); load(); return true; }
     switch (act) {
-      case 'ls-open': fresh(); D.push('lstats'); return true;
+      case 'ls-open': if (D.openStats) { D.openStats(); return true; } fresh(); D.push('lstats'); return true;   // v381: Listening Stats opens as its own page (the Stats icon of the glass bar is lit)
       case 'ls-period': S.period = d.v; S.ref = Date.now(); S.follow = true; S.key = ''; D.rerender(); load(); return true;
       case 'ls-prev': case 'ls-next': { const n = shiftRef(S.period, S.ref, act === 'ls-prev' ? -1 : 1); if (isFuture(S.period, n)) return true; S.ref = n; S.follow = isCurrent(S.period, n); S.key = ''; D.rerender(); load(); return true; }
       case 'ls-today': S.ref = Date.now(); S.follow = true; S.key = ''; D.rerender(); load(); return true;
@@ -367,6 +383,7 @@ export function initLStats(D) {
       case 'ls-artist': D.push('ldetail', 'artist:' + d.id); return true;
       case 'ls-album': D.push('ldetail', 'album:' + d.id); return true;
       case 'ls-snap': openSnap(); return true;
+      case 'ls-snap-cov': try { localStorage.setItem('lf.snapown', d.v === 'own' ? '1' : '0'); } catch {} openSnap(); return true;   // v380
       case 'ls-snap-share': snapShare(); return true;
       case 'ls-snap-save': snapSave(); return true;
       case 'ls-clear-menu': clearMenu(); return true;

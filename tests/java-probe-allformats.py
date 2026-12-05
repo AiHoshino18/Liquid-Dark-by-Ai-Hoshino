@@ -101,6 +101,14 @@ for name, (args, fn, pic) in files.items():
         if step == 2: check(not moved, f'{name}: a shorter edit fits into the old space (the audio does not move)')
         if step == 2 and kind != 'mp4': check(out.stat().st_size == cur.stat().st_size, f'{name}: in place, same file size')
         cur = out
+    # v379 (owner: "Remove these lyrics from the music file", every format): an empty lyrics value takes them OUT; title, cover and every audio sample stay
+    (d / 'l0').write_text('', encoding='utf-8'); out = d / f'nolyr-{fn}'; r = cli('write', cur, out, 'lyrics', d / 'l0')
+    if not r.endswith(('=true', '=false')): check(False, f'{name}: removing the lyrics failed: {r}')
+    else:
+        t, p = tags(out); rb = cli('read', out); key = 'USLT=' if kind in ('mp3', 'wav') else 'LYRICS='
+        check(not (lyr(t) or '').strip() and not any(l.startswith(key) for l in rb.splitlines()), f'{name}: Remove these lyrics: no lyrics left in the file')
+        check((t.get('title') == 'Starboy' or name.startswith('AAC raw')) and p == p0, f'{name}: Remove these lyrics: title and cover kept')
+        check(amd5(out) == md5 and decodes(out), f'{name}: Remove these lyrics: every audio sample unchanged')
     if kind:   # v344 (owner: "tags written into the file must really be there, especially the year"): EVERY tag, every format, read back by ffprobe
         vals = {'title': 'Starboy (Remix)', 'artist': 'The Weeknd, Daft Punk', 'album': 'Starboy (Deluxe)', 'albumArtist': 'The Weeknd', 'genre': 'Contemporary R&B', 'year': '2016', 'track': '3',
                 'composer': 'Martin McKinney, Thomas Bangalter', 'lyricist': 'Abel Tesfaye', 'disc': '1', 'comment': 'https://www.tidal.com/album/77706587'}   # v345: + composer, lyricist, disc, comment

@@ -27,7 +27,7 @@ test('cover inside the files: an album asks Whole album / Choose songs, with a t
   assert.match(m, /`\$\{list\.length\} of \$\{ok\.length\} songs of \$\{label\}`/);
   // the album picture sheet (press and hold an album) offers it too, only when the setting is on and a song can hold a cover
   const alp = m.slice(m.indexOf('function alpEdit(id)'), m.indexOf('function alpDone('));
-  assert.match(alp, /set\.coverWrite && albumTracks\(id\)\.some\(canEmbed\)/); assert.match(alp, /data-act="alc-cover"/);
+  assert.match(alp, /const cw = albumTracks\(id\)\.some\(canEmbed\)/);   // v379: always offered (it asks first), no Settings switch assert.match(alp, /data-act="alc-cover"/);
   // a single song still goes straight to the picture
   assert.ok(m.includes("case 'tm-cover': if (menuTrack()) coverPick([menuTrack()]"));
   // one Undo for everything that changed is kept

@@ -37,4 +37,5 @@ export const I = {
   plus: S('<path d="M12 5v14M5 12h14"/>'),
   grip: S('<path d="M5 8h14M5 12h14M5 16h14"/>'),
 };
+I.stats = F('<rect x="3.2" y="12.2" width="4.8" height="8.6" rx="1.5"/><rect x="9.6" y="7.2" width="4.8" height="13.6" rx="1.5"/><rect x="16" y="3.2" width="4.8" height="17.6" rx="1.5"/>');   // v381: the Stats icon of the glass bar (Listening Stats)
 I.settings = I.gear;   // v224: the Settings icon of the tab bar (tabs look their icon up by their key)

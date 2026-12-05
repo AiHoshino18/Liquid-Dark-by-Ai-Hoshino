@@ -38,6 +38,7 @@ fake = '''
   private static String stripExt(String n) { return n; }
   private JSONObject readTrack(Uri u, String name, String dirId) throws Exception { return null; }
   private String lrcPlain(String u) { return ""; }
+  static String joinLy(String a, String b) { return a + b; }   // v381: the real one is checked in tests/lrc-files-v378.test.mjs / the browser check
   private String folderCover(String dir) { return ""; }
   private JSONObject readFlac(Uri u, String name, String dirId) throws Exception { return null; }
   private JSArray tracksFrom(JSONObject o) throws Exception { return new JSArray(); }

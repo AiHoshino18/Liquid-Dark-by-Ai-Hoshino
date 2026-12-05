@@ -43,14 +43,14 @@ The project also has a one-page website ([`docs/index.html`](docs/index.html)), 
 | **Android version** | Android 5.1 (API 22) and newer |
 | **Audio formats** | FLAC (16-bit, 24-bit, Hi-Res), MP3, AAC and ALAC (.m4a, also raw .aac), Opus, Ogg Vorbis, WAV |
 | **Lyrics** | Synced .lrc (line by line, word by word with enhanced LRC), embedded lyrics, plain text; size 14–48 px |
-| **Lyrics editor** | Simple and Synced modes, for .lrc files and lyrics inside the music file, with step-by-step Undo / Redo |
+| **Lyrics editor** | Simple and Synced modes, for .lrc files and lyrics inside the music file, with step-by-step Undo / Redo; save into the .lrc you choose or a new one |
 | **Tag editor** | 12 fields written into the file: title, artist, album, album artist, genre, year, track, disc, composer, lyricist, label, comment |
 | **Cover editor** | Optional: replaces the album art inside FLAC, MP3, M4A, Ogg / Opus and WAV files, for one song, a whole album or the songs you tick, with Undo |
 | **Playback** | Gapless, crossfade 1–12 s, volume levelling (ReplayGain), speed and pitch 0.5–2×, skip silence, A-B loop, sleep timer |
 | **Extras** | Android Auto, casting, smart playlists, saved queues, listening stats, Canvas videos, your own pictures and GIFs |
 | **Safety** | Every file write checks the music stays byte for byte the same, keeps a safety copy, and can be undone |
 | **Download** | Free APK on the Releases page of this repository |
-| **Tested by** | 1,150+ automated tests, plus 22 phone-size browser checks of the real app screens |
+| **Tested by** | 1,150+ automated tests, plus 25 phone-size browser checks of the real app screens |
 
 ## Liquid Dark compared
 
@@ -75,7 +75,7 @@ Apple began bringing a Liquid Glass design to its own Apple Music app for Androi
 - **1–12 seconds** of crossfade, **0.5–2×** speed and pitch, lyrics text from **14 to 48 px**.
 - **Android 5.1 (API 22)** and newer, which covers phones from 2015 onwards.
 - **0** ads, **0** accounts, **0** trackers, **0** subscriptions.
-- **1,150+ automated tests** and **22 browser checks** of the real app screens are part of the project.
+- **1,150+ automated tests** and **25 browser checks** of the real app screens are part of the project.
 
 ## What "Apple Music UI" and "Liquid Glass UI" mean here
 

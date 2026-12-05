@@ -332,6 +332,11 @@ export const Native = {
   writeTags: o => (N ? N.writeTags(o) : Promise.reject(new Error('Android only'))),
   readTags: o => (N ? N.readTags(o) : Promise.reject(new Error('Android only'))),   // v345: the tags as the file has them now
   writeLrc: o => (N ? N.writeLrc(o) : Promise.reject(new Error('Android only'))),
+  /* v378: { uri, lrc } -> { exists, files: [{ uri, name, size, m }] }: is the song's .lrc still on the phone, and which .lrc files in its folder are named like it.
+     Browser = the library's own answer (the .lrc it knows exists). pickLrc({ uri }) -> { uri, name, text, write } from the Files picker (rejects 'cancelled'). */
+  lrcFiles: o => (N ? N.lrcFiles(o) : Promise.resolve({ exists: !!(o && o.lrc), files: o && o.lrc ? [{ uri: o.lrc, name: decodeURIComponent(String(o.lrc)).split(/[\/:]/).pop(), size: 0, m: 0 }] : [] })),
+  pickLrc: o => (N ? N.pickLrc(o || {}) : Promise.reject(new Error('Android only'))),
+  deleteLrc: o => (N ? N.deleteLrc(o) : Promise.reject(new Error('Android only'))),   // v379: { lrc } -> deletes that .lrc file ({ gone: true } when it was already gone)
   allowWrite: () => (N ? N.allowWrite() : Promise.reject(new Error('Android only'))),
   outputPicker: () => (N ? N.outputPicker() : Promise.reject(new Error('Android only'))),
   castPicker: () => (N ? N.castPicker() : Promise.reject(new Error('Android only'))),
@@ -365,5 +370,5 @@ export const Native = {
   // T11: Song Info raw data (tags, audio, pictures, matched .lrc). Browser mock = demo record.
   getSongInfo: t => (N ? N.getSongInfo({ uri: t.uri, lrc: t.lrc || '' }) : Promise.resolve({ tags: { TITLE: t.title, DATE: '2020', GENRE: '' }, tech: { bits: 16, rate: 44100, channels: 2, samples: Math.round((t.dur || 0) * 44100), minBlock: 4096, maxBlock: 4096, md5: '', size: 0 }, pics: [], lrc: null })),
   // T9: full lyric text. Android reads the matched .lrc (or the embedded tag) on demand; browser returns the demo lyric.
-  getLyrics: t => (N ? N.getLyrics({ uri: t.uri, lrc: t.lrc || '' }).then(r => (r && r.text && r.text.trim()) || !t.twinUri ? r : N.getLyrics({ uri: t.twinUri, lrc: t.twinLrc || '' }).then(q => (q && q.from === 'embedded' ? { ...q, from: 'twin' } : q))) : Promise.resolve({ text: un(t.lyric), from: t.lrc ? 'lrc' : un(t.lyric) ? 'embedded' : '', lrc: t.lrc || '' })),   // v337: { text, from: 'lrc' | 'embedded' | 'twin' | '', lrc: the .lrc file read }
+  getLyrics: (t, only = '') => (N ? only ? N.getLyrics({ uri: t.uri, lrc: only === 'lrc' ? t.lrc || '' : '', only }) : N.getLyrics({ uri: t.uri, lrc: t.lrc || '' }).then(r => (r && r.text && r.text.trim()) || !t.twinUri ? r : N.getLyrics({ uri: t.twinUri, lrc: t.twinLrc || '' }).then(q => (q && q.from === 'embedded' ? { ...q, from: 'twin' } : q))) : Promise.resolve({ text: un(t.lyric), from: t.lrc ? 'lrc' : un(t.lyric) ? 'embedded' : '', lrc: t.lrc || '' })),   // v337: { text, from: 'lrc' | 'embedded' | 'twin' | '', lrc: the .lrc file read }
 };

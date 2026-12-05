@@ -106,3 +106,20 @@ test('an unreadable history is an error, not "no listening"', async () => {
 test('the snapshot actions are wired (the screen handles them)', async () => {
   const lx = initLStats(mkD(async () => ({ segs: [] }), [])); for (const a of ['ls-snap', 'ls-snap-share', 'ls-snap-save']) assert.equal(lx.action(a, {}), true);
 });
+
+// v380 (owner: "my top genre should be R&B but the snapshot says XO, the record label"): a genre value that IS the song's record label is not a genre
+test('v380: the record label written into GENRE never counts as a genre (library, Stats and the Snapshot)', async () => {
+  const D = await import('../src/data.js');
+  assert.deepEqual(D.genresOf('R&B; XO', 'XO / Republic Records'), ['R&B']);
+  assert.deepEqual(D.genresOf('XO / Republic', 'XO / Republic'), ['Unknown'], 'only the label: no genre');
+  assert.deepEqual(D.genresOf('R&B', 'R&B Records'), ['R&B'], 'a genre-like label name never removes the real genre');
+  assert.deepEqual(D.genresOf('Pop; Soul', ''), ['Pop', 'Soul'], 'no label: nothing changes');
+  D.setLibrary([{ uri: 'content://x/a/1.flac', title: 'Drunk In Love', artist: 'The Weeknd', album: 'Hurry Up', genre: 'R&B; XO', label: 'XO / Republic Records', dur: 200 },
+    { uri: 'content://x/a/2.flac', title: 'Pop song', artist: 'Someone', album: 'P', genre: 'Pop', label: '', dur: 200 }]);
+  const t1 = D.tracks.find(t => t.title === 'Drunk In Love');
+  assert.deepEqual(t1.genres, ['R&amp;B']);
+  const A = aggregate([seg(t1.id, 'Drunk In Love', 'The Weeknd', 'Hurry Up', at(5, 10, 9), 40 * M), seg(D.tracks.find(t => t.title === 'Pop song').id, 'Pop song', 'Someone', 'P', at(5, 10, 10), 10 * M)], 0, 4e15,
+    g => { const t = D.tracks.find(x => x.id === g.i); return { id: g.i, title: t.title, artists: [t.trackArtist], albumKey: t.albumId, album: 'x', genres: t.genres }; });
+  const m = S.buildSnapshot({ A, period: 'overall', unesc: x => String(x).replace(/&amp;/g, '&') });
+  assert.deepEqual(m.facts.find(f => f[0] === 'Top genre'), ['Top genre', 'R&B']);
+});

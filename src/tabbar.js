@@ -1,10 +1,10 @@
 // v224: customizable tab bar. Settings > Tab bar: each icon of the glass bar can be kept or removed, and a Settings icon can be added as a fifth one
 // (drag the glass pill onto it and let go to open Settings). PURE: tested in Node (tests/tabbar-v224.test.mjs).
 /** Every icon the bar can hold, in bar order: [key, label]. */
-export const TAB_DEFS = [['home', 'Home'], ['albums', 'Albums'], ['library', 'Library'], ['search', 'Search'], ['settings', 'Settings']];
-/** The four icons that open a page of the app. At least one of them always stays on (the Settings icon alone would leave no page to show). */
+export const TAB_DEFS = [['home', 'Home'], ['albums', 'Albums'], ['library', 'Library'], ['search', 'Search'], ['stats', 'Stats'], ['settings', 'Settings']];   // v381: Stats = Listening Stats as its own page (off by default, like Settings)
+/** The four icons that open a page of the app. At least one of them always stays on (the Settings or Stats icon alone would leave no page underneath). */
 export const PAGE_TABS = ['home', 'albums', 'library', 'search'];
-export const DEF_TABS = { home: true, albums: true, library: true, search: true, settings: false };
+export const DEF_TABS = { home: true, albums: true, library: true, search: true, stats: false, settings: false };
 /** A saved value (missing, corrupt, imported from an older file) -> a full { home, albums, library, search, settings } of booleans with at least one page icon on. */
 export function cleanTabs(o) {
   const src = o && typeof o === 'object' && !Array.isArray(o) ? o : {}, r = {};
@@ -16,7 +16,8 @@ export function cleanTabs(o) {
 export const DEF_ORDER = TAB_DEFS.map(([k]) => k);
 export function cleanTabOrder(a) {
   const out = []; if (Array.isArray(a)) for (const k of a) if (typeof k === 'string' && DEF_ORDER.includes(k) && !out.includes(k)) out.push(k);
-  for (const k of DEF_ORDER) if (!out.includes(k)) out.push(k);
+  // a missing key goes at the end; v381: Stats (new in this version, so missing from every saved order) goes just before Settings
+  for (const k of DEF_ORDER) if (!out.includes(k)) { if (k === 'stats' && out.includes('settings')) out.splice(out.indexOf('settings'), 0, k); else out.push(k); }
   return out;
 }
 /** Move one icon one place left (dir -1) or right (dir +1) in the order. Returns { order, ok }: ok is false at either end or for an unknown key. Never mutates the input. */

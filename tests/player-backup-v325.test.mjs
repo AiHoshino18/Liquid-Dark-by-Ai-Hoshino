@@ -94,7 +94,7 @@ test('lyrics editor (owner: like the reference app): Simple / Synced, raw lines 
   assert.match(C, /#app\.lyedit \.tabbar,#app\.lyedit \.mini\{opacity:0/);
 });
 test('Settings lights its own gear icon in the glass bar', () => {
-  assert.match(M, /case 'settings': if \(!TABS\.some\(t => t\[0\] === 'settings'\)\) \{ setTabTemp = true; TABS = visibleTabs\(\{ \.\.\.set\.tabs, settings: true \}, set\.tabOrder\); buildBar\(\); \} openSettingsPage\(\);/);
+  assert.match(M, /case 'settings': if \(!TABS\.some\(t => t\[0\] === 'settings'\)\) \{ setTabTemp = true; TABS = barTabs\(\); buildBar\(\); \} openSettingsPage\(\);/);
   assert.match(M, /function setTabSync\(\)/); assert.match(M, /try \{ setTabSync\(\); \} catch \{\}/);
 });
 test('player screen: live preview + drag and drop (arrows only for TalkBack)', () => {
@@ -114,7 +114,7 @@ test('v326 (owner video): edit from the lyrics screen, line sheet, save INTO the
   assert.equal(splitLrc('[00:75]x').rows[0].t, null, 'seconds past 59 are not a time');
   assert.match(M, /item\('tm-lytime', 'Edit lyrics…'\)/); assert.match(M, /case 'tm-lytime': [^\n]*lyTimeOpen\(menuTrack\(\), fromLyr\)/);   // v341: from the ⋮ menu
   assert.match(M, /class="lyedtxt" data-act="lyt-edit"/); for (const a of ['lyt-sh-nudge', 'lyt-sh-now', 'lyt-sh-ok', 'lyt-sh-del', 'lyt-sh-add', 'lyt-addend']) assert.match(M, new RegExp(`case '${a}'`));
-  assert.match(M, /'Overwrite the embedded lyrics'/); assert.match(M, /row\('lyt-save-embed', 'Write the lyrics inside the music file'/);   // v337 / v339 wording assert.match(M, /Native\.writeTags\(\{ uri: t\.uri, lyrics: text, id: t\.id \}\)/);
+  assert.match(M, /✓ overwrites the lyrics inside/); assert.match(M, /✓ writes the lyrics inside/);   // v337 / v339 / v379 wording assert.match(M, /Native\.writeTags\(\{ uri: t\.uri, lyrics: text, id: t\.id \}\)/);
   const J = fs.readFileSync(new URL('../native-android/LiquidNative.java', import.meta.url), 'utf8'), W = fs.readFileSync(new URL('../native-android/TagWriter.java', import.meta.url), 'utf8');
   assert.match(J, /"track", "composer", "lyricist", "disc", "comment", "label", "lyrics" \}\) if \(call\.getData\(\)\.has\(k\)\)/); assert.match(J, /the new lyrics did not read back/);
   assert.match(W, /static byte\[\] usltFrame\(String v, int major\)/); assert.match(W, /comments\.add\("LYRICS=" \+/);
@@ -169,11 +169,11 @@ test('v334: Rescan library / Rescan art: All = Original + Yours, each picture on
   assert.match(S, /if \(feedI >= feedList\.length\) \{ clearInterval\(feedT\); feedT = 0; break; \} chip\(feedList\[feedI\+\+\], true\);/, 'each cover exactly once');
   assert.match(S, /if \(p\.cover && !listMode\) chip\(p\.cover, true\);/, 'a chosen list is all that flies in (v348: without a list, every song\'s cover flies, shared ones too)');
 });
-test('v335: overwrite the .lrc file you are editing (button, list first, remembered ✓)', () => {
-  assert.match(M, /src\.kind === 'lrc' \? 'Overwrite the existing LRC file' : 'Overwrite the embedded lyrics'/);   // v343: in the Save list (the banner no longer saves on its own) assert.match(M, /case 'lyt-overwrite':[^\n]*lyTimeCommit\(s\.kind === 'lrc' \? true : 'embed'\)/);   // v339: one button, both kinds
-  assert.match(M, /function lytQuickSave\(\)/);
-  assert.match(M, /if \(q === 'file' && src\) \{ lytQuickNote = true; return lyTimeCommit\(src\.kind === 'lrc' \? true : 'embed'\); \}/); assert.match(M, /lyQuick: 'ask'/); assert.match(M, /case 'lyquick':/);
-  assert.ok(fs.readFileSync(new URL('../src/settingsio.js', import.meta.url), 'utf8').includes("lyQuick: '"));
+test('v335 / v379: ✓ saves straight into the file being edited (owner: "only one option: always overwrite")', () => {
+  const sv = M.slice(M.indexOf('function lytSaveNow()'), M.indexOf('let lrcChoose = null;'));
+  assert.match(sv, /if \(lyt\.place === 'embed'\) \{[^\n]*return lyTimeCommit\('embed'\); \}/); assert.match(sv, /return lyTimeCommit\(lyt\.lrcUri && !lyt\.lrcGone \? true : 'new'\);/);
+  assert.match(M, /case 'lyt-save': if \(lyt && !lytText\(\)\.trim\(\)\) \{ toast\('There are no words to save'\); break; \} lytSaveNow\(\); break;/);
+  assert.doesNotMatch(M, /function lyTimeSave\(|function lytQuickSave\(|data-act="lyt-save-ask"|data-act="lyquick"/, 'no Save list, no Ask / Always choice');
 });
 test('v336: no red lines around a typing box when it is tapped', () => {
   const C = fs.readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8'), tail = C.slice(C.lastIndexOf('/* v336'), C.indexOf('/* ===== v222 (third pass)'));
@@ -185,35 +185,33 @@ test('v337 (owner: Starboy): "Overwrite the existing LRC file" is its own first 
   const N = fs.readFileSync(new URL('../src/native.js', import.meta.url), 'utf8'), J = fs.readFileSync(new URL('../native-android/LiquidNative.java', import.meta.url), 'utf8');
   assert.match(J, /o\.put\("from", from\); if \("lrc"\.equals\(from\)\) o\.put\("lrc", lrc\);/, 'the phone says where the lyrics came from');
   assert.match(N, /from: 'twin'/); assert.match(N, /from: t\.lrc \? 'lrc'/);
-  assert.match(M, /lrcUri = fr\.from === 'lrc' \? \(fr\.lrc \|\| t\.lrc \|\| ''\)/); assert.match(M, /lrcUri, lyFrom: fr\.from/);
-  const save = M.slice(M.indexOf('function lyTimeSave()'), M.indexOf('function lytQuickSave()'));
-  assert.ok(save.indexOf("'Overwrite the existing LRC file'") < save.indexOf("'Save in app only'"), 'the Overwrite option comes first');
-  assert.match(M, /const lytSource = t => lyt && lyt\.lrcUri \? \{ kind: 'lrc'[^\n]*lyt\.lyFrom === 'embedded' && canEmbed\(t\) \? \{ kind: 'embed'/, 'the embedded option only for lyrics that ARE inside the music file; an .lrc wins');
-  assert.match(save, /if \(src\) rows\.push\([^\n]*\);\n  else \{/, 'a song with lyrics of its own gets ONLY its Overwrite option (+ Save in app only)');
-  const commit = M.slice(M.indexOf('function lyTimeCommit('), M.indexOf('function lyTimeRemove()'));
-  assert.match(commit, /Native\.writeLrc\(\{ uri: t\.uri, lrc: lu, text \}\)/); assert.match(commit, /lu = embed \? '' : \(lyt\.lrcUri \|\| t\.lrc \|\| ''\)/);
-  assert.match(commit, /const n = \{ \.\.\.myLy \}; delete n\[t\.id\]; myLy = n; lsSet\('lf\.mylyrics', n\);/, 'after the file is written, no app copy');
-  assert.ok(commit.indexOf('delete n[t.id]') > commit.indexOf('write().then('), 'the app copy is dropped only after a successful write');
-  const W = J.slice(J.indexOf('public void writeLrc('), J.indexOf('public void outputPicker('));
-  assert.match(W, /if \(!lrc\.isEmpty\(\)\) target = Uri\.parse\(lrc\);/, 'the existing .lrc is the target'); assert.match(W, /cr\.openOutputStream\(target, "wt"\)/, 'that file is emptied and rewritten in place');
+  // v379 (owner): the editor reads the .lrc and the embedded lyrics SEPARATELY and fresh (only: 'lrc' / 'embedded'); nothing is kept in the app
+  assert.match(J, /if \(lrc != null && !lrc\.isEmpty\(\) && !"embedded"\.equals\(only\)\)/); assert.match(J, /&& !"lrc"\.equals\(only\)\) \{ text = readVorbisText/);
+  assert.doesNotMatch(M, /data-act="lyt-save-app"|>Save in app only<|data-act="lyt-remember"|Always save this way<\/b>/, 'v378 / v379: no app-only save and no "Always save this way"');
+  const commit = M.slice(M.indexOf('async function lyTimeCommit('), M.indexOf('function lytUndoSave('));
+  assert.match(commit, /Native\.writeLrc\(nw \? \{ uri: t\.uri, lrc: '', text, fresh: true \} : \{ uri: t\.uri, lrc: lu, text \}\)/);
+  assert.doesNotMatch(commit, /myLy|lf\.mylyrics/, 'v379: no app copy, not even for a moment');
+  const W = J.slice(J.indexOf('public void writeLrc('), J.indexOf('private boolean docExists('));
+  assert.match(W, /if \(!lrc\.isEmpty\(\) && !fresh\) target = Uri\.parse\(lrc\);/, 'the existing .lrc is the target (v378: unless a NEW file was asked for)'); assert.match(W, /cr\.openOutputStream\(target, "wt"\)/, 'that file is emptied and rewritten in place');
 });
 
 test('v338 (owner): overwriting keeps the .lrc file name: same file, rewritten in place, never renamed, moved or copied', () => {
-  const J = fs.readFileSync(new URL('../native-android/LiquidNative.java', import.meta.url), 'utf8'), W = J.slice(J.indexOf('public void writeLrc('), J.indexOf('public void outputPicker('));
+  const J = fs.readFileSync(new URL('../native-android/LiquidNative.java', import.meta.url), 'utf8'), W = J.slice(J.indexOf('public void writeLrc('), J.indexOf('private boolean docExists('));
   assert.doesNotMatch(W, /renameDocument|moveDocument|renameTo|deleteDocument|\.delete\(\)/, 'writeLrc never renames, moves or deletes');
-  assert.match(W, /if \(lrc\.startsWith\("\/"\)\) \{ try \(FileOutputStream o = new FileOutputStream\(new File\(lrc\)\)\)/, 'a file path: the same file is written');
-  const ex = W.slice(W.indexOf('if (!lrc.isEmpty()) target = Uri.parse(lrc);'), W.indexOf('else {'));
+  assert.match(W, /if \(!fresh && lrc\.startsWith\("\/"\)\) \{[^\n]*\n\s*if \(!new File\(lrc\)\.isFile\(\)\) \{ call\.reject\("lrc-missing"\); return; \}\n\s*try \(FileOutputStream o = new FileOutputStream\(new File\(lrc\)\)\)/, 'a file path: the same file is written (v378: only while it is still there)');
+  const ex = W.slice(W.indexOf('if (!lrc.isEmpty() && !fresh) target = Uri.parse(lrc);'), W.indexOf('else {', W.indexOf('if (!lrc.isEmpty() && !fresh) target = Uri.parse(lrc);')));
   assert.doesNotMatch(ex, /createDocument/, 'an existing .lrc is never re-created under a new name');
-  const commit = M.slice(M.indexOf('function lyTimeCommit('), M.indexOf('function lyTimeRemove()'));
-  assert.match(commit, /if \(!embed && r && r\.lrc && !lu\) \{ t\.lrc = r\.lrc; lyt\.lrcUri = r\.lrc; \}/, 'the song keeps pointing at its own .lrc; only a brand-new file is remembered');
+  const commit = M.slice(M.indexOf('async function lyTimeCommit('), M.indexOf('function lytUndoSave('));
+  assert.match(commit, /if \(chosen \|\| \(lrcPinOf\(t\) && lrcPinOf\(t\) !== u\)\) lrcPinSet\(t, chosen \? u : ''\);/, 'only a chosen file is pinned; the song points at the file written');
+  assert.match(W, /target = childNamed\(tree, parentId, base \+ "\.lrc"\);\n\s*if \(target == null\) target = DocumentsContract\.createDocument/, 'v379: a new .lrc is named exactly like the song (an existing one of that name is the one written)');
 });
 
 test('v339 (owner): .lrc and embedded lyrics are edited the same way, for every format (FLAC, MP3, M4A AAC / ALAC, raw AAC, Opus, Ogg)', () => {
   assert.match(M, /const canEmbed = t => !!t && \/\\\.\(flac\|mp3\|m4a\|mp4\|m4b\|aac\|opus\|ogg\|oga\|wav\)\$\/i/, 'every format TagWriter writes (v357: WAV too)');
-  const b = M.slice(M.indexOf('const lytBanner = t =>'), M.indexOf('let lytRemember'));
-  assert.match(b, /Editing <b>\$\{escH\(s\.name\)\}<\/b> on your phone/); assert.match(b, /Editing the lyrics inside <b>\$\{escH\(s\.name\)\}<\/b> on your phone/, 'the same banner for both');
-  assert.match(M, /set\.lyQuick = set\.lyQuick === 'lrc' \|\| set\.lyQuick === 'embed' \? 'file'/, 'the old remembered choices become the one "Overwrite" choice');
-  assert.match(M, /\[\['ask', 'Ask every time'\], \['file', 'Always overwrite'\], \['app', 'Always in the app'\]\]/);   // v343 wording
+  const b = M.slice(M.indexOf('const lytBanner = t =>'), M.indexOf('const lrcName = t =>'));
+  assert.match(b, /Editing <b>\$\{escH\(lrcName\(\{ lrc: lyt\.lrcUri \}\)\)\}<\/b> on your phone/); assert.match(b, /Editing the lyrics inside <b>\$\{escH\(s\.name\)\}<\/b> on your phone/, 'the same banner for both');
+  assert.match(b, /tab\('lrc', 'LRC file', lrcState\)\}\$\{tab\('embed', 'Inside the music file', embState\)/, 'v379: both places, side by side');
+  assert.match(M, /<b>Saving edited lyrics<\/b><span>✓ in the lyrics editor saves straight into the file you are editing/, 'v379: one way to save, explained in Settings');
   assert.match(M, /canWrite = canEmbed\(t\), file = songFile\(t\);   \/\/ v339/, 'tag editing writes into the same formats');
   const J = fs.readFileSync(new URL('../native-android/LiquidNative.java', import.meta.url), 'utf8'), W = fs.readFileSync(new URL('../native-android/TagWriter.java', import.meta.url), 'utf8');
   assert.match(J, /String kind = TagWriter\.sniff\(readHead\(u, 12\), name\);/, 'the kind comes from the file content');
@@ -254,14 +252,11 @@ test('v342 (owner): the editor play bar sits at the real bottom; while typing no
   assert.ok(fs.existsSync(new URL('./typing-overlay-check.py', import.meta.url)));
 });
 
-test('v343 (owner): every lyrics change is ASKED how to save, unless a way is chosen in Settings (Ask every time / Always overwrite / Always in the app)', () => {
-  assert.match(M, /lyQuick: 'ask'/, 'Ask every time is the normal setting');
-  const b = M.slice(M.indexOf('const lytBanner = t =>'), M.indexOf('let lytRemember'));
-  assert.doesNotMatch(b, /data-act="lyt-overwrite"/, 'the banner has no button that saves on its own');
-  assert.match(b, /'✓ asks how to save'/); assert.match(b, /data-act="lyt-save-ask">Save options…<\/button>/);
-  const q = M.slice(M.indexOf('function lytQuickSave()'), M.indexOf('const lytPick'));
-  assert.match(q, /lyTimeSave\(\);   \/\/ "ask"/, '✓ shows the list unless a way was chosen');
-  assert.match(M, /const note = s => quick \? s \+ ' \(without asking: Settings > Lyrics\)' : s;/, 'a save done without asking says so');
+test('v343 / v379 (owner): the banner says what ✓ does; it never saves on its own; one way to save', () => {
+  const b = M.slice(M.indexOf('const lytBanner = t =>'), M.indexOf('const lrcName = t =>'));
+  assert.doesNotMatch(b, /data-act="lyt-overwrite"|data-act="lyt-save-ask"/, 'the banner has no button that saves on its own, no Save options');
+  assert.match(b, /`✓ overwrites \$\{escH\(lrcName\(\{ lrc: lyt\.lrcUri \}\)\)\}`/); assert.match(b, /`✓ makes a new LRC file: \$\{escH\(lytExactName\(t\)\)\}`/);
+  assert.match(b, /No lyrics embedded in this file yet: type or paste them/);
   assert.match(M, /<b>Saving edited lyrics<\/b>/);
 });
 
@@ -274,7 +269,7 @@ test('v344 (owner): tags written into the file reach other apps (media rescan); 
   const W = fs.readFileSync(new URL('../native-android/TagWriter.java', import.meta.url), 'utf8');
   assert.match(W, /if \(key\.equals\("DATE"\)\) comments\.add\("YEAR=" \+ v\.trim\(\)\)/, 'v345: YEAR is now always written next to DATE');
   // Edit tags
-  assert.match(M, /<button data-act="tag-save">Save in app only<\/button>/); assert.match(M, /<button class="primary" data-act="tag-write">Overwrite the file<\/button>/);
+  assert.doesNotMatch(M, /data-act="tag-save"|Save in app only<\/button>/, 'v379: no app-only tags'); assert.match(M, /<button class="primary" data-act="tag-write">Overwrite the file<\/button>/);
   assert.match(M, /for \(const k of changed\) vals\[k\] = c\[k\] == null \? '' : String\(c\[k\]\);/, 'v345: the changed tags are sent (the year too when changed)');
   assert.match(M, /function tagUndoLast\(uri\)/); assert.match(M, /tagWriteFile\(t, vals, '', ok =>/, 'Undo writes the old tags back into the file');
   assert.match(M, /setLibrary\(r\.tracks\); tagPrune\(\);/, 'an app edit the file now says too is dropped after the app reads the files again');
@@ -336,14 +331,13 @@ test('v347 guard: native code runs on Android 5.1 (minSdk 22): no Android 7/8-on
   }
 });
 
-test('v347 (owner): the cover INSIDE music files (off by default, deep in Settings, asks first, Undo); Song info: every detail shown and editable; Label', () => {
+test('v347 (owner): the cover INSIDE music files (asks first, Undo; v379: always offered, no Settings switch); Song info: every detail shown and editable; Label', () => {
   const W = fs.readFileSync(new URL('../native-android/TagWriter.java', import.meta.url), 'utf8'), J = fs.readFileSync(new URL('../native-android/LiquidNative.java', import.meta.url), 'utf8');
   for (const k of ['static Pic readCover(', 'static byte[] flacPictureBody(', 'static byte[] apicFrame(', '"METADATA_BLOCK_PICTURE=" + b64enc(', 'box("covr"', '{ "label", "TPUB" }', '{ "label", "LABEL" }', 'freeItem("LABEL"']) assert.ok(W.includes(k), k);
   assert.match(J, /boolean ok = cov\.data\.length > 0 \? got != null && java\.util\.Arrays\.equals\(got\.data, cov\.data\)/, 'the new cover must read back before the song is replaced');
   assert.match(J, /r\.put\("oldCover", oldCover\)/, 'the old cover is kept for Undo');
   assert.match(J, /f\.getCanonicalPath\(\)\.startsWith\(coverUndoDir\(\)\.getCanonicalPath\(\) \+ File\.separator\)/, 'Undo only reads covers the app saved');
-  assert.match(M, /\['xfOn', 'spdOn', 'skipSil', 'coverWrite'\]\.forEach\(k => \{ set\[k\] = set\[k\] === true; \}\);/, 'off by default');
-  assert.match(M, /row\('Covers inside music files'/); assert.match(M, /set\.coverWrite && canEmbed\(t\) \? item\('tm-cover', 'Cover inside the file…'\)/);
+  assert.doesNotMatch(M, /row\('Covers inside music files'/); assert.match(M, /\$\{canEmbed\(t\) \? item\('tm-cover', 'Cover inside the file…'\)/);
   const cf = M.slice(M.indexOf('function covConfirm()'), M.indexOf('async function coverWrite()'));
   assert.match(cf, /Replace the cover\?/); assert.match(M, /case 'cov-ok': coverWrite\(\); break;/, 'written only after "Replace the cover"');
   assert.match(M, /toastUndo\(`Cover replaced in/); assert.match(M, /coverFile: it\.old/);

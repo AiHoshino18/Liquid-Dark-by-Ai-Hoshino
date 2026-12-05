@@ -241,7 +241,7 @@ public class LiquidNative extends Plugin {
         try {
             JSONObject prev = old.optJSONObject(d.uri);
             if (!forceArt && prev != null && "true".equals(prev.optString("skip")) && prev.optLong("m") == d.m && prev.optLong("s") == d.s && (d.m != 0 || d.s != 0)) { res[idx] = prev; }   // BUG-344: a file the scan cannot use is not opened again while it is unchanged
-            else if (!forceArt && prev != null && prev.optLong("m") == d.m && prev.optLong("s") == d.s && (d.m != 0 || d.s != 0)) {   // BUG-379: m = 0 and s = 0 means "provider gave no time / size": re-read the file
+            else if (!forceArt && prev != null && prev.optLong("lv") >= 2 && prev.optLong("m") == d.m && prev.optLong("s") == d.s && (d.m != 0 || d.s != 0)) {   // v380: a song saved before the label was read is read once more   // BUG-379: m = 0 and s = 0 means "provider gave no time / size": re-read the file
               JSONObject pt = prev.optJSONObject("t");
               if (pt != null) {
                 String lrBefore = pt.optString("lrc", ""), cvBefore = pt.optString("cover", "");
@@ -253,14 +253,12 @@ public class LiquidNative extends Plugin {
                   else if (fc.isEmpty() && "folder".equals(src)) { pt.remove("cover"); pt.remove("coverSrc"); } }
                 // .lrc text makes the song searchable by lyrics. Bug 9a: "lyricLrc" remembers WHICH .lrc version (modified time:size) the cached text came from,
                 // so an edited .lrc is re-read and a deleted one stops feeding the search text.
-                String stamp = lr == null ? "" : lrcStamp.containsKey(lr) ? lrcStamp.get(lr) : "", from = pt.optString("lyricLrc", "");
+                /* v381 (owner: "some songs are not found by their lyrics"): the search text is the lyrics INSIDE the music file AND the .lrc text, both (before, a song with
+                   embedded lyrics never got its .lrc text, so words only in the .lrc were not found). lyricEmb keeps the embedded part, lyricLrc which .lrc version was added. */
+                String stamp = lr == null ? "" : lrcStamp.containsKey(lr) ? lrcStamp.get(lr) : "", from = pt.optString("lyricLrc", ""), emb = pt.optString("lyricEmb", "");
                 boolean fill = false;
-                if (!from.isEmpty()) {
-                  if (lr == null) { pt.put("lyric", ""); pt.remove("lyricLrc"); fill = true; }
-                  else if (!from.equals(stamp)) { String lp = lrcPlain(lr); pt.put("lyric", lp); if (lp.isEmpty()) pt.remove("lyricLrc"); else pt.put("lyricLrc", stamp); fill = true; }
-                } else if (lr != null && pt.optString("lyric", "").isEmpty()) {
-                  String lp = lrcPlain(lr); if (!lp.isEmpty()) { pt.put("lyric", lp); pt.put("lyricLrc", stamp); fill = true; }
-                }
+                if (lr == null) { if (!from.isEmpty()) { pt.put("lyric", emb); pt.remove("lyricLrc"); fill = true; } }
+                else if (!from.equals(stamp + "|" + lr)) { pt.put("lyric", joinLy(emb, lrcPlain(lr))); pt.put("lyricLrc", stamp + "|" + lr); fill = true; }
                 if (fill || !lrBefore.equals(pt.optString("lrc", "")) || !cvBefore.equals(pt.optString("cover", ""))) touchedC.incrementAndGet();
                 progCover = pt.optString("cover", "");   // v101: kept songs feed the scan animation too
               }
@@ -272,8 +270,9 @@ public class LiquidNative extends Plugin {
                 progCover = t.optString("cover", "");   // v101: newest cover for the scan animation
                 t.put("uri", d.uri);
                 String lrN = lrcFor(d, t.optString("title", ""), t.optString("artist", ""));
-                if (lrN != null) { t.put("lrc", lrN); if (t.optString("lyric", "").isEmpty()) { String lp = lrcPlain(lrN); if (!lp.isEmpty()) { t.put("lyric", lp); t.put("lyricLrc", lrcStamp.containsKey(lrN) ? lrcStamp.get(lrN) : ""); } } }
-                JSONObject e = new JSONObject(); e.put("m", d.m); e.put("s", d.s); e.put("t", t);
+                String emb0 = t.optString("lyric", ""); t.put("lyricEmb", emb0);   // v381: the embedded part of the search text
+                if (lrN != null) { t.put("lrc", lrN); t.put("lyric", joinLy(emb0, lrcPlain(lrN))); t.put("lyricLrc", (lrcStamp.containsKey(lrN) ? lrcStamp.get(lrN) : "") + "|" + lrN); }
+                JSONObject e = new JSONObject(); e.put("m", d.m); e.put("s", d.s); e.put("t", t); e.put("lv", 2);   // v380: lv = this entry knows the record label; v381: 2 = and its search text holds both the embedded and the .lrc lyrics
                 res[idx] = e; addedC.incrementAndGet();
                 if (prev == null) newC.incrementAndGet();
               } else {
@@ -498,6 +497,8 @@ public class LiquidNative extends Plugin {
   /** Bug 4: repeated Vorbis comments. ARTIST / GENRE / ALBUMARTIST keep EVERY distinct value, joined with "; " (the app already splits on ";"), so featured artists and extra
    *  genres reach the library like they do in Song Info. Any other key keeps its first non-empty value (an empty first copy no longer hides a filled second one). */
   private static final java.util.Set<String> MULTI_TAGS = new java.util.HashSet<>(java.util.Arrays.asList("ARTIST", "GENRE", "ALBUMARTIST", "ALBUM ARTIST", "ALBUM_ARTIST", "COMPOSER"));
+  /** v380: the record label tag (LABEL, ORGANIZATION or PUBLISHER), "" when none */
+  static String labelOf(Map<String, String> tag) { for (String k : new String[] { "LABEL", "ORGANIZATION", "PUBLISHER" }) { String v = tag.get(k); if (v != null && !v.trim().isEmpty()) return v.trim(); } return ""; }
   private static void putTag(Map<String, String> tag, String k, String v) {
     String old = tag.get(k);
     if (old == null || old.trim().isEmpty()) { if (old == null || !v.trim().isEmpty()) tag.put(k, v); return; }
@@ -982,6 +983,13 @@ public class LiquidNative extends Plugin {
   }
 
   /** Searchable plain text: timestamps and <word> stamps removed, no length limit. */
+  /** v381: the search text of a song: the embedded lyrics and the .lrc text together (one of them alone when the other is empty or the same) */
+  static String joinLy(String a, String b) {
+    a = a == null ? "" : a.trim(); b = b == null ? "" : b.trim();
+    if (b.isEmpty()) return a; if (a.isEmpty()) return b;
+    String na = a.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", ""), nb = b.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "");
+    return na.equals(nb) || na.contains(nb) ? a : nb.contains(na) ? b : a + " \n " + b;
+  }
   private static String plainLyrics(String x) {
     x = x.replaceAll("<\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?>", "").replaceAll("\\[[^\\]]*\\]", " ").replaceAll("\\s+", " ").trim();
     return x;
@@ -1003,7 +1011,7 @@ public class LiquidNative extends Plugin {
     if (fileName.toLowerCase(Locale.ROOT).endsWith(".wav")) {   // v357: Android reads no tags or cover from a WAV file: the app reads its "id3 " and LIST INFO chunks itself
       try (InputStream in = new BufferedInputStream(getContext().getContentResolver().openInputStream(uri), 1 << 16)) {
         Map<String, String> f = TagWriter.fields(TagWriter.read(in, "wav"), "wav");
-        String[][] k = { { "title", "TITLE" }, { "artist", "ARTIST" }, { "album", "ALBUM" }, { "albumArtist", "ALBUMARTIST" }, { "genre", "GENRE" }, { "year", "DATE" }, { "track", "TRACKNUMBER" }, { "disc", "DISCNUMBER" }, { "composer", "COMPOSER" }, { "lyricist", "LYRICIST" } };
+        String[][] k = { { "title", "TITLE" }, { "artist", "ARTIST" }, { "album", "ALBUM" }, { "albumArtist", "ALBUMARTIST" }, { "genre", "GENRE" }, { "year", "DATE" }, { "track", "TRACKNUMBER" }, { "disc", "DISCNUMBER" }, { "composer", "COMPOSER" }, { "lyricist", "LYRICIST" }, { "label", "LABEL" } };
         for (String[] x : k) { String v = f.get(x[0]); if (v != null && !v.trim().isEmpty()) tag.put(x[1], v.trim()); }
       } catch (Exception | OutOfMemoryError e) { Log.w("LiquidNative", "wav tags not read: " + e); }
       String wak = albumKey(tag, dirId);
@@ -1028,7 +1036,7 @@ public class LiquidNative extends Plugin {
     t.put("title", tag.containsKey("TITLE") && !tag.get("TITLE").isEmpty() ? tag.get("TITLE") : base);
     t.put("artist", artist); t.put("albumArtist", aa); t.put("aaTag", aaTag(tag) != null);
     t.put("album", tag.containsKey("ALBUM") && !tag.get("ALBUM").isEmpty() ? tag.get("ALBUM") : "Unknown Album");
-    t.put("genre", tag.containsKey("GENRE") ? tag.get("GENRE") : "");
+    t.put("genre", tag.containsKey("GENRE") ? tag.get("GENRE") : ""); t.put("label", labelOf(tag));   // v380: the record label too, so a label written into GENRE ("XO") is not counted as a genre
     t.put("composer", tag.containsKey("COMPOSER") ? tag.get("COMPOSER") : "");
     t.put("year", num(dateTag));
     t.put("track", num(tag.get("TRACKNUMBER"))); t.put("disc", num(tag.get("DISCNUMBER")));
@@ -1108,7 +1116,7 @@ public class LiquidNative extends Plugin {
     t.put("title", tag.containsKey("TITLE") && !tag.get("TITLE").isEmpty() ? tag.get("TITLE") : base);
     t.put("artist", artist); t.put("albumArtist", aa); t.put("aaTag", aaTag(tag) != null);
     t.put("album", tag.containsKey("ALBUM") && !tag.get("ALBUM").isEmpty() ? tag.get("ALBUM") : "Unknown Album");
-    t.put("genre", tag.containsKey("GENRE") ? tag.get("GENRE") : "");
+    t.put("genre", tag.containsKey("GENRE") ? tag.get("GENRE") : ""); t.put("label", labelOf(tag));   // v380: the record label too, so a label written into GENRE ("XO") is not counted as a genre
     t.put("composer", tag.containsKey("COMPOSER") ? tag.get("COMPOSER") : "");   // v64
     String dateTag = tag.get("DATE"); if (dateTag == null || dateTag.trim().isEmpty()) dateTag = tag.get("YEAR");   // an empty DATE must not hide a good YEAR
     t.put("year", num(dateTag));
@@ -1598,11 +1606,11 @@ public class LiquidNative extends Plugin {
   @PluginMethod
   public void getLyrics(PluginCall call) {
     try {
-      String lrc = call.getString("lrc", "");
+      String lrc = call.getString("lrc", ""), only = call.getString("only", "");   // v379: only = "lrc" (the .lrc file alone) or "embedded" (the music file alone)
       String text = null;
       String from = "";
-      if (lrc != null && !lrc.isEmpty()) { try { text = readText(Uri.parse(lrc)); if (text != null && !text.trim().isEmpty()) from = "lrc"; } catch (Exception e) { Log.w("LiquidNative", "lrc unreadable, using embedded lyrics: " + e); } }
-      if (text == null || text.trim().isEmpty()) { text = readVorbisText(Uri.parse(call.getString("uri", ""))); if (text != null && !text.trim().isEmpty()) from = "embedded"; }
+      if (lrc != null && !lrc.isEmpty() && !"embedded".equals(only)) { try { text = readText(Uri.parse(lrc)); if (text != null && !text.trim().isEmpty()) from = "lrc"; } catch (Exception e) { Log.w("LiquidNative", "lrc unreadable, using embedded lyrics: " + e); } }
+      if ((text == null || text.trim().isEmpty()) && !"lrc".equals(only)) { text = readVorbisText(Uri.parse(call.getString("uri", ""))); if (text != null && !text.trim().isEmpty()) from = "embedded"; }
       JSObject o = new JSObject(); o.put("text", text == null ? "" : text); o.put("from", from); if ("lrc".equals(from)) o.put("lrc", lrc); call.resolve(o);   // v337: which file the lyrics came from (the editor overwrites THAT .lrc file)
     } catch (Exception e) { Log.w("LiquidNative", "getLyrics failed: " + e); call.reject("lyrics: " + e.getMessage()); }
   }
@@ -3367,33 +3375,169 @@ public class LiquidNative extends Plugin {
   }
   private void resumeHeld(long[] held) { final long at = held[0]; withPlayer(p -> { p.prepare(); p.seekTo(at); }); }
 
-  /** { uri (the song), lrc (its .lrc, may be ""), text } -> overwrites the .lrc file, or makes a new one next to the song with the song's name. */
+  /** { uri (the song), lrc (its .lrc, may be ""), text, fresh? } -> overwrites the .lrc file, or makes a new one next to the song with the song's name.
+   *  v378 (owner): fresh = always a NEW file next to the song (Android names it "song (1).lrc" when "song.lrc" is taken). An .lrc that is no longer on the phone
+   *  (deleted in the Files app) is never "overwritten": the call rejects "lrc-missing" and the app offers / makes a new file instead.
+   *  A file the person picked with pickLrc() has its own write permission, so it is written even without the music folder's write permission. */
   @PluginMethod
   public void writeLrc(final PluginCall call) {
     final String uri = call.getString("uri", ""), lrc = call.getString("lrc", ""), text = call.getString("text", "");
+    final boolean fresh = Boolean.TRUE.equals(call.getBoolean("fresh", false));
     if (uri.isEmpty() || text.trim().isEmpty()) { call.reject("nothing to write"); return; }
     new Thread(new Runnable() { @Override public void run() {
       try {
         byte[] data = text.getBytes(StandardCharsets.UTF_8);
-        if (lrc.startsWith("/")) { try (FileOutputStream o = new FileOutputStream(new File(lrc))) { o.write(data); } mediaRescanPath(lrc); JSObject r0 = new JSObject(); r0.put("lrc", lrc); r0.put("scanned", lrc); call.resolve(r0); return; }   // an .lrc found with "All files access"
-        if (!canWrite()) { call.reject("needs-write"); return; }
+        if (!fresh && lrc.startsWith("/")) {   // an .lrc found with "All files access"
+          if (!new File(lrc).isFile()) { call.reject("lrc-missing"); return; }
+          try (FileOutputStream o = new FileOutputStream(new File(lrc))) { o.write(data); } mediaRescanPath(lrc); JSObject r0 = new JSObject(); r0.put("lrc", lrc); r0.put("scanned", lrc); call.resolve(r0); return; }
+        if (!fresh && !lrc.isEmpty() && !docExists(Uri.parse(lrc))) { call.reject("lrc-missing"); return; }
+        if (!canWrite() && (fresh || lrc.isEmpty() || !ownWrite(lrc))) { call.reject("needs-write"); return; }
         ContentResolver cr = getContext().getContentResolver(); Uri target;
-        if (!lrc.isEmpty()) target = Uri.parse(lrc);
+        if (!lrc.isEmpty() && !fresh) target = Uri.parse(lrc);
         else {
           Uri song = Uri.parse(uri); String docId = DocumentsContract.getDocumentId(song); int slash = docId.lastIndexOf('/');
           String parentId = slash > 0 ? docId.substring(0, slash) : docId.substring(0, docId.indexOf(':') + 1);
           String fname = docId.substring(slash + 1); int dot = fname.lastIndexOf('.'); String base = dot > 0 ? fname.substring(0, dot) : fname;
           Uri tree = Uri.parse(prefs().getString("tree", ""));
           Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, parentId);
-          target = DocumentsContract.createDocument(cr, parent, "application/octet-stream", base + ".lrc");
+          /* v379 (owner): a new .lrc is named EXACTLY like the song ("Song.flac" -> "Song.lrc"), never "Song (1).lrc": when a file of that name is already there it is the one written */
+          target = childNamed(tree, parentId, base + ".lrc");
+          if (target == null) target = DocumentsContract.createDocument(cr, parent, "application/octet-stream", base + ".lrc");
           if (target == null) throw new java.io.IOException("could not make the .lrc file");
         }
         try (java.io.OutputStream o = cr.openOutputStream(target, "wt")) { if (o == null) throw new java.io.IOException("could not open the .lrc file"); o.write(data); }
+        catch (java.io.FileNotFoundException gone) { if (!fresh && !lrc.isEmpty()) { call.reject("lrc-missing"); return; } throw gone; }   // v378: deleted between the check and the write
         String scanned = mediaRescan(target);   // v344: players that list .lrc files through the media library see the new text / the new file
-        JSObject r = new JSObject(); r.put("lrc", target.toString()); if (scanned != null) r.put("scanned", scanned); call.resolve(r);
+        JSObject r = new JSObject(); r.put("lrc", target.toString()); r.put("name", displayName(target)); if (scanned != null) r.put("scanned", scanned); call.resolve(r);
       } catch (SecurityException e) { call.reject("needs-write");
       } catch (Exception e) { Log.w("LiquidNative", "writeLrc failed", e); call.reject(String.valueOf(e.getMessage())); }
     } }, "lf-lrc").start();
+  }
+
+  /** v378: is this document still on the phone? (a file deleted in the Files app is gone, even when the library still remembers it) */
+  private boolean docExists(Uri u) {
+    try (Cursor c = getContext().getContentResolver().query(u, new String[] { android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+      if (c == null || !c.moveToFirst()) return false;
+    } catch (Exception e) { return false; }
+    try (InputStream in = getContext().getContentResolver().openInputStream(u)) { return in != null; } catch (Exception e) { return false; }
+  }
+  /** v378: a single file the person picked (pickLrc) keeps its own write permission */
+  private boolean ownWrite(String u) {
+    for (android.content.UriPermission up : getContext().getContentResolver().getPersistedUriPermissions()) if (up.isWritePermission() && up.getUri().toString().equals(u)) return true;
+    return false;
+  }
+  /** v378 / v379: "Song (1)" (a copy Android made) -> "Song". v379: a plain number at the end ("Interlude 2") is NOT a copy mark: it is often another song */
+  private static String lrcCopyBase(String base) { return base.replaceAll("\\s*\\(\\d{1,3}\\)$", "").trim(); }
+  private static String lrcBase(String name) { return name.replaceAll("(?i)\\.lrc$", ""); }
+  private JSObject lrcEntry(String u, String name, long size, long m) { JSObject o = new JSObject(); o.put("uri", u); o.put("name", name); o.put("size", size); o.put("m", m); return o; }
+  /** v379: the child of a folder (in the music folder tree) with exactly this display name, or null */
+  private Uri childNamed(Uri tree, String parentId, String name) {
+    try (Cursor c = getContext().getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId), new String[] { DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
+      while (c != null && c.moveToNext()) { String id = c.getString(0), nm = c.getString(1); if (id != null && name.equals(nm)) return DocumentsContract.buildDocumentUriUsingTree(tree, id); }
+    } catch (Exception e) { Log.w("LiquidNative", "childNamed: " + e); }
+    return null;
+  }
+
+  /** v379 (owner: "delete .lrc files on the phone too"): { lrc } -> deletes that .lrc file. { gone: true } when it was already not there. */
+  @PluginMethod
+  public void deleteLrc(final PluginCall call) {
+    final String lrc = call.getString("lrc", "");
+    if (lrc.isEmpty() || !lrc.toLowerCase(Locale.ROOT).contains("lrc")) { call.reject("not an .lrc file"); return; }
+    new Thread(() -> {
+      try {
+        JSObject o = new JSObject();
+        if (lrc.startsWith("/")) { File f = new File(lrc); if (!f.isFile()) { o.put("gone", true); call.resolve(o); return; } if (!f.delete()) throw new java.io.IOException("could not delete the file"); mediaRescanPath(lrc); call.resolve(o); return; }
+        Uri u = Uri.parse(lrc);
+        if (!docExists(u)) { o.put("gone", true); call.resolve(o); return; }
+        if (!canWrite() && !ownWrite(lrc)) { call.reject("needs-write"); return; }
+        if (!DocumentsContract.deleteDocument(getContext().getContentResolver(), u)) throw new java.io.IOException("could not delete the file");
+        call.resolve(o);
+      } catch (SecurityException e) { call.reject("needs-write");
+      } catch (Exception e) { Log.w("LiquidNative", "deleteLrc failed", e); call.reject(String.valueOf(e.getMessage())); }
+    }, "lf-lrc-del").start();
+  }
+
+  /** v378 / v379 (owner): { uri (the song), lrc (the .lrc the library has for it, may be "") } -> { exists, song, files: [{ uri, name, size, m, here }] }.
+   *  exists = that .lrc is still on the phone; song = the music file itself is still there. files = that .lrc (first, when it exists; here = false when it is in
+   *  another folder) and every other .lrc in the SONG'S OWN FOLDER that belongs to this song: named like it ("Song.lrc", "Song (1).lrc") or like a copy of its .lrc.
+   *  v379 (owner: "never confuse it with other lrc files from other albums or other versions"): only the song's folder is listed; an .lrc named exactly like
+   *  ANOTHER song in that folder is never offered; a remix / live / instrumental .lrc is never offered for the plain song (and the other way round). */
+  @PluginMethod
+  public void lrcFiles(final PluginCall call) {
+    final String uri = call.getString("uri", ""), lrc = call.getString("lrc", "");
+    new Thread(() -> {
+      try {
+        JSObject o = new JSObject(); JSArray files = new JSArray(); java.util.Set<String> seen = new java.util.HashSet<>();
+        boolean exists = false; String lrcKey = "", lrcDoc = "";
+        try { o.put("song", uri.isEmpty() ? false : uri.startsWith("/") ? new File(uri).isFile() : docExists(Uri.parse(uri))); } catch (Exception e) { o.put("song", false); }
+        String songDir = "";
+        try { String sid = DocumentsContract.getDocumentId(Uri.parse(uri)); int sl = sid.lastIndexOf('/'); songDir = sl > 0 ? sid.substring(0, sl) : sid.substring(0, sid.indexOf(':') + 1); } catch (Exception ignored) { }
+        if (!lrc.isEmpty()) {
+          if (lrc.startsWith("/")) { File f = new File(lrc); exists = f.isFile(); if (exists) { JSObject e = lrcEntry(lrc, f.getName(), f.length(), f.lastModified()); e.put("here", false); e.put("dir", f.getParentFile() == null ? "" : f.getParentFile().getName()); files.put(e); lrcKey = normName(lrcCopyBase(lrcBase(f.getName()))); } }
+          else { Uri lu = Uri.parse(lrc); exists = docExists(lu);
+            if (exists) { String nm = displayName(lu); JSObject e = lrcEntry(lrc, nm, sizeOf(lu), 0); boolean here = true; String dir = "";
+              try { lrcDoc = DocumentsContract.getDocumentId(lu); seen.add(lrcDoc); int sl = lrcDoc.lastIndexOf('/'); String ld = sl > 0 ? lrcDoc.substring(0, sl) : ""; here = ld.equals(songDir); dir = ld.substring(ld.lastIndexOf('/') + 1); } catch (Exception ignored) { here = false; }
+              e.put("here", here); if (!here) e.put("dir", dir); files.put(e); lrcKey = normName(lrcCopyBase(lrcBase(nm))); } }
+        }
+        o.put("exists", exists);
+        try {
+          Uri song = Uri.parse(uri); String docId = DocumentsContract.getDocumentId(song); int slash = docId.lastIndexOf('/');
+          String parentId = slash > 0 ? docId.substring(0, slash) : docId.substring(0, docId.indexOf(':') + 1);
+          String songBase = stripExt(docId.substring(slash + 1)), songKey = normName(songBase), songMarks = versionMarks(songBase);
+          Uri tree = Uri.parse(prefs().getString("tree", ""));
+          Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId);
+          List<String[]> lrcRows = new ArrayList<>(); java.util.Set<String> others = new java.util.HashSet<>();
+          try (Cursor c = getContext().getContentResolver().query(kids, new String[] { DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED }, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+              String id = c.getString(0), nm = c.getString(1); if (id == null || nm == null) continue;
+              if (isAudioName(nm)) { String k = normName(stripExt(nm)); if (!k.equals(songKey)) others.add(k); continue; }   // the OTHER songs in this folder
+              if (!nm.toLowerCase(Locale.ROOT).endsWith(".lrc") || seen.contains(id)) continue;
+              lrcRows.add(new String[] { id, nm, c.isNull(2) ? "0" : String.valueOf(c.getLong(2)), c.isNull(3) ? "0" : String.valueOf(c.getLong(3)) });
+            }
+          }
+          for (String[] r : lrcRows) {
+            String b = lrcBase(r[1]), k = normName(b), kc = normName(lrcCopyBase(b));
+            boolean mine = k.equals(songKey) || kc.equals(songKey) || (!lrcKey.isEmpty() && kc.equals(lrcKey));
+            if (!mine || others.contains(k) || !versionMarks(b).equals(songMarks)) continue;   // another song's .lrc, or another version: never offered
+            seen.add(r[0]); JSObject e = lrcEntry(DocumentsContract.buildDocumentUriUsingTree(tree, r[0]).toString(), r[1], Long.parseLong(r[2]), Long.parseLong(r[3])); e.put("here", true); files.put(e);
+          }
+        } catch (Exception e) { Log.w("LiquidNative", "lrcFiles: folder not listed: " + e); }
+        o.put("files", files); call.resolve(o);
+      } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }, "lf-lrc-files").start();
+  }
+
+  /** v378 (owner): "let me choose the exact .lrc for a song": the Files picker opens (on the song's folder when Android allows it). -> { uri, name, text, write }.
+   *  The file keeps a read (and, when given, write) permission, so the app can read and overwrite it later. Rejects "cancelled". */
+  @PluginMethod
+  public void pickLrc(PluginCall call) {
+    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+    i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");   // .lrc has no standard MIME type
+    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+    try {
+      String song = call.getString("uri", ""); String tree = prefs().getString("tree", "");
+      if (!song.isEmpty() && !tree.isEmpty() && android.os.Build.VERSION.SDK_INT >= 26) {
+        String docId = DocumentsContract.getDocumentId(Uri.parse(song)); int slash = docId.lastIndexOf('/');
+        if (slash > 0) i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUriUsingTree(Uri.parse(tree), docId.substring(0, slash)));
+      }
+    } catch (Exception ignored) { }
+    startActivityForResult(call, i, "pickLrcResult");
+  }
+
+  @ActivityCallback
+  private void pickLrcResult(PluginCall call, ActivityResult r) {
+    if (call == null) return;
+    if (r.getResultCode() != Activity.RESULT_OK || r.getData() == null || r.getData().getData() == null) { call.reject("cancelled"); return; }
+    final Uri u = r.getData().getData();
+    new Thread(() -> {
+      boolean w = true;
+      try { getContext().getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); }
+      catch (Exception e) { w = false; try { getContext().getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { } }
+      try {
+        String nm = displayName(u); String text = readText(u);
+        JSObject o = new JSObject(); o.put("uri", u.toString()); o.put("name", nm); o.put("text", text == null ? "" : text); o.put("write", w); call.resolve(o);
+      } catch (Exception e) { call.reject("could not read the file: " + e.getMessage()); }
+    }, "lf-pick-lrc").start();
   }
 
   /** The phone's own "play on" picker: phone speaker, Bluetooth, wired. */

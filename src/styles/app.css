@@ -1325,6 +1325,14 @@ html.typing .screen{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 24px)!
 #sheet .sheetbox{max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px);overflow-y:auto;overscroll-behavior:contain}
 /* v343: the editor banner says what ✓ will do (ask / overwrite / app) */
 .lyedfile .lyedwhat{flex:1 1 100%;font-size:.75rem;color:var(--text2,rgba(255,255,255,.62));line-height:1.35}
+/* v379 (owner): the two real places for lyrics, side by side in the editor: the .lrc file and inside the music file */
+.lyedplaces{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1 1 100%}
+.lyedplace{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:9px 11px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.03);color:var(--text);text-align:left;font:inherit}
+.lyedplace b{font-size:.875rem;color:var(--text)}.lyedplace small{font-size:.75rem;line-height:1.3;color:var(--text-2,rgba(255,255,255,.62));overflow-wrap:anywhere}
+.lyedplace.sel{border-color:var(--accent);background:rgba(255,59,92,.10)}.lyedplace.sel b{color:var(--accent)}
+/* v378 (owner): choose the exact .lrc for a song */
+.lyedpick{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%}.lyedpickrow{display:flex;margin:0 4px 10px}.lyedpickrow .lyedpick{flex:1 1 auto}
+.lyedmore .lyeddanger,#sheet .actions .lyeddanger{color:var(--accent,#ff3b5c);border-color:rgba(255,59,92,.45)}
 /* v344: Edit tags buttons show their whole label (they were cut off: four in one row), two a row; the explanation reads well */
 #sheet .tagacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #sheet .tagacts button{width:100%;min-width:0;white-space:normal;line-height:1.25;padding:12px 10px;height:auto;min-height:48px}

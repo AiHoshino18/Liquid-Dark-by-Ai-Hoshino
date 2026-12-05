@@ -5,11 +5,12 @@ import { readFileSync } from 'node:fs';
 import { reorderShown, dropSlot, DEF_ORDER } from '../src/tabbar.js';
 const M = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 test('v295 reorderShown: moves among the shown icons, hidden ones keep their places', () => {
-  const all = { home: true, albums: true, library: true, search: true, settings: true };
-  assert.deepEqual(reorderShown(DEF_ORDER, all, 0, 3), ['albums', 'library', 'search', 'home', 'settings']);
-  assert.deepEqual(reorderShown(DEF_ORDER, all, 4, 0), ['settings', 'home', 'albums', 'library', 'search']);
+  const all = { home: true, albums: true, library: true, search: true, stats: false, settings: true };   // v381: Stats hidden keeps its place
+  assert.deepEqual(reorderShown(DEF_ORDER, all, 0, 3), ['albums', 'library', 'search', 'home', 'stats', 'settings']);
+  assert.deepEqual(reorderShown(DEF_ORDER, all, 4, 0), ['settings', 'home', 'albums', 'library', 'stats', 'search']);
   const noAlb = { ...all, albums: false };   // shown: home library search settings
-  assert.deepEqual(reorderShown(DEF_ORDER, noAlb, 0, 2), ['library', 'albums', 'search', 'home', 'settings']);
+  assert.deepEqual(reorderShown(DEF_ORDER, noAlb, 0, 2), ['library', 'albums', 'search', 'home', 'stats', 'settings']);
+  assert.deepEqual(reorderShown(DEF_ORDER, { ...all, stats: true }, 4, 0), ['stats', 'home', 'albums', 'library', 'search', 'settings'], 'v381: Stats moves like any icon');
   assert.deepEqual(reorderShown(DEF_ORDER, all, 1, 1), DEF_ORDER); assert.deepEqual(reorderShown(DEF_ORDER, all, 9, 0), DEF_ORDER);
 });
 test('v295 dropSlot: the slot under the dragged icon centre, kept inside the bar', () => {
