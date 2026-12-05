@@ -2,6 +2,7 @@
 import { rangeOf, shiftRef, isCurrent, isFuture, aggregate, rank, SORTS, bestDay, streaks, obsession, personality, dayNight, hoursOf, hourSummary, hour12, hour12s, fmtShort, discoveries, pctChange, sumMs, fmtDur, dayNum, dayKey, addDays } from './listenstats.js';
 import { buildSnapshot, makeSnapshotPng, shareText, snapshotName } from './snapshot.js';
 import { toBase64 } from './transfer.js';
+import { wrappedModel, playWrapped } from './wrapped.js';
 
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -206,10 +207,54 @@ export function initLStats(D) {
     <div class="hsseg lsper">${PERIODS.map(([v, l]) => `<button class="chip ${S.period === v ? 'sel' : ''}" data-act="ls-period" data-v="${v}">${l}</button>`).join('')}</div>
     ${ov ? '' : `<div class="lsnav"><button class="gbtn sm" data-act="ls-prev" aria-label="Previous">${I.back}</button><b>${label(S.period, S.ref)}</b><button class="gbtn sm" data-act="ls-next" aria-label="Next" ${fut ? 'disabled' : ''}>${I.chev}</button></div>`}
     ${cur ? '' : `<button class="chip lstoday" data-act="ls-today">Back to today</button>`}
+    ${wrapBanner(ov ? 'overall' : S.period, ov ? 'All time' : label(S.period, S.ref))}
     <button class="lssnap" data-act="ls-snap"><span class="lssnapic">${SNAPIC}</span><span class="meta"><b>Share snapshot</b><span>${ov ? 'All time' : label(S.period, S.ref)} · your top albums, songs and artists as a picture</span></span></button></div>
     <div class="lsbd">${ov ? overallBody() : S.data && S.key === key ? body() : '<div class="empty">Loading…</div>'}
     <div class="lsclrwrap"><button class="chip lsclr" data-act="ls-clear-menu">Clear data…</button></div></div></div>`;
   };
+
+  /* ---------- v385 (owner): Liquid Dark Wrapped — an animated story of any stretch of time (src/wrapped.js). Its page is inside Listening Stats (the Stats icon stays lit). ---------- */
+  const WP = [['daily', 'Day'], ['weekly', 'Week'], ['monthly', 'Month'], ['yearly', 'Year'], ['overall', 'Overall'], ['custom', 'Custom timeline']];   // v386 (owner): Day, Week, Month, Year, Overall and a Custom timeline
+  const W = { period: 'monthly', ref: Date.now(), from: 0, to: 0, busy: false, player: null };
+  const wrapRange = () => W.period === 'custom' ? { from: W.from, to: W.to } : W.period === 'overall' ? { from: 0, to: Date.now() + 864e5 } : rangeOf(W.period, W.ref);
+  const wrapLabel = () => { if (W.period === 'custom') { const a = new Date(W.from), b = new Date(W.to - 1), o = { day: 'numeric', month: 'short', year: 'numeric' }; return a.toLocaleDateString(undefined, o) + ' – ' + b.toLocaleDateString(undefined, o); } return W.period === 'overall' ? 'Overall' : label(W.period, W.ref); };
+  /* v386 (owner: "for Wrapped too: our custom pictures / GIFs or the original embedded song / album covers"): like the Snapshot, but its own choice (lf.wrapown).
+     "My pictures & GIFs" = your own song / album picture or GIF (GIFs keep moving in the story), else the original cover; "Original covers" = the art from the music files. */
+  const wrapOwn = () => { try { return localStorage.getItem('lf.wrapown') === '1'; } catch { return false; } };
+  const wrapCover = (kind, e) => {
+    if (wrapOwn() && D.ownCover) { let own = ''; try { own = D.ownCover(kind, e) || ''; } catch { own = ''; } if (own) return { url: own, g: '', own: true }; }
+    let a = null;
+    if (kind === 'album') a = D.byAlbum(e.id); else if (kind === 'song') { const t = byId(e.id); a = t ? D.trackAlbum(t) : null; } else { const t = D.tracks().find(x => D.trackArtists(x).includes(e.id)); a = t ? D.trackAlbum(t) : null; }
+    return { url: (a && a.cover) || '', g: (a && (a.g0 || a.g)) || '' };
+  };
+  const wrapBanner = (period, lbl) => `<button class="wrhero" data-act="wr-open" data-p="${period}"><span class="wrhk">Liquid Dark</span><span class="wrht">Wrapped</span><span class="wrhs">${escH(lbl)} · your listening as an animated story</span><span class="wrplay" aria-hidden="true">▶</span></button>`;
+  const screenWrap = () => {
+    const cust = W.period === 'custom', ov = W.period === 'overall', fut = cust || ov || isFuture(W.period, shiftRef(W.period, W.ref, 1));
+    return `<div class="lsw wrpage">${D.header({ back: 1, right: 'none' })}<h1 class="large">Wrapped</h1>
+      <button class="wrhero" data-act="wr-play" ${W.busy ? 'disabled' : ''}><span class="wrhk">Liquid Dark</span><span class="wrht">Wrapped</span><span class="wrhs">${escH(wrapLabel())}</span><span class="wrplay" aria-hidden="true">${W.busy ? '…' : '▶'}</span></button>
+      <div class="hsseg wrpick" role="group" aria-label="Which time">${WP.map(([v, l]) => `<button class="chip ${W.period === v ? 'sel' : ''}" data-act="wr-period" data-v="${v}" aria-pressed="${W.period === v}">${l}</button>`).join('')}</div>
+      ${cust ? `<div class="wrnav"><b>${escH(wrapLabel())}</b><button class="chip" data-act="wr-custom">Change dates…</button></div>` : ov ? '' : `<div class="wrnav"><button data-act="wr-prev" aria-label="Earlier">‹</button><b>${escH(wrapLabel())}</b><button data-act="wr-next" aria-label="Later" ${fut ? 'disabled' : ''}>›</button></div>`}
+      <div class="wrcovpick"><b>Covers in the story</b><div class="hsseg gearseg" role="group" aria-label="Covers in the story"><button class="chip ${wrapOwn() ? '' : 'sel'}" data-act="wr-cov" data-v="orig" aria-pressed="${!wrapOwn()}">Original covers</button><button class="chip ${wrapOwn() ? 'sel' : ''}" data-act="wr-cov" data-v="own" aria-pressed="${wrapOwn()}">My pictures &amp; GIFs</button></div><small>${wrapOwn() ? 'Your own song and album pictures and GIFs (GIFs keep moving). Songs without one show their original cover.' : 'The covers inside your music files.'}</small></div>
+      <button class="wrstart" data-act="wr-play" ${W.busy ? 'disabled' : ''}>${W.busy ? 'Getting your story ready…' : 'Play my Wrapped'}</button>
+      <p class="wrnote">Pick Day, Week, Month, Year, Overall (all your listening) or a Custom timeline (any first and last day), and ‹ › for an earlier day / week / month / year. An animated story of your listening: minutes, a quiz, your top song, artists, album, genre, when you listen, your days and your listening personality. Tap the right side to go on, the left side to go back, hold to pause. The Snapshot (a still picture to share) stays on Listening Stats.</p></div>`;
+  };
+  const wrapDates = () => { const t = dayKey(Date.now()), f = dayKey(W.from || rangeOf('monthly', Date.now()).from), e = dayKey((W.to || Date.now() + 1) - 1);
+    D.sheet(`<b>Custom timeline</b><p>First and last day of your Wrapped (both included).</p><div class="lsdates"><input id="wrfrom" type="date" value="${f}" max="${t}" aria-label="First day"><input id="wrto" type="date" value="${e}" max="${t}" aria-label="Last day"></div><div class="actions"><button data-act="sheet-close">Cancel</button><button data-act="wr-custom-ok">Use these dates</button></div>`); };
+  async function wrapPlay() {
+    if (W.busy || W.player) return; W.busy = true; D.rerender();
+    try {
+      const r = wrapRange(), segs = await readSegs(r.from, r.to), A = aggregate(segs, r.from, r.to, meta);
+      const seen = W.period !== 'overall' && r.from > 0 ? await seenBefore(r.from) : null;
+      let streak = null; try { streak = streaks((await Native.getListenDays()).days || [], dayNum(Date.now())); } catch { }
+      const M = wrappedModel(A, { label: wrapLabel(), period: W.period, cover: wrapCover, seen, streak, from: r.from, to: r.to });
+      const bar = document.querySelector('.tabbar'), br = bar ? bar.getBoundingClientRect() : null, inset = {};
+      if (br && br.height && br.width) { if (br.width >= br.height && br.top > innerHeight / 2) inset.bottom = Math.max(0, Math.round(innerHeight - br.top + 8)); else if (br.width < br.height && br.left < innerWidth / 2) inset.left = Math.round(br.right + 8); }   // the glass bar stays visible (Stats lit)
+      W.player = playWrapped(document.body, M, { reduced: document.documentElement.dataset.motion === 'reduce', inset, onClose: () => { W.player = null; } });
+    } catch { D.toast('The listening history could not be read. Try again.'); }
+    W.busy = false; D.rerender();
+  }
+  const wrapClose = () => { if (W.player) W.player.close(); };
+  const wrapOpen = () => !!W.player;
 
   /* ---------- View All (songs / artists / albums / genres) ---------- */
   const screenAll = kind => {
@@ -383,6 +428,13 @@ export function initLStats(D) {
       case 'ls-artist': D.push('ldetail', 'artist:' + d.id); return true;
       case 'ls-album': D.push('ldetail', 'album:' + d.id); return true;
       case 'ls-snap': openSnap(); return true;
+      case 'wr-open': { const p = d.p || S.period; W.period = p === 'overall' ? 'overall' : p; W.ref = S.ref; D.push('lwrap'); return true; }   // v385: from the banner on Listening Stats (same time as the screen shows)
+      case 'wr-period': if (d.v === 'custom') { if (!W.from) { const r = rangeOf('monthly', Date.now()); W.from = r.from; W.to = Math.min(r.to, rangeOf('daily', Date.now()).to); } W.period = 'custom'; D.rerender(); wrapDates(); return true; } W.period = d.v; W.ref = Date.now(); D.rerender(); return true;
+      case 'wr-prev': case 'wr-next': { if (W.period === 'custom' || W.period === 'overall') return true; const n = shiftRef(W.period, W.ref, act === 'wr-prev' ? -1 : 1); if (isFuture(W.period, n)) return true; W.ref = n; D.rerender(); return true; }
+      case 'wr-custom': wrapDates(); return true;
+      case 'wr-custom-ok': { const a = document.getElementById('wrfrom').value, b = document.getElementById('wrto').value; if (!a || !b) { D.toast('Pick both days'); return true; } let f = new Date(a + 'T00:00:00').getTime(), t = new Date(b + 'T00:00:00').getTime(); if (t < f) [f, t] = [t, f]; W.from = f; W.to = addDays(new Date(t), 1).getTime(); W.period = 'custom'; D.closeSheet(); D.rerender(); return true; }
+      case 'wr-play': wrapPlay(); return true;
+      case 'wr-cov': try { localStorage.setItem('lf.wrapown', d.v === 'own' ? '1' : '0'); } catch { } D.rerender(); return true;   // v386
       case 'ls-snap-cov': try { localStorage.setItem('lf.snapown', d.v === 'own' ? '1' : '0'); } catch {} openSnap(); return true;   // v380
       case 'ls-snap-share': snapShare(); return true;
       case 'ls-snap-save': snapSave(); return true;
@@ -397,5 +449,5 @@ export function initLStats(D) {
     return false;
   }
   const releaseSnap = () => { if (snapOut && snapOut.url) { try { URL.revokeObjectURL(snapOut.url); } catch { } } snapOut = null; };   // BUG-261: the picture is released when its sheet closes
-  return { releaseSnap, homeSection, screens: { lstats: screenLStats, lall: screenAll, ldetail: screenDetail }, action, dirty, fresh, state: S, _test: { load, snapshotModel, openSnap, snapShare, snapSave } };
+  return { releaseSnap, homeSection, screens: { lstats: screenLStats, lall: screenAll, ldetail: screenDetail, lwrap: screenWrap }, wrapClose, wrapOpen, action, dirty, fresh, state: S, _test: { load, snapshotModel, openSnap, snapShare, snapSave } };
 }

@@ -56,7 +56,7 @@ test('v381 Stats page: the icon, Home\'s Your Listening Stats and the widgets op
   assert.match(M, /if \(k === 'stats'\) \{ openStatsPage\(\); return; \}/);
   assert.match(M, /if \(k === 'lstats'\) \{ closeTop\(\); openStatsPage\(\); return; \}/, 'a stats widget');
   assert.match(M, /openStats: \(\) => openStatsPage\(\),/); assert.match(L, /case 'ls-open': if \(D\.openStats\) \{ D\.openStats\(\); return true; \}/);
-  assert.match(M, /const LS_PAGES = \['lstats', 'lall', 'ldetail'\];/, 'its All / detail pages keep Stats lit');
+  assert.match(M, /const LS_PAGES = \['lstats', 'lall', 'ldetail', 'lwrap'\];/, 'its All / detail pages (and v385 Wrapped) keep Stats lit');
   assert.match(M, /if \(statTabTemp && k !== 'stats'\) \{ statTabTemp = false; ch = true; \}/, 'the added icon goes when Listening Stats is left');
 });
 import { aggregate } from '../src/listenstats.js';

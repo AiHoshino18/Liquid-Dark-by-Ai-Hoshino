@@ -10,6 +10,17 @@
 
 
 
+## v386 Wrapped covers and times
+- Wrapped can show the original covers from your music files, or your own song and album pictures and GIFs (GIFs move in the story). The choice is remembered.
+- Choose Day, Week, Month, Year, Overall or a Custom timeline (any first and last day).
+
+## v385 Liquid Dark Wrapped
+- New: **Liquid Dark Wrapped**, an animated story of your listening, like Spotify Wrapped and Apple Music Replay, but for any time you like: a day, a week, a month, a year, all time, or your own dates.
+- Find it on Listening Stats (the moving "Wrapped" banner). The Stats icon in the glass bar stays lit while you watch.
+- The story: a wall of your covers, your minutes rolling in, milestones, your biggest days or months, a quiz to guess your #1 song, your top song, songs, artist, the top-artist race, your top album and albums, your genres, when you listen, your days, your obsession, new finds, your listening personality and a summary card.
+- Tap the right side for the next slide, the left side to go back, hold to pause. ✕, Done or Back closes it.
+- The Snapshot (a still picture to share) is still there, separate.
+
 ## v384 Two separate lyrics items
 - In the ⋯ menu, "Edit lyrics…" (change, delete or remove lyrics) and "Choose lyrics from…" (pick LRC file or Embedded lyrics for the song) are two separate items.
 

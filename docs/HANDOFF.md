@@ -5,6 +5,9 @@
 # Liquid Dark: HANDOFF [v148]  (lives at `docs/HANDOFF.md` since v45; read this first; old long notes: docs/archive/HISTORY_v25.md, incl. the full v27 / v28 / v29 / v30 notes at the end)
 
 
+## Session: v385 Liquid Dark Wrapped - version stays 0.210.0
+src/wrapped.js (wrappedModel = slides from aggregate(), rhythmOf, playWrapped = the animated player), src/styles/wrapped.css, lstats.js page lwrap + banner (wr-* actions), main.js LS_PAGES lwrap, closeTop / onBarPick close the story. Tests: tests/wrapped-v385.test.mjs, tests/wrapped-check.py (WRAP_VIDEO=1 = MP4).
+
 ## Session: v383 - version stays 0.210.0
 Lyrics sheet = choice only (no lysrc-edit); More options = Choose a specific LRC file… only. relinkSaved moves lf.lysrc / lf.lrcpin with picMoves. README title heart.
 

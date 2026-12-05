@@ -25,14 +25,15 @@ test('yearly data still comes from the stored listening segments', async () => {
   assert.ok(L.state.data && L.state.data.A.totalMs === 110 * M);
   assert.equal(L.state.data.A.plays, 3); assert.equal(L.state.data.A.songs.size, 2); assert.equal(L.state.data.A.artists.size, 2);
 });
-test('the yearly recap is gone (rendered screen has no recap/share/cards, no recap actions or exports)', async () => {
+// v385 (owner): the old swipeable yearly recap stays gone; its place is taken by Liquid Dark Wrapped (an animated story for ANY time, tests/wrapped-v385.test.mjs) behind one banner.
+test('the old yearly recap is gone (no recap/share/cards); only the Wrapped banner opens the new story', async () => {
   const L = initLStats(D);
   for (const per of ['daily', 'weekly', 'monthly', 'yearly']) {
     L.state.period = per; L.state.ref = at(5, 1, 12); await L._test.load(true);
     const html = await L.screens.lstats();
     assert.equal(typeof html, 'string'); assert.ok(html.includes('Listening Stats'), per);
-    assert.doesNotMatch(html, /ls-recap|ls-share|recap|wrapped|wcard/i, per);
+    assert.doesNotMatch(html, /ls-recap|ls-share|recap|wcard/i, per); assert.equal((html.match(/data-act="wr-open"/g) || []).length, 1, per + ': one Wrapped banner');
   }
   for (const a of ['ls-recap', 'ls-share', 'ls-wrapped']) assert.equal(L.action(a), false, a);
-  for (const k of [...Object.keys(L), ...Object.keys(L._test)]) assert.doesNotMatch(k, /recap|wrap|buildCards/i, k);
+  for (const k of [...Object.keys(L), ...Object.keys(L._test)]) assert.doesNotMatch(k, /recap|buildCards/i, k);
 });

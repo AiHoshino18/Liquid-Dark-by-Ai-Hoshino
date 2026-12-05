@@ -5,6 +5,7 @@ import { applyA11y, rowLabel } from './a11y.js';
 import { logLine, buildReport, copyText } from './log.js';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/wrapped.css';   // v385: Liquid Dark Wrapped
 import { TIME_STYLES, cleanTimeStyle, timeTexts } from './timestyle.js';
 import { setTagEdits, rebuildLibrary, rawOf } from './data.js';
 import { fxFor, cleanXfSec, cleanRgMode, cleanRgPre, cleanRate, SMART, smartList, monthCounts, favArtists, cleanQueues, saveQueue, autoQueueName, cleanTagEdits, cleanTagEdit, TAG_KEYS, rowsFrom, buildLrc, nudge, lrcStamp, cleanMyLyrics, splitLrc, joinLrc, shiftWords, plainOf, parseClock, NP_BTNS, NP_FLAGS, cleanNpUi, npButtons, npMove, npToggle, SPEEDS } from './extras.js';
@@ -1342,7 +1343,7 @@ function renderSub(keep = false, back = false) { try { autoSoon(); } catch {} tr
   // v145: the Credits picture and the About logo are the SAME DOM nodes before and after a rebuild: nothing is re-decoded and a GIF does not restart.
   const liveNodes = ['lf-credit-gif-pic', 'lf-about-logo'].map(id => document.getElementById(id)).filter(n => n && el.contains(n));
   const subHtml = `<div class="screen sub${keep || back ? ' still' : ''}">${sub[top.t](top.id)}</div>`;
-  if (keep && ['lstats', 'lall', 'ldetail'].includes(top.t) && el.firstChild) morphHtml(el, subHtml);   // v149: the live refresh of the listening screens patches what changed, nothing blinks
+  if (keep && ['lstats', 'lall', 'ldetail', 'lwrap'].includes(top.t) && el.firstChild) morphHtml(el, subHtml);   // v149: the live refresh of the listening screens patches what changed, nothing blinks
   else el.innerHTML = subHtml;
   for (const old of liveNodes) { const fresh = document.getElementById(old.id); if (fresh && fresh !== old) fresh.replaceWith(old); }
   if (liveNodes.length) { creditPicShow(); syncAppLogo(); }
@@ -4180,7 +4181,7 @@ document.addEventListener('pointerdown', e => {
 
 /* ---------- events ---------- */
 /* ---------- Listening Statistics (history database in the playback service; UI in lstats.js) ---------- */
-lsx = initLStats({ Native, escH, pl, I, unesc, snapshotArtists, learnArtists, tracks: () => tracks, trackAlbum, trackArtists, byAlbum, artistCov, ownCover: snapOwnCover, openStats: () => openStatsPage(), header, push: (t, id) => push(t, id), rerender: () => { const top = stack[stack.length - 1]; if (top && ['lstats', 'lall', 'ldetail'].includes(top.t)) renderSub(true); }, refreshHome: () => refreshHome(true), toast, tokenColour, sheet: h => { $('#sheet').innerHTML = sheetHtml(h); }, closeSheet, stack: () => stack, tab: () => tab });
+lsx = initLStats({ Native, escH, pl, I, unesc, snapshotArtists, learnArtists, tracks: () => tracks, trackAlbum, trackArtists, byAlbum, artistCov, ownCover: snapOwnCover, openStats: () => openStatsPage(), header, push: (t, id) => push(t, id), rerender: () => { const top = stack[stack.length - 1]; if (top && ['lstats', 'lall', 'ldetail', 'lwrap'].includes(top.t)) renderSub(true); }, refreshHome: () => refreshHome(true), toast, tokenColour, sheet: h => { $('#sheet').innerHTML = sheetHtml(h); }, closeSheet, stack: () => stack, tab: () => tab });
 Object.assign(sub, lsx.screens);
 for (const ev of ['onTrackChanged', 'onState']) on(ev, () => lsx.dirty());
 const lib = { 'mix:daily': () => push('mixAll', 'daily'), 'mix:favmix': () => push('mixAll', 'favmix'), 'mix:newmix': () => push('mixAll', 'newmix'), 'mix:because': () => push('mixAll', 'because'), 'mix:forgot': () => push('mixAll', 'forgot'), 'alb:heavy': () => push('albHome', 'heavy'), 'alb:discover': () => push('albHome', 'discover'), 'alb:added': () => push('albHome', 'added'), playlists: () => push('playlists'), favorites: () => push('favorites'), recentPlayed: () => push('recentPlayed'), topPlayed: () => push('topPlayed'), artists: () => push('artists'), albums: () => push('albumsAll'), songs: () => push('songs'), genres: () => push('genres'), folders: () => push('folder', '') };
@@ -4502,7 +4503,7 @@ const tabIdx = () => TABS.findIndex(t => t[0] === tab);
 /* v381 (owner: "a separate tab for the listening stats which can be enabled and disabled like the Settings icon; View stats on the Home screen takes you to that tab"):
    Listening Stats is its own page too. The page under the stack decides the lit icon: Settings (and everything opened from it) lights Settings, Listening Stats
    (and its All / detail pages) lights Stats. The first of them in the stack wins. */
-const LS_PAGES = ['lstats', 'lall', 'ldetail'];
+const LS_PAGES = ['lstats', 'lall', 'ldetail', 'lwrap'];   // v385: Wrapped is inside Listening Stats too (Stats stays lit)
 const pageKey = () => { for (const s of stack) { if (!s) continue; if (s.t === 'settings') return 'settings'; if (LS_PAGES.includes(s.t)) return 'stats'; } return ''; };
 const inSettings = () => pageKey() === 'settings';
 const barIdx = () => { const k = pageKey(), si = k ? TABS.findIndex(t => t[0] === k) : -1; return si >= 0 ? si : tabIdx(); };   // v284 (owner: "in Settings the Home icon is red, not the Settings icon"): with the Settings screen open and a Settings icon in the bar, that icon is the lit one
@@ -4520,6 +4521,7 @@ let barLast = null;
 function barSync() { if (!bar) return; const i = barIdx(); if (i === barLast) return; barLast = i; try { bar.set(i, true); } catch {} }
 const onBarPick = i => {
   const k = TABS[i] && TABS[i][0]; if (!k) return;
+  if (lsx && lsx.wrapOpen && lsx.wrapOpen()) lsx.wrapClose();   // v385: another icon closes a running Wrapped story
   if (k === 'settings') { openSettingsPage(); barLast = null; barSync(); return; }   // v287: its own page
   if (k === 'stats') { openStatsPage(); return; }   // v381: Listening Stats, its own page too
   tab = k; stack = []; renderSub(); renderMain();
@@ -4581,6 +4583,7 @@ if (!Native.isNative) { Promise.all([loadPlaylists(), loadFavs(), loadStats()]).
 /* ---------- dialogs (D3/D4): the layer on top is the only one reachable; focus moves in and goes back; Escape closes the top layer ---------- */
 function closeTop() {
   if (updPending && updSheetOpen()) return true;   // v138: the update screen swallows Back / Escape
+  if (lsx && lsx.wrapOpen && lsx.wrapOpen()) { lsx.wrapClose(); return true; }   // v385: Back closes the Wrapped story first
   if (assistCardOpen()) return assistBack();   // v214: Back / Escape on an Accessibility card = Not now (this open only), as before it did nothing useful
   if (document.getElementById('lf-bgallow')) return bgAllowClose();   // v214: Escape closes the background card too (= Later)
   if ($('#ppv')) { ppClose(); return true; }   // v132
