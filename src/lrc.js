@@ -76,14 +76,34 @@ export function currentIndex(lines, pos) {
 /** v298 (owner: "Apple Music's word-by-word fade-in isn't working"): most lyric files are timed per LINE only, so there were no words to fade.
  *  This gives such lines word timings: the words share the line's singing time by their length (about 75 ms a letter, at least 0.8 s, never past
  *  the next line). Lines that already have word timings are left as they are. Returns new line objects; never mutates. */
-export function fillWords(lines, speed = 100) {   // v299: speed 50-200 % (Settings > Lyrics animation > Fade-in speed): 100 = ~75 ms a letter
+export function fillWords(lines, speed = 100) {   // v299: speed 50-200 % (Settings > Lyrics animation > Fade-in speed): 100 = normal
+  /* v391 (owner: "the Apple Music fade-in is a little bit off, the timing"): the words used to get a fixed 75 ms a letter, whatever the line's real length:
+     on a line sung over 4 s the fill was done after 2.7 s and waited; on fast rap it lagged and then jumped at the next line. Now a line's words are
+     spread over the time the line is really sung: up to just before the next line starts (a normal line is sung until the next one comes), weighted by
+     syllables (how long a word takes to sing), not letters. A line followed by a long break (an instrumental) fills at a natural singing pace instead of
+     crawling through the whole break. The Fade-in speed still makes it faster / slower (never past the next line). */
+  const k = 100 / Math.max(50, Math.min(200, +speed || 100));
   return (lines || []).map((l, i) => {
     if (!l || l.t == null || (l.words && l.words.length) || !String(l.text || '').trim()) return l;
     const parts = String(l.text).match(/\S+\s*/g) || []; if (!parts.length) return l;
     let nx = null; for (let j = i + 1; j < lines.length; j++) if (lines[j] && lines[j].t != null) { nx = lines[j].t; break; }
-    const chars = parts.reduce((n, p) => n + p.trim().length, 0) || 1;
-    const k = 100 / Math.max(50, Math.min(200, +speed || 100)); let dur = Math.max(.8 * k, chars * .075 * k); if (nx != null) dur = Math.max(.2, Math.min(dur, nx - l.t - .1));
-    let acc = 0; const words = parts.map(p => { const w = { t: +(l.t + dur * acc / chars).toFixed(3), w: p }; acc += p.trim().length; return w; });
+    const wts = parts.map(p => sylOf(p) + .3), tot = wts.reduce((a, b) => a + b, 0) || 1;
+    const sung = Math.max(.8, wts.reduce((a, b) => a + b - .3, 0) * .24);   // about 4 syllables a second when nothing else tells
+    let dur = Math.min(nx != null ? (nx - l.t) * .92 : Infinity, sung * 1.6) * k;   // up to just before the next line; a long break: a natural pace
+    if (nx != null) dur = Math.max(.2, Math.min(dur, nx - l.t - .1));
+    let acc = 0; const words = parts.map((p, n) => { const w = { t: +(l.t + dur * acc / tot).toFixed(3), w: p }; acc += wts[n]; return w; });
     return { ...l, words, autoWords: true };
   });
+}
+/** v391: how many syllables a word has (how long it takes to sing). Latin letters: groups of vowels (a silent final "e" not counted); other scripts:
+ *  one per letter, marks (Hindi vowel signs, accents) not counted, so Hindi / Japanese / Korean / Chinese count about one a syllable. At least 1. */
+export function sylOf(word) {
+  const w = String(word || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, ''); if (!w) return 1;
+  if (/[a-z\u00c0-\u024f]/.test(w)) {
+    let n = (w.match(/[aeiouy\u00e0-\u00e6\u00e8-\u00ef\u00f2-\u00f6\u00f8-\u00fc]+/g) || []).length;
+    if (n > 1 && /[^aeiouyl]e$/.test(w)) n--;
+    if (!n) n = /\d/.test(w) ? Math.ceil(w.length / 1.5) : 1;
+    return n;
+  }
+  return Math.max(1, (w.match(/[\p{L}\p{N}]/gu) || []).length);
 }

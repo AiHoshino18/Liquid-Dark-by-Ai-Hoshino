@@ -7,6 +7,13 @@
 
 
 
+## v391 Lyrics: the Apple Music word fade-in follows the real timing of each line (owner, screenshot of a The Weeknd line half lit: "the fade-in is a little bit off, the timing") - version stays 0.210.0
+WHAT:
+- Most lyric files give one time per LINE, so lrc.js fillWords() guesses when each word is sung. It used a fixed 75 ms a letter (at least 0.8 s): on a line sung over 4 s the fill was done after about 2.7 s and waited; on fast rap it lagged behind and jumped when the next line came.
+- Now: the words are spread over the time the line is really sung, up to just before the next line (92% of the gap, at least 0.1 s before it), weighted by syllables (sylOf(): vowel groups for Latin letters, a silent final "e" not counted; one per letter in other scripts, vowel signs not counted) plus a little per word. A line followed by a long break (more than about 1.7x its natural length at ~4 syllables a second) fills at that natural pace (1.6x) instead of over the whole break. Fade-in speed (50-200%) still scales it, never past the next line. Word-timed lyrics (<mm:ss> per word) are used as they are, unchanged.
+- The clock was checked too: the phone reports the position every 150 ms and the page moves smoothly between reports, so that part was right.
+TESTS: tests/lyrics-word-fill-v298.test.mjs (v391 test); lyrics-blink-check.py passes.
+
 ## v390 Wrapped with many GIFs / pictures: no blinking on the top album (or anywhere), lighter on the phone's graphics memory; "1 play" (owner, screenshot of the top album with GIFs, an empty square in the top-left corner) - version stays 0.210.0
 WHAT:
 - Owner: "your top albums is still blinking, probably because of more GIFs and pictures being there; fix it and make the animations even less glitchy". The screenshot also showed an empty square in the corner: a part of the screen the phone did not draw in time (it ran out of graphics memory).

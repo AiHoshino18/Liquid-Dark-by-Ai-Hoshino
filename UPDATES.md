@@ -10,6 +10,9 @@
 
 
 
+## v391 Lyrics: word fade-in in time with the singing
+- The Apple Music style word fade-in now keeps pace with each line: it fills across the whole time a line is sung (fast rap and slow singing alike) instead of a fixed speed that ran ahead on slow lines and fell behind on fast ones.
+
 ## v390 Wrapped: smoother with lots of GIFs
 - No more blinking on Your top album (and every other slide) when many of your pictures are GIFs: only the big picture plays your GIF, the covers around it show its first frame.
 - The moving colours and effects use much less of the phone's graphics memory, so nothing flickers or goes missing (no more empty square in the corner).
