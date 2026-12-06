@@ -17,7 +17,7 @@ const NOWF = !fs.existsSync(wf) && 'no .github/workflows/android.yml in this cop
 test('cover inside the files: an album asks Whole album / Choose songs, with a tick list, progress and a summary', () => {
   const m = rd('src/main.js');
   for (const f of ['function coverChoose(albumId)', 'function coverSongsSheet()', 'function coverSelDone()']) assert.ok(m.includes(f), f);
-  for (const a of ["case 'alc-cover': coverChoose(d.id)", "case 'cov-all':", "case 'cov-some':", "case 'cov-tog':", "case 'cov-selall':", "case 'cov-selnone':", "case 'cov-next':"]) assert.ok(m.includes(a), a);
+  for (const a of ["case 'alc-cover': if (coverOn()) coverChoose(d.id)", "case 'cov-all':", "case 'cov-some':", "case 'cov-tog':", "case 'cov-selall':", "case 'cov-selnone':", "case 'cov-next':"]) assert.ok(m.includes(a), a);
   assert.match(m, /data-act="cov-all"><span class="lbl"[^>]*>Whole album</);
   assert.match(m, /data-act="cov-some"><span class="lbl"[^>]*>Choose songs…</);
   assert.match(m, /data-act="cov-next"\$\{n \? '' : ' disabled'\}/);                       // Next is off with nothing ticked
@@ -27,9 +27,9 @@ test('cover inside the files: an album asks Whole album / Choose songs, with a t
   assert.match(m, /`\$\{list\.length\} of \$\{ok\.length\} songs of \$\{label\}`/);
   // the album picture sheet (press and hold an album) offers it too, only when the setting is on and a song can hold a cover
   const alp = m.slice(m.indexOf('function alpEdit(id)'), m.indexOf('function alpDone('));
-  assert.match(alp, /const cw = albumTracks\(id\)\.some\(canEmbed\)/);   // v379: always offered (it asks first), no Settings switch assert.match(alp, /data-act="alc-cover"/);
+  assert.match(alp, /const cw = coverOn\(\) && albumTracks\(id\)\.some\(canEmbed\)/);   // v379: always offered (it asks first), no Settings switch assert.match(alp, /data-act="alc-cover"/);
   // a single song still goes straight to the picture
-  assert.ok(m.includes("case 'tm-cover': if (menuTrack()) coverPick([menuTrack()]"));
+  assert.ok(m.includes("case 'tm-cover': if (coverOn() && menuTrack()) coverPick([menuTrack()]"));
   // one Undo for everything that changed is kept
   assert.ok(m.includes('() => coverUndo(done)'));
   const css = rd('src/styles/app.css');

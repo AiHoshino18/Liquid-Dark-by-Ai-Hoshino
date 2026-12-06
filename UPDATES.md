@@ -10,6 +10,11 @@
 
 
 
+## v392 Cover switch, landscape lyrics, steady playing line
+- New switch: Settings > Library > Cover inside the files. Turn it off and album pages only show Album picture or GIF (nothing offers to write a cover into your music files).
+- Lyrics in landscape: turn the phone sideways and the cover, song and buttons sit on the left with the lyrics on the right. Settings > Lyrics > Landscape mode turns it off.
+- The glass circle on the playing line no longer swells or flies off when you tap or drag the line: it stays right at the end of the red line.
+
 ## v391 Lyrics: word fade-in in time with the singing
 - The Apple Music style word fade-in now keeps pace with each line: it fills across the whole time a line is sung (fast rap and slow singing alike) instead of a fixed speed that ran ahead on slow lines and fell behind on fast ones.
 

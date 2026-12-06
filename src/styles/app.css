@@ -949,8 +949,9 @@ html .gtile.hasp small{color:rgba(255,255,255,.85)}
 /* Glass edge colour fringe: the pill under every button row (transport, Play / Shuffle, Cancel / Save) gets the same red / blue edge as the tab-bar lens */
 .lens::after{box-shadow:inset 0 0 0 1px rgba(255,255,255,calc(.28 + .3*var(--pop))),inset 1px 1px 2px rgba(255,255,255,calc(.5 + .3*var(--pop))),inset -1px -1px 2px rgba(255,255,255,.18),inset 0 0 calc(0.875rem*var(--pop)) rgba(255,255,255,calc(.18*var(--pop))),inset calc(var(--fringe,1.2px) * var(--pop)) 0 0 rgba(255,40,70,.30),inset calc(-1 * var(--fringe,1.2px) * var(--pop)) 0 0 rgba(40,190,255,.28)}
 /* Scrub thumb: swells under the finger with the Pill size / Squash sliders and springs back with Bounciness + Spring speed */
-.scrub .thumb{transition:scale calc(.35s * var(--dur-k,1)) var(--spring)}
-.scrub:active .thumb{scale:calc(1 + .3 * var(--lq-amp,1))}
+/* v392 (owner: "the small glass circle on the playing line flies off when I click on the line, add no animations to it"): the knob used to swell 1.3x with a springy
+   transition when pressed, and the swell also multiplied its place on the line (it jumped out past the red line and sprang back). Now no swell, no spring: it sits under your finger. */
+.scrub .thumb,.scrub:active .thumb{transition:none!important;scale:none!important;animation:none!important}
 html[data-motion="reduce"] .scrub .thumb{transition:none}
 html[data-motion="reduce"] .scrub:active .thumb{scale:1}
 
@@ -1499,4 +1500,24 @@ html #sheet .sheetbox .actions.tagacts button.primary{background:var(--accent);c
 }
 @media (orientation:landscape) and (max-height:520px) and (max-width:780px){
   html .tabbar .tab{font-size:clamp(.5rem,calc(.6875rem * var(--tabk,1)),.8125rem)}
+}
+
+/* ===== v392 (owner: "a landscape mode for the lyrics screen too, like the player, when I rotate my phone"): Settings > Lyrics > Landscape mode (on by default).
+   Sideways: the cover, song, artist, heart and ⋯ in a column on the left, the lyrics on the right with the whole height of the screen. Off = the upright layout. ===== */
+@media (orientation:landscape) and (max-height:520px){
+  html[data-lyland="1"] .lyr.open{display:grid;grid-template-columns:minmax(190px,34%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);column-gap:clamp(18px,4vw,48px);padding:calc(var(--sat) + 6px) calc(var(--gr) + 10px) 0 calc(var(--gl) + 10px)}
+  html[data-lyland="1"] .lyr-top{grid-column:1;grid-row:1;align-self:center;min-width:0;padding:0 0 max(8px,var(--sab))}
+  html[data-lyland="1"] .lyr-top.lyh{display:grid;grid-template-columns:1fr auto auto 1fr;grid-template-areas:"art art art art" "t t t t" ". fav more .";justify-items:center;align-content:center;gap:12px 14px;padding:0 0 max(8px,var(--sab))}
+  html[data-lyland="1"] .lyh-art{grid-area:art;--lw:min(100%,calc(100vh - var(--sat) - var(--sab) - 172px),280px);width:var(--lw);height:var(--lw);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  html[data-lyland="1"] .lyh-art .cover{border-radius:14px}
+  html[data-lyland="1"] .lyh-t{grid-area:t;width:100%;text-align:center}
+  html[data-lyland="1"] .lyh-t b,html[data-lyland="1"] .lyh-t span,html[data-lyland="1"] .lyr-t b,html[data-lyland="1"] .lyr-t span{white-space:normal;overflow-wrap:anywhere}
+  html[data-lyland="1"] .lyh-t b{font-size:1.1rem}
+  html[data-lyland="1"] .lyh-fav{grid-area:fav}
+  html[data-lyland="1"] .lyh-btn[data-act="lyh-more"]{grid-area:more}
+  html[data-lyland="1"] .lyh-btn{width:42px;height:42px}
+  html[data-lyland="1"] .lyh-btn svg{width:20px;height:20px}
+  html[data-lyland="1"] .lyr-top:not(.lyh){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}
+  html[data-lyland="1"] .lyr-body{grid-column:2;grid-row:1;min-height:0;height:100%;margin:0;padding:18px 10px 70vh 6px}
+  html[data-lyland="1"] .lyr-now{grid-column:2;grid-row:1;align-self:end;justify-self:end;right:0;bottom:0;margin:0 6px calc(max(10px,var(--sab)) + 6px) 0}   /* sits inside the lyrics column (it is in the flow, so it must not make a second row) */
 }

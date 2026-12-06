@@ -171,7 +171,8 @@ function gearArm() {
 /* v324 (owner): the extra features. Listening switches start OFF (they change the sound), the rest start ON; every one can be turned off in Settings. */
 function cleanExtras() {
   set.xfSec = cleanXfSec(set.xfSec); set.rgMode = cleanRgMode(set.rgMode); set.rgPre = cleanRgPre(set.rgPre); set.speed = cleanRate(set.speed); set.pitch = cleanRate(set.pitch);
-  ['xfOn', 'spdOn', 'skipSil', 'coverWrite'].forEach(k => { set[k] = set[k] === true; });   // v347: coverWrite off unless turned on (v379: no longer used: "Cover inside the file" is always offered, with its own confirmation) ['smartPl', 'savedQ', 'tagEdit', 'lyTimer', 'autoOn', 'castOn'].forEach(k => { set[k] = set[k] !== false; });
+  ['xfOn', 'spdOn', 'skipSil', 'coverWrite'].forEach(k => { set[k] = set[k] === true; });   /* v347: coverWrite off unless turned on (v379: no longer used: "Cover inside the file" is always offered, with its own confirmation) */
+  ['smartPl', 'savedQ', 'tagEdit', 'lyTimer', 'autoOn', 'castOn', 'coverIn', 'lyLand'].forEach(k => { set[k] = set[k] !== false; });   // v392: this used to sit inside the comment above (it never ran; everything reads these as on unless turned off, so nothing changes). coverIn = Settings > Library > Cover inside the files, lyLand = Settings > Lyrics > Landscape mode
   set.npUi = cleanNpUi(set.npUi);   // v325: Player screen buttons
   set.holdPics = set.holdPics !== false; set.albCount = set.albCount !== false; set.lyQuick = set.lyQuick === 'lrc' || set.lyQuick === 'embed' ? 'file' : ['ask', 'file'].includes(set.lyQuick) ? set.lyQuick : 'ask';   /* v379: "Always in the app" is gone (no lyrics in the app): it becomes Ask every time */   /* v339: one choice for both kinds of lyrics */ set.albNum = ['tag', 'pos', 'off'].includes(set.albNum) ? set.albNum : 'tag';   // v332
 }
@@ -196,7 +197,8 @@ function applySettings(lazy) {
   h.dataset.lyapple = set.lyricStyle === 'cover' && set.lyricApple === true && set.lyricBlur !== true && !set.lyricBg ? '1' : '0';   // v294: Apple gradient
   h.dataset.lypal = set.lyricStyle === 'cover' && set.lyricApple !== true && set.lyricPal === true && set.lyricBlur !== true && !set.lyricBg ? '1' : '0';
   h.dataset.lyink = ['white', 'black'].includes(set.lyricInk) ? set.lyricInk : 'auto';   // v278: lyrics text colour, any background style
-  h.dataset.lywf = set.lyWordFade === false ? '0' : '1';   // v286: Apple Music style word fade-in (Settings > Lyrics animation), on by default
+  h.dataset.lywf = set.lyWordFade === false ? '0' : '1';
+  h.dataset.lyland = set.lyLand === false ? '0' : '1';   // v392: Settings > Lyrics > Landscape mode (on by default): sideways = cover, song and buttons on the left, the lyrics on the right   // v286: Apple Music style word fade-in (Settings > Lyrics animation), on by default
   h.dataset.lybg = set.lyricStyle === 'cover' && set.lyricBlur !== true && set.lyricBg ? set.lyricBg : '';   // v277: 'home' = the Home background picture / GIF (or black); a Canvas shows instead when the song has one (v285: the 'custom' style was removed)   // Cover colour palette = style 'cover' + this flag
   h.dataset.lyrstyle = set.lyricStyle;   // v92: 'cover' = white lyrics on the album's colour
   h.style.setProperty('--lyric-size', cleanLyPx(set.lyricPx, set.lyricSize) + 'px');   // v148: free size in px (default Medium = 23)
@@ -657,7 +659,7 @@ const sub = {
     return `${header({ back: 1 })}<div class="dwrap"><div class="dhero"><div class="detail-art">${cov(a)}</div>
     <div class="detail-t"><b>${a.title}</b><div class="a">${a.artist}</div><div class="m">${[a.genre, a.year, ts[0] ? quality(ts[0]) : ''].filter(Boolean).join(' · ')}</div></div>
     <div class="actions"><button data-act="playall" data-list="album:${id}">${I.play}Play</button><button data-act="shuffleall" data-list="album:${id}">${I.shuffle}Shuffle</button></div>
-    <div class="actions"><button data-act="alp-edit" data-id="${id}">Album picture or GIF</button>${ts.some(canEmbed) ? `<button data-act="alc-cover" data-id="${id}">Cover inside the files</button>` : ''}</div></div>
+    <div class="actions"><button data-act="alp-edit" data-id="${id}">Album picture or GIF</button>${coverOn() && ts.some(canEmbed) ? `<button data-act="alc-cover" data-id="${id}">Cover inside the files</button>` : ''}</div></div>
     <div class="dbody">${albumRows(ts, id)}</div></div>`; },   // v221: .dwrap / .dhero / .dbody are display:contents in portrait (nothing changes); sideways the picture, title and buttons sit in a left column and the songs scroll on the right
   playlists: () => `${header({ back: 1, right: 'plus' })}<h1 class="large">Playlists</h1>${playlists.length ? `<div class="grid">${playlists.map(p => { const ts = plTracks(p); return `<button class="card" data-act="playlist" data-id="${p.id}">${plArt(p, ts)}<span class="t blk">${p.name}</span><span class="s blk">${pl(ts.length, 'song')}</span></button>`; }).join('')}</div>` : '<div class="empty">No playlists yet. Tap + to create one.</div>'}${smartSection()}${savedQSection()}`,
   playlist: id => { const p = playlists.find(x => x.id === id); if (!p) return `${header({ back: 1 })}<div class="empty">Playlist not found.</div>`;
@@ -896,6 +898,7 @@ const sub = {
       <button class="setrow" data-act="lyricink" style="width:100%;text-align:left"><span class="tx"><b>Lyrics text colour</b><span>${LYINK[set.lyricInk] || LYINK.auto}</span></span>${I.chev}</button>
       <div class="setrow"><div class="tx"><b>Apple style header</b><span>Cover, song, a heart for Favourites and ⋯ for more, at the top of the lyrics. Off = the plain back arrow and title.</span></div><button class="toggle ${set.lyHead !== false ? 'on' : ''}" data-act="tg" data-k="lyHead" aria-label="Apple style header"></button></div>
       ${set.lyHead !== false ? `<div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Header cover</b><span>Which picture the header shows.</span><div class="hsseg gearseg"><button class="chip ${set.lyHeadArt !== 'original' ? 'sel' : ''}" data-act="lyheadart" data-v="custom">Your picture or GIF</button><button class="chip ${set.lyHeadArt === 'original' ? 'sel' : ''}" data-act="lyheadart" data-v="original">Original cover</button></div></div></div>` : ''}
+      ${row('Landscape mode', 'Turn the phone sideways on the lyrics: the cover, song and buttons on the left, the lyrics on the right with the whole height to read. Off = the same layout as upright.', tg('lyLand', set.lyLand !== false))}
       <button class="setrow" data-act="lyricsize" style="width:100%;text-align:left"><span class="tx"><b>Text size</b><span>Text size: ${lyName(cleanLyPx(set.lyricPx, set.lyricSize))}</span></span>${I.chev}</button>
       <div class="setrow"><div class="tx"><b>Saving edited lyrics</b><span>✓ in the lyrics editor saves straight into the file you are editing: the song's .lrc file (a new one is named exactly like the song) or the lyrics inside the music file. Nothing is kept in the app.</span></div></div>
       ${row('Lyrics timing tool', 'Make or fix timed lyrics: tap along with the song and each tap times the next line. Opens from a song\'s ⋯ menu.', tg('lyTimer', set.lyTimer !== false))}
@@ -920,7 +923,8 @@ const sub = {
     <div class="sethead">Library</div><div class="setcard">
       ${row('Smart playlists', 'Playlists that fill themselves: Most played this month, Recently added, Never played, and Favourites by artist. They show on the Playlists page.', tg('smartPl', set.smartPl !== false))}
       ${row('Saved queues', 'Save the Up Next list and get it back later, even after you clear it. Up Next gets a Save queue button; saved queues show on the Playlists page.', tg('savedQ', set.savedQ !== false))}
-      ${row('Tag editing', 'Fix a song\'s title, artist, album and more from its ⋯ menu. Written into the music file itself (FLAC, MP3, AAC / ALAC, Opus, Ogg, WAV), so other music apps see it too. The ⋯ menu also has “Cover inside the file”.', tg('tagEdit', set.tagEdit !== false))}
+      ${row('Tag editing', 'Fix a song\'s title, artist, album and more from its ⋯ menu. Written into the music file itself (FLAC, MP3, AAC / ALAC, Opus, Ogg, WAV), so other music apps see it too.', tg('tagEdit', set.tagEdit !== false))}
+      ${row('Cover inside the files', 'Put a picture into the music files themselves as their cover, so other music apps see it too: the “Cover inside the files” button on album pages, and “Cover inside the file” in a song\'s ⋯ menu and Song info. Off = album pages only have Album picture or GIF.', tg('coverIn', set.coverIn !== false))}
       ${row('Song count on albums', 'The Albums list shows how many songs each album has, like “The Weeknd · 18 songs”.', tg('albCount', set.albCount !== false))}
       <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Song numbers in albums</b><span>What an album page shows before each song. Track number = the number saved in the file (so track 7 stays 7, even when some songs are missing). Off = the song's cover instead.</span><div class="hsseg gearseg" style="margin-top:8px">${[['tag', 'Track number'], ['pos', '1, 2, 3 …'], ['off', 'Off']].map(([v, l]) => `<button class="chip ${set.albNum === v ? 'sel' : ''}" data-act="albnum" data-v="${v}">${l}</button>`).join('')}</div></div></div>
       ${row('Album details', 'Show the artist and song count under each album name. Turn off to see only covers and album names.', tg('albumInfo', set.albumInfo !== false))}
@@ -1246,7 +1250,7 @@ function spOrigOff(id) { const o = soMap(); if (o[id]) { delete o[id]; soSave(o)
 function spReset() { const id = spFor; spDb.del(id).catch(() => {}); spSet(id, null); const m = spMap(); delete m[id]; spSave(m); spOrigOff(id); spDone('Back to the album picture'); }
 function spOrig() { const id = spFor; spDb.del(id).catch(() => {}); spSet(id, null); const m = spMap(); delete m[id]; spSave(m); const o = soMap(); o[id] = 1; soSave(o); spDone('Back to the song\'s original cover'); }   // v208: the song's own picture is deleted and the song is marked to show the cover from its file
 let alpFor = '';
-function alpEdit(id) { alpFor = id; const a = byAlbum(id), mine = alpSongsCustom(id).length; const cw = albumTracks(id).some(canEmbed) ? `<button class="row" data-act="alc-cover" data-id="${id}"><span class="lbl" style="font-size:1.0625rem">Cover inside the files…</span><span class="s">Change the original cover saved in the music files: the whole album or the songs you choose</span></button>` : '';   // v356
+function alpEdit(id) { alpFor = id; const a = byAlbum(id), mine = alpSongsCustom(id).length; const cw = coverOn() && albumTracks(id).some(canEmbed) ? `<button class="row" data-act="alc-cover" data-id="${id}"><span class="lbl" style="font-size:1.0625rem">Cover inside the files…</span><span class="s">Change the original cover saved in the music files: the whole album or the songs you choose</span></button>` : '';   // v356
   picSheet('Picture for ' + (a ? a.title : 'album'), !!alpMap()[id], 'alp-pick', 'alp-reset', mine ? 'The cover from the music files, for the album and for every song in it' : 'The cover from the music files', cw, !!mine); }
 function alpDone(msg, mine) { closeIfStill(mine); toast(msg); [...covTint.keys()].forEach(k => { if (k.startsWith(alpFor + '|')) covTint.delete(k); }); repaintAll(); pushWidgetCovers(); Native.updateArtwork(alpFor).catch(() => {}); }
 function alpPick() {   // any picture or GIF, any size, stored untouched; choosing again REPLACES it (same key), nothing old is kept
@@ -1505,7 +1509,7 @@ function paintScrub(pos, dur) {
   if (!scr.w) scr.w = $('#scrub').offsetWidth;
   pos = dur > 0 ? Math.min(dur, Math.max(0, pos)) : 0; const p = dur > 0 ? pos / dur : 0;
   f.firstElementChild.style.transform = `translate3d(${((p - 1) * 100).toFixed(3)}%,0,0)`;
-  th.style.transform = `translate3d(${(p * scr.w).toFixed(2)}px,0,0)`;
+  th.style.translate = `${(p * scr.w).toFixed(2)}px 0`;   // v392 (owner: "the glass circle on the playing line flies off when I tap the line"): the knob is placed with translate, nothing can multiply its place
   const { tl, tr, played, aria } = timeTexts(pos, dur, set.timeStyle);   // Settings > Playing bar time decides what the two texts say
   if (tl !== scr.tl) {
     scr.tl = tl; $('#tl').textContent = tl;
@@ -1533,6 +1537,8 @@ function progress(pos, dur) {
   if (playing) scrubKick();
 }
 window.addEventListener('resize', () => { scr.w = 0; });
+/* v392: turning the phone (Landscape mode on the lyrics) changes where the playing line sits: put it back in the middle at once, if the lyrics follow the song */
+let lyRotT = 0; window.addEventListener('resize', () => { clearTimeout(lyRotT); lyRotT = setTimeout(() => { if (!$('#lyr')?.classList.contains('open') || lyFree) return; const el = document.querySelector(`#lyrbody [data-li="${lyrIdx}"]`); if (el) lyCenter(el, false); }, 120); });
 function markPlaying() { const c = Native.current(); document.querySelectorAll('[data-tid]').forEach(r => r.classList.toggle('playing', !!c && r.dataset.tid === c.id));
   document.querySelectorAll('[data-aid]').forEach(r => r.classList.toggle('aplay', aplay(r.dataset.aid))); }   // v149: the album of the playing song turns red
 
@@ -2834,6 +2840,9 @@ let covPending = null;
 /* v356 (owner: "change the cover for an entire album too and a single song too"): an album first asks WHICH songs: the whole album, or the songs you tick.
    Songs whose file can not hold a cover the app writes are shown and skipped, with the reason (v357: every format the app plays can, WAV included). A single song still goes straight to the picture (⋯ menu, Song info). */
 let covSel = null;   // { albumId, label, ok: [tracks that can hold a cover], no: [tracks that can not], ids: Set of chosen track ids }
+/* v392 (owner: "add an option to disable the cover inside the files, like tag editing"): Settings > Library > Cover inside the files (on by default). Off = no way to write a cover into the files
+   anywhere (album page button, the Album picture sheet, the song ⋯ menu, Song info); album pages keep only Album picture or GIF. */
+const coverOn = () => set.coverIn !== false;
 function coverChoose(albumId) {
   const ts = albumTracks(albumId), ok = ts.filter(canEmbed), no = ts.filter(t => !canEmbed(t)), label = unescHtml((byAlbum(albumId) || {}).title || 'this album');
   if (!ok.length) return toast('None of these songs can hold a cover the app can write');
@@ -3311,7 +3320,7 @@ function trackMenuSheet(t) {
   const item = (act, label) => `<button class="row" data-act="${act}"><span class="lbl" style="font-size:1.0625rem">${label}</span></button>`;
   $('#sheet').innerHTML = sheetHtml(`<b>${t.title}</b><p>${t.trackArtist || a.artist}, ${a.title}</p>
     ${item('tm-fav', isFav(favs, t.id) ? 'Remove from Favorites' : 'Add to Favorites')}${item('tm-next', 'Play Next')}${item('tm-queue', 'Add to Queue')}${item('tm-addpl', 'Add to Playlist')}
-    ${item('tm-album', 'Go to Album')}${item('tm-artist', 'Go to Artist')}${item('sp-edit', 'Song picture or GIF…')}${item('tm-canvas', 'Canvas…')}${set.tagEdit !== false ? item('tm-tags', 'Edit tags…') : ''}${canEmbed(t) ? item('tm-cover', 'Cover inside the file…') : ''}${set.lyTimer !== false ? item('tm-lytime', 'Edit lyrics…') : ''}${item('lysrc', 'Choose lyrics from…')}${item('tm-info', 'Song Info')}`);
+    ${item('tm-album', 'Go to Album')}${item('tm-artist', 'Go to Artist')}${item('sp-edit', 'Song picture or GIF…')}${item('tm-canvas', 'Canvas…')}${set.tagEdit !== false ? item('tm-tags', 'Edit tags…') : ''}${coverOn() && canEmbed(t) ? item('tm-cover', 'Cover inside the file…') : ''}${set.lyTimer !== false ? item('tm-lytime', 'Edit lyrics…') : ''}${item('lysrc', 'Choose lyrics from…')}${item('tm-info', 'Song Info')}`);
 }
 function addPlSheet() {
   const rows = playlists.map(p => `<button class="row" data-act="tm-pl" data-plid="${p.id}">${plArt(p, plTracks(p), 'thumb')}<span class="lbl" style="font-size:1.0625rem">${p.name}</span><span class="cnt">${p.ids.length}</span></button>`).join('');
@@ -4140,7 +4149,7 @@ async function songInfoSheet(t) {
 /* v347 (owner: "show the extra details below, and every one that can be changed must be editable, written into the file"): an editable detail is a button
    (tags -> Edit tags at that field; lyrics -> the lyrics editor; the cover -> the cover inside the file, when that is turned on in Settings); details that come from
    the music itself (quality, length, bitrate, size, path) are not. An empty one says "Not set" and, when editable, "tap to add". */
-const infoEditable = x => !!x.edit && (x.edit === 'lyrics' ? set.lyTimer !== false : x.edit === 'cover' ? true : set.tagEdit !== false);
+const infoEditable = x => !!x.edit && (x.edit === 'lyrics' ? set.lyTimer !== false : x.edit === 'cover' ? coverOn() : set.tagEdit !== false);
 const tileHtml = x => { const ed = infoEditable(x), empty = x.value === '';
   return `<${ed ? `button data-act="info-edit" data-k="${x.edit}"` : 'div'} class="itile${x.missing && !empty ? ' miss' : ''}${empty ? ' empty' : ''}${ed ? ' edit' : ''}"><span class="il">${E(x.label)}${ed ? `<i class="ied">${empty ? 'tap to add' : 'edit'}</i>` : ''}</span><span class="iv">${empty ? 'Not set' : E(x.value)}</span></${ed ? 'button' : 'div'}>`; };
 /* v346 (owner: "instead of Extra details, make everything part of Song info"): every detail on one screen, in sections (Tags, Lyrics file, Audio, File);
@@ -4233,7 +4242,7 @@ document.addEventListener('click', e => {
     case 'rep': Native.setRepeat({ off: 'all', all: 'one', one: 'off' }[Native.state.repeat] || 'all').catch(playFail); break;
     case 'anim-preset': { set.anim = { ...(PRESETS[d.p] || PRESETS.default) }; applySettings(); for (const i of document.querySelectorAll('input[data-ak]')) { i.value = set.anim[i.dataset.ak]; const em = document.querySelector(`[data-av="${i.dataset.ak}"]`); if (em) em.textContent = Math.round(set.anim[i.dataset.ak]) + '%'; } break; }
     case 'tabtg': { const r = toggleTab(set.tabs, d.k); if (!r.ok) { toast('Keep at least one of Home, Albums, Library or Search'); break; } set.tabs = r.tabs; applySettings(); applyTabs(); if (document.querySelector('.nvbar')) { renderSub(true); break; } b.classList.toggle('on', !!set.tabs[d.k]); b.setAttribute('aria-checked', set.tabs[d.k] ? 'true' : 'false'); break; }   // v224: Settings > Tab bar
-    case 'tg': { const dflt = ['smartPl', 'savedQ', 'tagEdit', 'lyTimer', 'autoOn', 'castOn', 'holdPics', 'albCount'].includes(d.k) || d.k === 'lyHead' || d.k === 'lyWordFade' || d.k === 'albumInfo' || d.k === 'smartArtists' || d.k === 'npTapOrig' || d.k === 'coverDouble'; set[d.k] = dflt ? set[d.k] === false : !set[d.k]; applySettings(); if (d.k === 'npImmersive') npApplyTint(Native.current()); b.classList.toggle('on', dflt ? set[d.k] !== false : !!set[d.k]); if (d.k === 'smartArtists') { stack = stack.filter(s => s.t !== 'artist' || artistInfo(s.id).count > 0); stack.forEach(s => { if (s.t === 'artist') s.id = unesc(artistName(E(s.id)) || E(s.id)); }); repaintAll(); toast(set.smartArtists !== false ? 'Smart artist grouping on' : 'Smart artist grouping off'); } break; }
+    case 'tg': { const dflt = ['smartPl', 'savedQ', 'tagEdit', 'coverIn', 'lyLand', 'lyTimer', 'autoOn', 'castOn', 'holdPics', 'albCount'].includes(d.k) || d.k === 'lyHead' || d.k === 'lyWordFade' || d.k === 'albumInfo' || d.k === 'smartArtists' || d.k === 'npTapOrig' || d.k === 'coverDouble'; set[d.k] = dflt ? set[d.k] === false : !set[d.k]; applySettings(); if (d.k === 'npImmersive') npApplyTint(Native.current()); b.classList.toggle('on', dflt ? set[d.k] !== false : !!set[d.k]); if (d.k === 'smartArtists') { stack = stack.filter(s => s.t !== 'artist' || artistInfo(s.id).count > 0); stack.forEach(s => { if (s.t === 'artist') s.id = unesc(artistName(E(s.id)) || E(s.id)); }); repaintAll(); toast(set.smartArtists !== false ? 'Smart artist grouping on' : 'Smart artist grouping off'); } break; }
     case 'abloop': abAction(); break;
     case 'apic-edit': apicEdit(d.id); break;
     case 'gp-edit': gpEdit(d.id); break;
@@ -4306,12 +4315,12 @@ document.addEventListener('click', e => {
     case 'info-tags': if (infoT) tagSheet(infoT); break;   // v347
     case 'info-edit': { const t = infoT; if (!t) break; const k = d.k;   // v347: tap a detail in Song info to change it
       if (k === 'lyrics') { closeSheet(); lyTimeOpen(t); }
-      else if (k === 'cover') { if (canEmbed(t)) coverPick([t], unescHtml(t.title)); else toast('The app can not write a cover into this kind of file'); }
+      else if (k === 'cover') { if (!coverOn()) break; if (canEmbed(t)) coverPick([t], unescHtml(t.title)); else toast('The app can not write a cover into this kind of file'); }
       else { tagSheet(t); setTimeout(() => { const i = document.querySelector(`#sheet [data-tag="${k}"]`); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 60); }
       break; }
-    case 'tm-cover': if (menuTrack()) coverPick([menuTrack()], unescHtml(menuTrack().title)); break;   // v347
-    case 'alc-cover': coverChoose(d.id); break;   // v356: whole album or chosen songs
-    case 'cov-all': if (covSel) coverPick(covSel.ok, covSel.label); break;
+    case 'tm-cover': if (coverOn() && menuTrack()) coverPick([menuTrack()], unescHtml(menuTrack().title)); break;   // v347
+    case 'alc-cover': if (coverOn()) coverChoose(d.id); break;   // v356: whole album or chosen songs
+    case 'cov-all': if (coverOn() && covSel) coverPick(covSel.ok, covSel.label); break;
     case 'cov-some': coverSongsSheet(); break;
     case 'cov-tog': if (covSel && d.tid) { covSel.ids.has(d.tid) ? covSel.ids.delete(d.tid) : covSel.ids.add(d.tid); coverSongsSheet(); } break;
     case 'cov-selall': if (covSel) { covSel.ids = new Set(covSel.ok.map(t => t.id)); coverSongsSheet(); } break;

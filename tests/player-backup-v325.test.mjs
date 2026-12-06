@@ -337,7 +337,7 @@ test('v347 (owner): the cover INSIDE music files (asks first, Undo; v379: always
   assert.match(J, /boolean ok = cov\.data\.length > 0 \? got != null && java\.util\.Arrays\.equals\(got\.data, cov\.data\)/, 'the new cover must read back before the song is replaced');
   assert.match(J, /r\.put\("oldCover", oldCover\)/, 'the old cover is kept for Undo');
   assert.match(J, /f\.getCanonicalPath\(\)\.startsWith\(coverUndoDir\(\)\.getCanonicalPath\(\) \+ File\.separator\)/, 'Undo only reads covers the app saved');
-  assert.doesNotMatch(M, /row\('Covers inside music files'/); assert.match(M, /\$\{canEmbed\(t\) \? item\('tm-cover', 'Cover inside the file…'\)/);
+  assert.doesNotMatch(M, /row\('Covers inside music files'/); assert.match(M, /\$\{coverOn\(\) && canEmbed\(t\) \? item\('tm-cover', 'Cover inside the file…'\)/);   // v392: offered while Settings > Library > Cover inside the files is on (the default)
   const cf = M.slice(M.indexOf('function covConfirm()'), M.indexOf('async function coverWrite()'));
   assert.match(cf, /Replace the cover\?/); assert.match(M, /case 'cov-ok': coverWrite\(\); break;/, 'written only after "Replace the cover"');
   assert.match(M, /toastUndo\(`Cover replaced in/); assert.match(M, /coverFile: it\.old/);
