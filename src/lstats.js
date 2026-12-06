@@ -2,7 +2,7 @@
 import { rangeOf, shiftRef, isCurrent, isFuture, aggregate, rank, SORTS, bestDay, streaks, obsession, personality, dayNight, hoursOf, hourSummary, hour12, hour12s, fmtShort, discoveries, pctChange, sumMs, fmtDur, dayNum, dayKey, addDays } from './listenstats.js';
 import { buildSnapshot, makeSnapshotPng, shareText, snapshotName } from './snapshot.js';
 import { toBase64 } from './transfer.js';
-import { wrappedModel, playWrapped } from './wrapped.js';
+import { wrappedModel, playWrapped, prepareArt } from './wrapped.js';
 
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -222,6 +222,7 @@ export function initLStats(D) {
      "My pictures & GIFs" = your own song / album picture or GIF (GIFs keep moving in the story), else the original cover; "Original covers" = the art from the music files. */
   const wrapOwn = () => { try { return localStorage.getItem('lf.wrapown') === '1'; } catch { return false; } };
   const wrapCover = (kind, e) => {
+    if (kind === 'artist' && D.artistArt) { const r = D.artistArt(e.id, wrapOwn()); if (r) return r; }   // v387: the artist picture the Home screen shows (yours only with My pictures & GIFs)
     if (wrapOwn() && D.ownCover) { let own = ''; try { own = D.ownCover(kind, e) || ''; } catch { own = ''; } if (own) return { url: own, g: '', own: true }; }
     let a = null;
     if (kind === 'album') a = D.byAlbum(e.id); else if (kind === 'song') { const t = byId(e.id); a = t ? D.trackAlbum(t) : null; } else { const t = D.tracks().find(x => D.trackArtists(x).includes(e.id)); a = t ? D.trackAlbum(t) : null; }
@@ -247,9 +248,10 @@ export function initLStats(D) {
       const seen = W.period !== 'overall' && r.from > 0 ? await seenBefore(r.from) : null;
       let streak = null; try { streak = streaks((await Native.getListenDays()).days || [], dayNum(Date.now())); } catch { }
       const M = wrappedModel(A, { label: wrapLabel(), period: W.period, cover: wrapCover, seen, streak, from: r.from, to: r.to });
+      const art = await prepareArt(M);   // v388: every picture read once, made small and decoded before the story starts (no blinking)
       const bar = document.querySelector('.tabbar'), br = bar ? bar.getBoundingClientRect() : null, inset = {};
       if (br && br.height && br.width) { if (br.width >= br.height && br.top > innerHeight / 2) inset.bottom = Math.max(0, Math.round(innerHeight - br.top + 8)); else if (br.width < br.height && br.left < innerWidth / 2) inset.left = Math.round(br.right + 8); }   // the glass bar stays visible (Stats lit)
-      W.player = playWrapped(document.body, M, { reduced: document.documentElement.dataset.motion === 'reduce', inset, onClose: () => { W.player = null; } });
+      W.player = playWrapped(document.body, M, { reduced: document.documentElement.dataset.motion === 'reduce', inset, art, onClose: () => { W.player = null; } });
     } catch { D.toast('The listening history could not be read. Try again.'); }
     W.busy = false; D.rerender();
   }

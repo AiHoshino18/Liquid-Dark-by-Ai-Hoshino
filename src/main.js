@@ -2920,6 +2920,17 @@ async function coverWrite() {
 }
 /* v380 (owner: "in the snapshot give the option: our custom GIFs / pictures, or the original song / album covers"): your own picture for an album, a song
    (else its album's) or an artist, as an address the snapshot can draw (a GIF gives its first frame). '' = none: the snapshot uses the original cover. */
+/* v387 (owner: "in Wrapped the artist picture must be the one the Home screen shows; my own picture / GIF only when I chose one"): the same picture as artistCov():
+   Original covers = the album you chose as the artist photo, else the cover of the artist's first song (as on Home), never your uploaded photo / GIF;
+   My pictures & GIFs = your artist photo / GIF, else your picture of that album, else the same original. Returns { url, g } (url for the colours, g = the CSS picture). */
+function wrapArtistArt(n0, own) {
+  const n = String(n0 || ''), urlOf = g => { const m = /url\('([^']+)'\)/.exec(String(g || '')); return m ? m[1] : ''; }, v = String(apicMap()[apicKey(n)] || '');
+  if (own) { const c = apicOf(n); if (c) return { url: urlOf(c.g), g: c.g, own: !v.startsWith('album:') }; }
+  else if (v.startsWith('album:')) { const al = albums.find(x => x.id === v.slice(6)); if (al) return { url: al.cover || '', g: al.g0 || al.g || '' }; }
+  const t = artistTracks(n)[0], a = t ? trackAlbum(t) : null; if (!a) return null;
+  if (own) { const u = alpUrls.get(a.id); if (u) return { url: u, g: '', own: true }; }
+  return { url: a.cover || '', g: a.g0 || a.g || '' };
+}
 function snapOwnCover(kind, e) {
   const urlOf = g => { const m = /url\('([^']+)'\)/.exec(String(g || '')); return m ? m[1] : ''; };
   if (kind === 'album') return alpUrls.get(e.id) || '';
@@ -4181,7 +4192,7 @@ document.addEventListener('pointerdown', e => {
 
 /* ---------- events ---------- */
 /* ---------- Listening Statistics (history database in the playback service; UI in lstats.js) ---------- */
-lsx = initLStats({ Native, escH, pl, I, unesc, snapshotArtists, learnArtists, tracks: () => tracks, trackAlbum, trackArtists, byAlbum, artistCov, ownCover: snapOwnCover, openStats: () => openStatsPage(), header, push: (t, id) => push(t, id), rerender: () => { const top = stack[stack.length - 1]; if (top && ['lstats', 'lall', 'ldetail', 'lwrap'].includes(top.t)) renderSub(true); }, refreshHome: () => refreshHome(true), toast, tokenColour, sheet: h => { $('#sheet').innerHTML = sheetHtml(h); }, closeSheet, stack: () => stack, tab: () => tab });
+lsx = initLStats({ Native, escH, pl, I, unesc, snapshotArtists, learnArtists, tracks: () => tracks, trackAlbum, trackArtists, byAlbum, artistCov, ownCover: snapOwnCover, artistArt: wrapArtistArt, openStats: () => openStatsPage(), header, push: (t, id) => push(t, id), rerender: () => { const top = stack[stack.length - 1]; if (top && ['lstats', 'lall', 'ldetail', 'lwrap'].includes(top.t)) renderSub(true); }, refreshHome: () => refreshHome(true), toast, tokenColour, sheet: h => { $('#sheet').innerHTML = sheetHtml(h); }, closeSheet, stack: () => stack, tab: () => tab });
 Object.assign(sub, lsx.screens);
 for (const ev of ['onTrackChanged', 'onState']) on(ev, () => lsx.dirty());
 const lib = { 'mix:daily': () => push('mixAll', 'daily'), 'mix:favmix': () => push('mixAll', 'favmix'), 'mix:newmix': () => push('mixAll', 'newmix'), 'mix:because': () => push('mixAll', 'because'), 'mix:forgot': () => push('mixAll', 'forgot'), 'alb:heavy': () => push('albHome', 'heavy'), 'alb:discover': () => push('albHome', 'discover'), 'alb:added': () => push('albHome', 'added'), playlists: () => push('playlists'), favorites: () => push('favorites'), recentPlayed: () => push('recentPlayed'), topPlayed: () => push('topPlayed'), artists: () => push('artists'), albums: () => push('albumsAll'), songs: () => push('songs'), genres: () => push('genres'), folders: () => push('folder', '') };

@@ -61,8 +61,9 @@ test('v385 Wrapped: its page is inside Listening Stats (Stats lit), a banner ope
   assert.match(L, /\$\{wrapBanner\(ov \? 'overall' : S\.period/); assert.match(L, /<button class="lssnap" data-act="ls-snap">/, 'the Snapshot button stays');
   assert.match(L, /const WP = \[\['daily', 'Day'\], \['weekly', 'Week'\], \['monthly', 'Month'\], \['yearly', 'Year'\], \['overall', 'Overall'\], \['custom', 'Custom timeline'\]\];/);
   assert.match(W, /export function playWrapped\(host, M, opts = \{\}\)/);
-  for (const k of ['wrDrop', 'wrRoll', 'wrFlipIn', 'wrRun', 'wrBubIn', 'wrSweep', 'wrFall', 'wrMorph', 'wrCardIn']) assert.match(C, new RegExp('@keyframes ' + k + '\\{'), k);
-  assert.match(C, /@property --c1/);
+  for (const k of ['wrIn', 'wrSplash', 'wrRoll', 'wrFlipIn', 'wrRun', 'wrBubIn', 'wrSweep', 'wrFall', 'wrWobble', 'wrCardIn']) assert.match(C, new RegExp('@keyframes ' + k + '\\{'), k);
+  assert.doesNotMatch(C, /@property|backdrop-filter:blur|mix-blend-mode|clip-path:circle/, 'v387: nothing that repaints the whole screen every frame');
+  for (const m of C.matchAll(/@keyframes (\w+)\{([^]*?)\}\}/g)) assert.doesNotMatch(m[2], /filter|border-radius|clip-path|text-shadow|box-shadow:0 0 0 0|width|height|top:|left:/, 'v387: keyframes ' + m[1] + ' only moves / fades (GPU)');
 });
 
 test('v386 Wrapped covers: Original covers or My pictures & GIFs (its own choice, lf.wrapown), own art first with the original as the fallback', () => {
@@ -71,4 +72,28 @@ test('v386 Wrapped covers: Original covers or My pictures & GIFs (its own choice
   assert.match(L, /if \(wrapOwn\(\) && D\.ownCover\) \{ let own = ''; try \{ own = D\.ownCover\(kind, e\) \|\| ''; \} catch \{ own = ''; \} if \(own\) return \{ url: own, g: '', own: true \}; \}/);
   assert.match(L, /data-act="wr-cov" data-v="orig"[^>]*>Original covers<\/button><button[^>]*data-act="wr-cov" data-v="own"[^>]*>My pictures &amp; GIFs<\/button>/);
   assert.match(L, /case 'wr-cov': try \{ localStorage\.setItem\('lf\.wrapown', d\.v === 'own' \? '1' : '0'\); \}/);
+});
+
+test('v388 Wrapped: pictures read once before the story (small, decoded; GIFs kept moving), taps told from holds by the touch times, the "new to you" slide is not a record', () => {
+  const W = rd('src/wrapped.js'), L = rd('src/lstats.js'), C = rd('src/styles/wrapped.css');
+  assert.match(W, /export async function prepareArt\(M, \{ maxMs = 4000, big = 720 \} = \{\}\)/);
+  assert.match(W, /if \(gif\) \{ still = await blobUrl\(canvasOf\(bm, 240\)\);[^\n]*await im\.decode\(\);[^\n]*keep\.push\(im\); \}/);
+  assert.match(W, /else \{ const u = await blobUrl\(canvasOf\(bm, big\)\);/);
+  assert.match(W, /sx\.filter = 'blur\(9px\) saturate\(1\.3\)'/, 'the soft backdrop is blurred once, not by the screen');
+  assert.match(L, /const art = await prepareArt\(M\);/); assert.match(L, /inset, art, onClose:/);
+  assert.match(W, /const HOLD = 350;/); assert.match(W, /const long = \(e\.timeStamp \|\| performance\.now\(\)\) - downAt >= HOLD;/); assert.match(W, /if \(long && wasHold\) return;/);
+  assert.match(W, /return `<div class="wrc wrfinds">/); assert.doesNotMatch(W, /class="wrc wrdisc"/);
+  assert.match(C, /\.wrqgrid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});
+
+test('v389 Wrapped: no name is ever cut (no ellipsis / nowrap); long names wrap and shrink; a slide too tall is scaled to fit', () => {
+  const W = rd('src/wrapped.js'), C = rd('src/styles/wrapped.css');
+  assert.doesNotMatch(C, /text-overflow:\s*ellipsis|white-space:\s*nowrap|-webkit-line-clamp/, 'v389: nothing in Wrapped is cut with "…"');
+  assert.match(W, /if \(max && \(t\.length > max \|\| lw > 13\)\) cls \+= t\.length > max \* 1\.6 \|\| lw > 18 \? ' l2' : ' l1';/);
+  assert.match(C, /\.wrl\.l1\{font-size:clamp\(/); assert.match(C, /\.wrl\.l2\{font-size:clamp\(/);
+  assert.match(C, /\.wrc p,\.wrc b,\.wrc small,\.wrchip\{overflow-wrap:anywhere\}/);
+  assert.match(C, /\.wrsumcols\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+  assert.match(W, /function fitSlide\(sec\) \{/); assert.match(W, /const k = Math\.max\(\.5, avail \/ h\); c\.style\.transform = `scale\(\$\{k\.toFixed\(3\)\}\)`;/);
+  assert.match(W, /<p style="--i:\$\{i\}"><em>\$\{i \+ 1\}<\/em><span>\$\{e\.name\}<\/span><\/p>/);
+  assert.match(C, /\.wrc \.wrbub b\{font-size:clamp\(\.48rem,min\(calc\(var\(--s\) \/ 7\.5\),calc\(var\(--s\) \* 1\.25 \/ var\(--n,6\)\)\),1\.1rem\)/, 'a genre bubble sizes its words to its longest word');
 });

@@ -35,7 +35,7 @@ test('refreshItems counts every place: songs, albums, artists, genres, playlists
   for (const s of ['spUrls.get(t.id) || (soHas(t) ? \'\' : alpUrls.get(t.albumId))', 'alpUrls.get(a.id)', 'albOrig(a.id)', 'Song covers', 'Album covers', 'agUrls[n]', 'gpUrls', 'ppUrl.get', 'picsOf(pl_)', 'pfMedia', 'bgUrl', 'cvPath(t)']) assert.ok(b.includes(s), s);
 });
 test('the counter shows "N / TOTAL pictures and GIFs" and Refresh finished repeats the real total', () => {
-  assert.ok(S.includes('/ ${n(t)} pictures and GIFs'));
+  assert.ok(S.includes('/ ${n(artTotal)} pictures and GIFs'), 'v387: N / TOTAL, N counts the pictures that have landed too');
   assert.ok(M.includes('pictures and GIFs reloaded'));
 });
 test('v308 (owner): with thousands of places EVERY different picture flies (feedPace) and the counter reaches the real total', () => {

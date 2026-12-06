@@ -10,6 +10,20 @@
 
 
 
+## v389 Wrapped: no more cut-off names
+- Song, artist, album and genre names are never cut off in Wrapped any more (the summary card, the top song / artist / album slides, the race, the bubbles): long names wrap onto more lines and get a little smaller.
+- A slide with a lot of text shrinks to fit between the bars and the buttons.
+
+## v388 Wrapped with your pictures and GIFs
+- No more blinking with your own pictures and GIFs: every picture is prepared before the story starts (GIFs still move).
+- Tapping right / left always moves on, even when the phone is busy.
+- The quiz fits every phone screen.
+
+## v387 Fixes
+- Library scan and Rescan art: the percentage is real now (it waited for the last pictures to fly in while already saying 100%).
+- Wrapped shows the same artist picture as the Home screen (yours only with My pictures & GIFs).
+- Wrapped is much smoother: every animation runs on the phone's graphics chip. The "new to you" slide no longer spins upside down.
+
 ## v386 Wrapped covers and times
 - Wrapped can show the original covers from your music files, or your own song and album pictures and GIFs (GIFs move in the story). The choice is remembered.
 - Choose Day, Week, Month, Year, Overall or a Custom timeline (any first and last day).

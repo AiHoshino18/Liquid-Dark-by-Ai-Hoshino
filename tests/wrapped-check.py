@@ -5,7 +5,7 @@ the slides (intro, minutes, quiz, top song, top songs, top artist, the artist ra
 Tap right = next, left = back, the quiz takes a guess, ✕ / Back / Done close it. Every period builds its own story. Screenshots in the test output folder (wrapped/).
 Set WRAP_VIDEO=1 to also record the story as a video (wrapped/video/).
 Run: python3 tests/wrapped-check.py"""
-import os
+import os, time
 import http.server, threading, pathlib, sys, json
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent)); import pw_helper
@@ -37,7 +37,7 @@ exe = pw_helper.chromium_exe()
 # a month and more of listening (the browser has no playback service): 24 songs, more plays for the first ones, mostly evenings, some songs only in the last weeks (new finds)
 SEGS = """(async () => { const d = await import('/src/data.js'); const now = Date.now(), segs = [], T = d.tracks.slice(0, 24); let n = 0;
   const G = ['R&B', 'Pop', 'Hip-Hop', 'Electronic', 'Indie', 'Soul']; T.forEach((t, i) => { if (!t.genres || !t.genres.length) t.genres = [G[i % G.length]]; });
-  for (let day = 0; day < 75; day++) { if (day % 5 === 3) continue; const base = new Date(now - day * 864e5); base.setHours(19 + (day % 4), (day * 7) % 50, 0, 0);
+  for (let day = 0; day < 75; day++) { if (day % 5 === 3) continue; const base = new Date(now - day * 864e5); base.setHours(19 + (day % 4), (day * 7) % 50, 0, 0); if (base.getTime() + 2.2e6 > now) base.setTime(now - 3 * 36e5);   /* today: earlier than now, so a Day story has listening at any time of day */
     const k = 3 + (day % 6); for (let j = 0; j < k; j++) { const i = Math.min(T.length - 1, Math.floor(Math.pow(((day * 7 + j * 13) % 97) / 97, 2.2) * T.length)); if (day > 20 && i >= 20) continue; const t = T[i];
       const s = base.getTime() + j * 215000; if (s > now) continue; segs.push({ i: t.id, t: t.title, a: t.trackArtist, al: '', aa: '', s, d: Math.min((t.dur || 200), 230) * 1000, f: 1, q: 1, sid: 's' + day, pid: 'p' + (n++) }); } }
   window.__segs = segs;
@@ -75,13 +75,13 @@ with sync_playwright() as pw:
     check(p.locator('#sub .wrhero[data-act=wr-open]').count() == 1, 'Listening Stats has the animated Liquid Dark Wrapped banner')
     check(p.locator('#sub [data-act=ls-snap]').count() == 1, 'the Snapshot stays separate on Listening Stats')
     p.screenshot(path=str(OUT / '1_stats_banner.png'))
-    p.click('#sub .wrhero[data-act=wr-open]'); p.wait_for_timeout(700)
+    ok_popups(); p.click('#sub .wrhero[data-act=wr-open]'); p.wait_for_timeout(700)
     check(p.evaluate(LIT) == ['stats'] and 'Wrapped' in p.inner_text('#sub h1.large'), f'the Wrapped page, Stats lit in the glass bar {p.evaluate(LIT)}')
     chips = p.evaluate("[...document.querySelectorAll('#sub [data-act=wr-period]')].map(b => b.textContent)")
     check(chips == ['Day', 'Week', 'Month', 'Year', 'Overall', 'Custom timeline'], f'every time: {chips}')
-    p.click('#sub [data-act=wr-period][data-v=monthly]'); p.wait_for_timeout(300)
+    ok_popups(); p.click('#sub [data-act=wr-period][data-v=monthly]'); p.wait_for_timeout(300)
     p.screenshot(path=str(OUT / '2_wrapped_page.png'))
-    p.click('#sub .wrstart'); p.wait_for_selector('#wrapstage', timeout=8000); p.wait_for_timeout(300)
+    ok_popups(); p.click('#sub .wrstart'); p.wait_for_selector('#wrapstage', timeout=8000); p.wait_for_timeout(300)
     geo = p.evaluate("(()=>{const w=document.getElementById('wrapstage').getBoundingClientRect(), b=document.querySelector('.tabbar').getBoundingClientRect(); return [Math.round(w.bottom), Math.round(b.top), [...document.querySelectorAll('#tabs > .tab.on')].map(t=>t.dataset.tab)]})()")
     check(geo[0] <= geo[1] and geo[2] == ['stats'], f'the story plays above the glass bar, Stats stays lit {geo}')
     check(p.evaluate("getComputedStyle(document.getElementById('sub')).visibility") == 'hidden' and p.evaluate("getComputedStyle(document.querySelector('.tabbar')).visibility") == 'visible', 'while it plays the page behind is hidden, the glass bar shows')
@@ -114,6 +114,19 @@ with sync_playwright() as pw:
         check(need in seen, f'the month has the {need} slide')
     if VIDEO: p.wait_for_timeout(4000)
     check(p.locator('#wrapstage .wrsumcard').count() == 1, 'the last slide is the summary card')
+    # v388 (owner: "tapping right or left does not move"): a quick tap while the phone is busy, and a slower 0.3 s tap, both move on
+    p.mouse.click(40, 420); p.wait_for_timeout(600); k0 = cur()
+    p.evaluate("setTimeout(() => { const t = performance.now(); while (performance.now() - t < 700) {} }, 0)")
+    p.mouse.move(330, 420); p.mouse.down(); p.wait_for_timeout(90); p.mouse.up(); p.wait_for_timeout(1300)
+    k1 = cur(); check(k1 != k0, f'a quick tap while the app is busy still goes to the next slide ({k0} -> {k1})')
+    p.mouse.click(40, 420); p.wait_for_timeout(600); k2 = cur()
+    p.mouse.move(330, 420); p.mouse.down(); p.wait_for_timeout(300); p.mouse.up(); p.wait_for_timeout(700)
+    check(cur() != k2, f'a slower tap (0.3 s) also goes on ({k2} -> {cur()})')
+    p.mouse.move(330, 420)
+    for _ in range(20):
+        if cur() == 'summary': break
+        p.keyboard.press('ArrowRight'); p.wait_for_timeout(150)
+    p.wait_for_timeout(800)
     # tap left goes back
     p.mouse.click(40, 420); p.wait_for_timeout(500); check(cur() != 'summary', f'tapping the left side goes back ({cur()})')
     p.mouse.click(330, 420); p.wait_for_timeout(600)
@@ -134,13 +147,73 @@ with sync_playwright() as pw:
         if not VIDEO: p.screenshot(path=str(OUT / ('5_own_covers.png' if 'svg' in g else '5_original_covers.png')))
         p.keyboard.press('Escape'); p.wait_for_timeout(600); return g
     g0 = song_art(); check('svg' not in g0, 'Original covers: the top song shows the cover from the music file')
-    p.click('#sub [data-act=wr-cov][data-v=own]'); p.wait_for_timeout(300)
+    ok_popups(); p.click('#sub [data-act=wr-cov][data-v=own]'); p.wait_for_timeout(300)
     g1 = song_art(); check('svg' in g1 and p.evaluate("localStorage.getItem('lf.wrapown')") == '1', 'My pictures & GIFs: the top song shows your own picture, and the choice is kept')
-    p.click('#sub [data-act=wr-cov][data-v=orig]'); p.wait_for_timeout(300)
+    # v388 (owner: "with my own pictures / GIFs it blinks"): a huge photo is made small and decoded before the story; a GIF keeps moving (its own file) but the
+    # moving wall gets a still copy; the art behind a slide is a tiny copy. Big phone-sized pictures of yours: 3000 px PNG for one album, an animated GIF for another.
+    import io, base64 as b64
+    from PIL import Image as PI
+    bio = io.BytesIO(); PI.new('RGB', (3000, 3000), (20, 160, 90)).save(bio, 'PNG'); PNG = b64.b64encode(bio.getvalue()).decode()
+    fr = [PI.new('RGB', (400, 400), c) for c in [(255, 0, 0), (0, 0, 255), (255, 255, 0)]]; bio = io.BytesIO(); fr[0].save(bio, 'GIF', save_all=True, append_images=fr[1:], duration=200, loop=0); GIF = b64.b64encode(bio.getvalue()).decode()
+    p.evaluate("""async ([png, gif]) => { const d = await import('/src/data.js'), mk = (b, t) => URL.createObjectURL(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], { type: t }));
+      const P = mk(png, 'image/png'), G = mk(gif, 'image/gif'); window.__P = P; window.__G = G; d.albums.forEach((a, i) => __lf.lyTest.albumPic(a.id, i % 2 ? G : P)); return 1; }""", [PNG, GIF])
+    ok_popups(); t0 = time.time(); ok_popups(); p.click('#sub .wrstart'); p.wait_for_selector('#wrapstage', timeout=15000); prep = time.time() - t0
+    check(prep < 6, f'the pictures are ready before the story starts ({prep:.1f} s)')
+    info = p.evaluate("""(() => { const all = [...document.querySelectorAll('#wrapstage .wrart')].map(e => e.style.getPropertyValue('--g')); return all.length; })()""")
+    for _ in range(25):
+        if p.evaluate("document.querySelector('#wrapstage .ws.in').dataset.k") in ('wall', 'topsong'): break
+        p.keyboard.press('ArrowRight'); p.wait_for_timeout(120)
+    p.wait_for_timeout(600)
+    wall = p.evaluate("[...document.querySelectorAll('#wrapstage .ws.in .wrwart')].map(e => e.style.getPropertyValue('--g'))")
+    if wall: check(wall and not any(x and (p.evaluate('window.__G') in x or p.evaluate('window.__P') in x) for x in wall), f'the moving wall uses small still copies, never the big photo or the moving GIF ({len(wall)} covers)')
+    for _ in range(25):
+        if p.evaluate("document.querySelector('#wrapstage .ws.in').dataset.k") == 'topsong': break
+        p.keyboard.press('ArrowRight'); p.wait_for_timeout(120)
+    p.wait_for_timeout(900)
+    big = p.evaluate("getComputedStyle(document.querySelector('#wrapstage .ws.in .wrbigart')).backgroundImage"); kb = p.evaluate("(document.querySelector('#wrapstage .ws.in .wrkbart') || {style:{getPropertyValue:()=>''}}).style.getPropertyValue('--g')")
+    isG = p.evaluate('window.__G') in big; isP = p.evaluate('window.__P') in big
+    check(not isP and ('blob:' in big), f'the top song shows your picture made small (not the 3000 px file), or your GIF as it is: {"GIF" if isG else "small copy"}')
+    check('data:image/jpeg' in kb, 'the soft art behind the slide is a small copy blurred beforehand (never re-drawn while it moves)')
+    if not VIDEO: p.screenshot(path=str(OUT / '6_own_gif_or_photo.png'))
+    p.keyboard.press('Escape'); p.wait_for_timeout(700)
+    p.evaluate("async () => { const d = await import('/src/data.js'); d.albums.forEach(a => __lf.lyTest.albumPic(a.id, null)); }")
+    ok_popups(); p.click('#sub [data-act=wr-cov][data-v=orig]'); p.wait_for_timeout(300)
     check(p.evaluate("localStorage.getItem('lf.wrapown')") == '0' and p.evaluate("localStorage.getItem('lf.snapown')") != '1', 'back to Original covers; the Snapshot keeps its own choice')
+    # v389 (owner: "text is cut off: The Wee…, artist / album / song names"): very long names everywhere, then every slide is checked: no text runs out of the
+    # screen, out of its card / bubble / row, or is cut with "…"
+    LONG = """(async () => { const d = await import('/src/data.js'); const T = d.tracks;
+      const t0 = T.find(t => t.id === window.__top) || T[0];
+      T.forEach((t, i) => { t.__o = [t.title, t.trackArtist]; if (i % 2 === 0) t.title = t.title + ' (Extended Midnight Version) [feat. Somebody With A Long Name]'; t.trackArtist = String(t.trackArtist || 'Someone').replace(/ /g, '') + ' and The Extraordinarily Long Band Name'; });
+      d.albums.forEach(a => { a.__o = a.title; a.title = String(a.title || '') + ': The Complete Deluxe Anniversary Collector Edition'; });
+      T.forEach(t => { if (!t.genres) return; t.__g = t.genres; t.genres = t.genres.map(g => g + ' Alternative Contemporary'); });
+      return 1; })()"""
+    p.evaluate(LONG)
+    CUT = """(() => { const st = document.getElementById('wrapstage').getBoundingClientRect(), sec = document.querySelector('#wrapstage .ws.in'), bad = [];
+      const els = [...sec.querySelectorAll('p, b, small, em, .wrlname, .wrl, .wrchip, h1, .wrrowt, .wrqt, button')].filter(e => !e.closest('[aria-hidden=true]') && e.textContent.trim());
+      for (const e of els) { const r = e.getBoundingClientRect(); if (!r.width) continue;
+        if (r.left < st.left - 1 || r.right > st.right + 1 || r.top < st.top - 1 || r.bottom > st.bottom + 1) { bad.push('off screen: ' + e.textContent.trim().slice(0, 40)); continue; }
+        if (/ellipsis/.test(getComputedStyle(e).textOverflow) && e.scrollWidth > e.clientWidth + 1) { bad.push('cut with ...: ' + e.textContent.trim().slice(0, 40)); continue; }
+        for (let a = e.parentElement; a && a !== sec; a = a.parentElement) { const cs = getComputedStyle(a); const box = a.classList.contains('wrbub') || a.classList.contains('wrsumcard') || a.classList.contains('wrrow') || a.classList.contains('wrq') || a.classList.contains('wrnew') || a.classList.contains('wrchip') || cs.overflow !== 'visible';
+          if (!box) continue; const q = a.getBoundingClientRect(); if (r.left < q.left - 1 || r.right > q.right + 1 || (cs.overflow !== 'visible' && (r.top < q.top - 1 || r.bottom > q.bottom + 1))) { bad.push('cut by ' + a.className.split(' ')[0] + ': ' + e.textContent.trim().slice(0, 40)); break; } } }
+      return [sec.dataset.k, [...new Set(bad)].slice(0, 6)]; })()"""
+    ok_popups(); p.click('#sub [data-act=wr-period][data-v=monthly]'); p.wait_for_timeout(300); ok_popups(); p.click('#sub .wrstart'); p.wait_for_selector('#wrapstage', timeout=15000)
+    allbad = {}
+    for _ in range(22):
+        p.wait_for_timeout(2600); k, b = p.evaluate(CUT)
+        if b: allbad[k] = b
+        if k == 'genre' and not VIDEO: p.screenshot(path=str(OUT / '7_long_names_genre.png'))
+        if k == 'summary':
+            if not VIDEO: p.screenshot(path=str(OUT / '7_long_names_summary.png'))
+            break
+        if k in ('topsong', 'sprint') and not VIDEO: p.screenshot(path=str(OUT / f'7_long_names_{k}.png'))
+        if k == 'quiz': p.locator('#wrapstage .wrq').nth(1).click(force=True); p.wait_for_timeout(500)
+        p.keyboard.press('ArrowRight')
+    check(not allbad, f'very long song / artist / album / genre names: nothing cut or off the screen on any slide {allbad}')
+    p.keyboard.press('Escape'); p.wait_for_timeout(700)
+    p.evaluate("""(async () => { const d = await import('/src/data.js'); d.tracks.forEach(t => { if (t.__o) [t.title, t.trackArtist] = t.__o; if (t.__g) t.genres = t.__g; }); d.albums.forEach(a => { if (a.__o) a.title = a.__o; }); })()""")
     # every other time builds its own story; Back closes it
     for v in ['daily', 'weekly', 'yearly', 'overall']:
-        ok_popups(); p.click(f'#sub [data-act=wr-period][data-v={v}]'); p.wait_for_timeout(300); p.click('#sub .wrstart'); p.wait_for_selector('#wrapstage', timeout=8000); p.wait_for_timeout(1200)
+        ok_popups(); p.click(f'#sub [data-act=wr-period][data-v={v}]'); p.wait_for_timeout(300); ok_popups(); p.click('#sub .wrstart'); p.wait_for_selector('#wrapstage', timeout=8000); p.wait_for_timeout(1200)
         nb2 = p.locator('#wrapstage .wrbars > i').count(); lbl = p.inner_text('#wrapstage .wrliq span') if p.locator('#wrapstage .wrliq span').count() else ''
         check(nb2 >= (3 if v == 'daily' else 8), f'{v}: a story of {nb2} slides ({lbl!r})')
         if v == 'yearly' and not VIDEO: p.wait_for_timeout(1300); p.screenshot(path=str(OUT / '3_year_intro.png'))
