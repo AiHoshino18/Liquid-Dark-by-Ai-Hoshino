@@ -143,7 +143,7 @@ with sync_playwright() as pw:
         for _ in range(20):
             if p.evaluate("document.querySelector('#wrapstage .ws.in').dataset.k") == 'topsong': break
             p.keyboard.press('ArrowRight'); p.wait_for_timeout(150)
-        p.wait_for_timeout(1500); g = p.evaluate("getComputedStyle(document.querySelector('#wrapstage .ws.in .wrbigart')).backgroundImage")
+        p.wait_for_timeout(1500); g = p.evaluate("(document.querySelector('#wrapstage .ws.in .wrbigart img') || {}).src || ''")
         if not VIDEO: p.screenshot(path=str(OUT / ('5_own_covers.png' if 'svg' in g else '5_original_covers.png')))
         p.keyboard.press('Escape'); p.wait_for_timeout(600); return g
     g0 = song_art(); check('svg' not in g0, 'Original covers: the top song shows the cover from the music file')
@@ -164,17 +164,33 @@ with sync_playwright() as pw:
         if p.evaluate("document.querySelector('#wrapstage .ws.in').dataset.k") in ('wall', 'topsong'): break
         p.keyboard.press('ArrowRight'); p.wait_for_timeout(120)
     p.wait_for_timeout(600)
-    wall = p.evaluate("[...document.querySelectorAll('#wrapstage .ws.in .wrwart')].map(e => e.style.getPropertyValue('--g'))")
+    wall = p.evaluate("[...document.querySelectorAll('#wrapstage .ws.in .wrwart img')].map(e => e.getAttribute('src'))")
     if wall: check(wall and not any(x and (p.evaluate('window.__G') in x or p.evaluate('window.__P') in x) for x in wall), f'the moving wall uses small still copies, never the big photo or the moving GIF ({len(wall)} covers)')
     for _ in range(25):
         if p.evaluate("document.querySelector('#wrapstage .ws.in').dataset.k") == 'topsong': break
         p.keyboard.press('ArrowRight'); p.wait_for_timeout(120)
     p.wait_for_timeout(900)
-    big = p.evaluate("getComputedStyle(document.querySelector('#wrapstage .ws.in .wrbigart')).backgroundImage"); kb = p.evaluate("(document.querySelector('#wrapstage .ws.in .wrkbart') || {style:{getPropertyValue:()=>''}}).style.getPropertyValue('--g')")
+    big = p.evaluate("(document.querySelector('#wrapstage .ws.in .wrbigart img') || {}).src || ''"); kb = p.evaluate("(() => { const c = document.querySelector('#wrapstage .ws.in .wrkbart'); if (!c || c.nodeName !== 'CANVAS') return ''; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return c.width + 'x' + c.height + ':' + (s > 0 ? 'painted' : 'empty'); })()")
     isG = p.evaluate('window.__G') in big; isP = p.evaluate('window.__P') in big
     check(not isP and ('blob:' in big), f'the top song shows your picture made small (not the 3000 px file), or your GIF as it is: {"GIF" if isG else "small copy"}')
-    check('data:image/jpeg' in kb, 'the soft art behind the slide is a small copy blurred beforehand (never re-drawn while it moves)')
+    check(kb == '64x64:painted', f'the soft art behind the slide is a 64 px canvas painted from the copy blurred beforehand (stretched, never re-drawn while it moves): {kb}')
     if not VIDEO: p.screenshot(path=str(OUT / '6_own_gif_or_photo.png'))
+    # v390 (owner: "the top album still blinks with many GIFs and pictures"): on a slide only the one big picture plays your GIF; the covers behind it show the
+    # still frame; every picture is an <img> drawn only when decoded; the soft background shapes and the drop are tiny canvases; the drop is gone after it opened
+    for _ in range(25):
+        if p.evaluate("(document.querySelector('#wrapstage .ws.in') || {dataset:{}}).dataset.k") == 'topalbum': break
+        p.keyboard.press('ArrowRight'); p.wait_for_timeout(120)
+    p.wait_for_timeout(1600)
+    fan = p.evaluate("[...document.querySelectorAll('#wrapstage .ws.in .wrfan .wrart')].map(e => { const i = e.querySelector('img'); return [e.classList.contains('wrfantop'), i ? i.getAttribute('src') : '', i ? i.decoding : ''] })")
+    G = p.evaluate('window.__G')
+    back = [f for f in fan if not f[0]]; front = [f for f in fan if f[0]]
+    check(len(fan) >= 2 and all(f[2] == 'sync' for f in fan), f'top album: every cover is a picture drawn only once decoded ({len(fan)} covers)')
+    check(back and not any(f[1] == G for f in back), f'top album: the covers behind show still frames, never a moving GIF ({sum(1 for f in back if f[1] != G)} of {len(back)} still)')
+    check(front and front[0][1] and (front[0][1] == G or 'blob:' in front[0][1]), f'top album: the big cover in front plays your GIF (or your picture made small): {"GIF" if front and front[0][1] == G else "picture"}')
+    soft = p.evaluate("[...document.querySelectorAll('#wrapstage .wrbg > *')].map(e => e.nodeName + ':' + (e.width || 0))")
+    check(soft and all(x == 'CANVAS:96' for x in soft), f'the liquid background is tiny canvases (96 px, stretched) {soft[:4]}')
+    check(p.locator('#wrapstage .ws.in .wrsplash').count() == 0, 'the drop that opens a slide is taken away after it opened (no screen-size layer left behind)')
+    if not VIDEO: p.screenshot(path=str(OUT / '8_top_album_gifs.png'))
     p.keyboard.press('Escape'); p.wait_for_timeout(700)
     p.evaluate("async () => { const d = await import('/src/data.js'); d.albums.forEach(a => __lf.lyTest.albumPic(a.id, null)); }")
     ok_popups(); p.click('#sub [data-act=wr-cov][data-v=orig]'); p.wait_for_timeout(300)

@@ -7,6 +7,16 @@
 
 
 
+## v390 Wrapped with many GIFs / pictures: no blinking on the top album (or anywhere), lighter on the phone's graphics memory; "1 play" (owner, screenshot of the top album with GIFs, an empty square in the top-left corner) - version stays 0.210.0
+WHAT:
+- Owner: "your top albums is still blinking, probably because of more GIFs and pictures being there; fix it and make the animations even less glitchy". The screenshot also showed an empty square in the corner: a part of the screen the phone did not draw in time (it ran out of graphics memory).
+- Measured (Chromium, 3x phone pixels, own 800 px GIFs on every album): each slide held about 30 million pixels of screen layers, more in reality (the art behind a slide and the drop were enlarged 2.3x / 2.4x, drawn at up to 3500 px). On a phone that is more than the WebView keeps, so it drops tiles: blinking pictures and empty squares. And every moving GIF on a slide (4 on the top album, 5 in the album flow, 5 in the race) made the phone redraw and re-upload its picture on every GIF frame.
+- wrapped.js art(): a picture is a real <img decoding="sync"> (never shown before it is decoded; a CSS background could be shown half-ready). Only the big picture of a slide (top song, top artist, the top album's front cover, obsession, summary) plays your GIF; the other copies show the GIF's still frame (480 px, made before the story).
+- The liquid background shapes (4 per layer, 2 layers), the drop that opens each slide, and the art behind a slide are tiny canvases (96 / 64 px) the graphics chip stretches: the same soft look, a few KB each instead of several MB. The drop is removed after it opened (it used to stay as an invisible screen-size layer). The art behind moves gently (3%, at most 1.12x) instead of being enlarged 2.3x.
+- "1 play", "1 song", "1 day" ... instead of "1 plays".
+- Checked: the same measure is about 15 million pixels per slide now (the rest is the screen itself and the grain, drawn once); 58-60 frames a second with the CPU slowed 4x; the centre of the big cover never blank in any frame; wrapped-check: the covers behind are still frames, the front one plays the GIF, background = canvases, the drop is gone.
+TESTS: tests/wrapped-v385.test.mjs (v390 test), tests/wrapped-check.py (top album with GIFs).
+
 ## v389 Wrapped: no name is cut anywhere; long names wrap and shrink (owner, screenshot: "TOP ARTIST The Wee" cut on the summary card) - version stays 0.210.0
 WHAT:
 - Owner: "the text in wrapped is cut off ... The Weeknd is cut off ... artist names and album names and song names are cut off, fix it everywhere in the wrapped".

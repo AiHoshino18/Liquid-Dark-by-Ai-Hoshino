@@ -14,17 +14,17 @@
 /* the liquid: four big soft blobs drifting and morphing, colours from the slide (or the slide's cover) */
 .wrbg{position:absolute;inset:-25%;opacity:0;transition:opacity 1.1s ease}
 .wrbg.on{opacity:1}
-.wrbg i{position:absolute;width:70vmax;height:70vmax;border-radius:50%;will-change:transform;backface-visibility:hidden}
-.wrbg .b1{left:-10%;top:-8%;background:radial-gradient(closest-side,var(--c1),color-mix(in srgb,var(--c1) 40%,transparent) 45%,transparent);animation:wrDrift1 14s ease-in-out infinite alternate}
-.wrbg .b2{right:-16%;top:20%;background:radial-gradient(closest-side,var(--c2),color-mix(in srgb,var(--c2) 35%,transparent) 45%,transparent);animation:wrDrift2 17s ease-in-out infinite alternate}
-.wrbg .b3{left:4%;bottom:-20%;background:radial-gradient(closest-side,var(--c3),color-mix(in srgb,var(--c3) 40%,transparent) 45%,transparent);animation:wrDrift3 15s ease-in-out infinite alternate}
-.wrbg .b4{left:36%;top:34%;width:38vmax;height:38vmax;background:radial-gradient(closest-side,var(--ca),transparent);opacity:.3;animation:wrDrift2 10s ease-in-out infinite alternate-reverse}
+.wrbg canvas{position:absolute;width:70vmax;height:70vmax;will-change:transform;backface-visibility:hidden}   /* v390: 96 px canvases, stretched */
+.wrbg .b1{left:-10%;top:-8%;animation:wrDrift1 14s ease-in-out infinite alternate}
+.wrbg .b2{right:-16%;top:20%;animation:wrDrift2 17s ease-in-out infinite alternate}
+.wrbg .b3{left:4%;bottom:-20%;animation:wrDrift3 15s ease-in-out infinite alternate}
+.wrbg .b4{left:36%;top:34%;width:38vmax;height:38vmax;opacity:.3;animation:wrDrift2 10s ease-in-out infinite alternate-reverse}
 @keyframes wrDrift1{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(18vw,14vh,0) scale(1.15,.9)}100%{transform:translate3d(-6vw,26vh,0) scale(.9,1.12)}}
 @keyframes wrDrift2{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-22vw,-10vh,0) scale(.88,1.14)}100%{transform:translate3d(-8vw,18vh,0) scale(1.12,.94)}}
 @keyframes wrDrift3{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(16vw,-22vh,0) scale(1.18)}100%{transform:translate3d(28vw,-6vh,0) scale(.92)}}
 .wrgrain{position:absolute;inset:0;opacity:.07;pointer-events:none;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-.wr.paused .wrbg i,.wr.holding .wrbg i,.wr.paused .ws *,.wr.holding .ws *{animation-play-state:paused!important}
+.wr.paused .wrbg canvas,.wr.holding .wrbg canvas,.wr.paused .ws *,.wr.holding .ws *{animation-play-state:paused!important}
 
 /* progress bars (one per slide), close, pause */
 .wrbars{position:absolute;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));display:flex;gap:4px;z-index:5}
@@ -46,8 +46,8 @@
 @keyframes wrIn{from{opacity:0;transform:translate3d(calc((var(--tx,82%) - 50%) * .12),0,0) scale(1.04)}to{opacity:1;transform:none}}
 @keyframes wrSink{to{opacity:0;transform:scale(.93)}}
 /* the liquid drop: a soft circle of the new colour grows from the side you tapped and fades (transform + opacity) */
-.wrsplash{position:absolute;left:var(--tx,82%);top:55%;width:60vmax;height:60vmax;margin:-30vmax 0 0 -30vmax;border-radius:50%;pointer-events:none;z-index:-1;
-  background:radial-gradient(closest-side,color-mix(in srgb,var(--ca) 70%,transparent),color-mix(in srgb,var(--c1) 45%,transparent) 55%,transparent);animation:wrSplash 1.1s cubic-bezier(.22,1,.36,1) both;will-change:transform,opacity}
+.wrsplash{position:absolute;left:var(--tx,82%);top:55%;width:60vmax;height:60vmax;margin:-30vmax 0 0 -30vmax;pointer-events:none;z-index:-1;
+  animation:wrSplash 1.1s cubic-bezier(.22,1,.36,1) both;will-change:transform,opacity}
 @keyframes wrSplash{from{transform:scale(.02);opacity:1}60%{opacity:.75}to{transform:scale(2.4);opacity:0}}
 .wrc{width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
 .wrkick{margin:0;font-size:1rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ca);opacity:.95}
@@ -98,6 +98,7 @@
 
 /* covers */
 .wrart{display:block;background:var(--g);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.wrart>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;-webkit-user-drag:none}   /* v390 */
 .wrbigart{width:min(58vw,250px);aspect-ratio:1;border-radius:18px;position:relative;z-index:2}
 
 /* quiz: the covers float in, pick one, the right one glows (Spotify's Top Song Quiz idea) */
@@ -267,8 +268,8 @@
 /* the art woven into the reel: the cover fills the screen behind the slide, softly blurred and darkened, slowly zooming and drifting (Ken Burns) */
 .wrkb{position:absolute;inset:0;overflow:hidden;z-index:-1;opacity:0;animation:wrFadeIn 1.2s ease .1s both;image-rendering:auto}
 .wrkb::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,5,7,.55),rgba(5,5,7,.25) 40%,rgba(5,5,7,.8))}
-.wrkbart{position:absolute;left:50%;top:50%;width:60vmax;height:60vmax;margin:-30vmax 0 0 -30vmax;border-radius:0;box-shadow:none;animation:wrKen 16s ease-in-out both alternate infinite;will-change:transform}
-@keyframes wrKen{from{transform:scale(1.9) translate3d(-2%,-1%,0)}to{transform:scale(2.3) translate3d(3%,2%,0)}}   /* v388: a picture blurred once beforehand (200 px), gently enlarged: soft, never re-drawn */
+.wrkbart{position:absolute;left:50%;top:50%;width:135vmax;height:135vmax;margin:-67.5vmax 0 0 -67.5vmax;animation:wrKen 16s ease-in-out both alternate infinite;will-change:transform}   /* v390: a 64 px canvas, stretched: soft, a few KB */
+@keyframes wrKen{from{transform:translate3d(-3%,-2%,0) scale(1)}to{transform:translate3d(3%,2%,0) scale(1.12)}}   /* v388: a picture blurred once beforehand (200 px), gently enlarged: soft, never re-drawn */
 @keyframes wrFadeIn{to{opacity:.85}}
 .ws{isolation:isolate}
 

@@ -10,6 +10,11 @@
 
 
 
+## v390 Wrapped: smoother with lots of GIFs
+- No more blinking on Your top album (and every other slide) when many of your pictures are GIFs: only the big picture plays your GIF, the covers around it show its first frame.
+- The moving colours and effects use much less of the phone's graphics memory, so nothing flickers or goes missing (no more empty square in the corner).
+- "1 play" / "1 song" instead of "1 plays".
+
 ## v389 Wrapped: no more cut-off names
 - Song, artist, album and genre names are never cut off in Wrapped any more (the summary card, the top song / artist / album slides, the race, the bubbles): long names wrap onto more lines and get a little smaller.
 - A slide with a lot of text shrinks to fit between the bars and the buttons.

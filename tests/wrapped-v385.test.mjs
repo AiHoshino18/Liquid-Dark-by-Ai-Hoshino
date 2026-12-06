@@ -77,7 +77,7 @@ test('v386 Wrapped covers: Original covers or My pictures & GIFs (its own choice
 test('v388 Wrapped: pictures read once before the story (small, decoded; GIFs kept moving), taps told from holds by the touch times, the "new to you" slide is not a record', () => {
   const W = rd('src/wrapped.js'), L = rd('src/lstats.js'), C = rd('src/styles/wrapped.css');
   assert.match(W, /export async function prepareArt\(M, \{ maxMs = 4000, big = 720 \} = \{\}\)/);
-  assert.match(W, /if \(gif\) \{ still = await blobUrl\(canvasOf\(bm, 240\)\);[^\n]*await im\.decode\(\);[^\n]*keep\.push\(im\); \}/);
+  assert.match(W, /if \(gif\) \{ still = await blobUrl\(canvasOf\(bm, 480\)\);[^\n]*await im\.decode\(\);[^\n]*keep\.push\(im\); \}/);
   assert.match(W, /else \{ const u = await blobUrl\(canvasOf\(bm, big\)\);/);
   assert.match(W, /sx\.filter = 'blur\(9px\) saturate\(1\.3\)'/, 'the soft backdrop is blurred once, not by the screen');
   assert.match(L, /const art = await prepareArt\(M\);/); assert.match(L, /inset, art, onClose:/);
@@ -96,4 +96,19 @@ test('v389 Wrapped: no name is ever cut (no ellipsis / nowrap); long names wrap 
   assert.match(W, /function fitSlide\(sec\) \{/); assert.match(W, /const k = Math\.max\(\.5, avail \/ h\); c\.style\.transform = `scale\(\$\{k\.toFixed\(3\)\}\)`;/);
   assert.match(W, /<p style="--i:\$\{i\}"><em>\$\{i \+ 1\}<\/em><span>\$\{e\.name\}<\/span><\/p>/);
   assert.match(C, /\.wrc \.wrbub b\{font-size:clamp\(\.48rem,min\(calc\(var\(--s\) \/ 7\.5\),calc\(var\(--s\) \* 1\.25 \/ var\(--n,6\)\)\),1\.1rem\)/, 'a genre bubble sizes its words to its longest word');
+});
+
+test('v390 Wrapped with many GIFs / pictures: pictures are <img decoding=sync>, only the big picture of a slide plays a GIF, the soft background is tiny canvases, "1 play"', () => {
+  const W = rd('src/wrapped.js'), C = rd('src/styles/wrapped.css');
+  assert.match(W, /const art = \(c, cls = '', i = 0, live = false\) => \{ const src = c && \(c\.gif && !live && c\.still \? c\.still : c\.url\);/);
+  assert.match(W, /<img src="\$\{esc\(String\(src\)\)\}" alt="" decoding="sync" draggable="false">/);
+  for (const hero of ["art(s.cov, 'wrbigart', 0, true)", "art(s.cov, 'wrround', 0, true)", "art(s.cov, 'wrfanart wrfantop', 0, true)", "art(s.cov, 'wrsumart', 0, true)"]) assert.ok(W.includes(hero), hero);
+  assert.ok(W.includes("art(c, 'wrfanart', i + 1)") && W.includes("art(a.cov, 'wrfart')") && W.includes("art(a.cov, 'wrrunner')"), 'the covers behind / in the flow / in the race are not live (still frames of GIFs)');
+  assert.match(W, /if \(gif\) \{ still = await blobUrl\(canvasOf\(bm, 480\)\);/);
+  assert.match(W, /`<canvas class="\$\{b\}" width="96" height="96"><\/canvas>`/); assert.match(W, /nx\.querySelectorAll\('canvas'\)\.forEach\(cv => paintSoft\(cv, BLOBS\[cv\.className\]\(p\)\)\)/);
+  assert.match(W, /<canvas class="wrkbart" width="64" height="64"><\/canvas>/); assert.match(W, /<canvas class="wrsplash" width="96" height="96" aria-hidden="true"><\/canvas>/);
+  assert.match(W, /if \(sp\) setTimeout\(\(\) => sp\.remove\(\), opts\.reduced \? 0 : 1300\);/);
+  assert.doesNotMatch(C, /\.wrbg \.b\d\{[^}]*radial-gradient/, 'the background shapes are not screen-size CSS gradients any more');
+  assert.match(C, /@keyframes wrKen\{from\{transform:translate3d\(-3%,-2%,0\) scale\(1\)\}to\{transform:translate3d\(3%,2%,0\) scale\(1\.12\)\}\}/, 'the art behind is not enlarged 2.3x (a huge layer on a phone)');
+  assert.match(W, /const pl = \(n, w\) => Number\(n\) === 1 \? w : w \+ 's';/); assert.doesNotMatch(W, /\} (plays|songs|artists|days|albums|times)</);
 });
