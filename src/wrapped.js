@@ -247,6 +247,9 @@ export function playWrapped(host, M, opts = {}) {
     const cs = getComputedStyle(sec), avail = sec.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), h = c.scrollHeight;
     if (h > avail && avail > 0) { const k = Math.max(.5, avail / h); c.style.transform = `scale(${k.toFixed(3)})`; c.style.transformOrigin = '50% 50%'; }
   }
+  /* v394: the phone turned during the story: the slide on screen is fitted again to the new shape (upright <-> sideways) */
+  let fitT = 0; const onResize = () => { clearTimeout(fitT); fitT = setTimeout(() => { const sec = slidesEl.querySelector('.ws.in'), c = sec && sec.querySelector('.wrc'); if (!c) return; c.style.transform = ''; fitSlide(sec); }, 150); };
+  window.addEventListener('resize', onResize);
   function confetti(el, good = true) {
     const box = document.createElement('div'); box.className = 'wrconf'; box.setAttribute('aria-hidden', 'true');
     const cols = good ? ['#fa243c', '#ffd60a', '#1ed760', '#00c2ff', '#ff2fa0', '#fff'] : ['#888', '#555'];
@@ -301,7 +304,7 @@ export function playWrapped(host, M, opts = {}) {
     st.raf = requestAnimationFrame(tick);
   }
   function pause(on) { st.paused = on; root.classList.toggle('paused', on); const b = root.querySelector('.wrpause'); if (b) { b.textContent = on ? '▶' : '❚❚'; b.setAttribute('aria-label', on ? 'Play' : 'Pause'); } }
-  function close() { if (st.closed) return; st.closed = true; if (opts.art) setTimeout(() => { (opts.art.made || []).forEach(u => { try { URL.revokeObjectURL(u); } catch { } }); opts.art.keep.length = 0; }, 800); cancelAnimationFrame(st.raf); root.classList.add('bye'); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', vis); setTimeout(() => { root.remove(); if (!document.getElementById('wrapstage')) document.documentElement.classList.remove('wr-on'); }, opts.reduced ? 0 : 420); if (opts.onClose) opts.onClose(); }
+  function close() { if (st.closed) return; st.closed = true; if (opts.art) setTimeout(() => { (opts.art.made || []).forEach(u => { try { URL.revokeObjectURL(u); } catch { } }); opts.art.keep.length = 0; }, 800); cancelAnimationFrame(st.raf); clearTimeout(fitT); window.removeEventListener('resize', onResize); root.classList.add('bye'); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', vis); setTimeout(() => { root.remove(); if (!document.getElementById('wrapstage')) document.documentElement.classList.remove('wr-on'); }, opts.reduced ? 0 : 420); if (opts.onClose) opts.onClose(); }
   ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend'].forEach(ev => root.addEventListener(ev, e => e.stopPropagation()));   // the app's own swipe gestures do not see the story's taps
   let downAt = 0, holdT = 0, moved = false, y0 = 0;
   /* v388 (owner: "tapping right / left does not move to the next one"): a tap is told from a hold by the times of the touch itself (e.timeStamp), not by when the

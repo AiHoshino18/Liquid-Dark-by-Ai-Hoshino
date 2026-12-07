@@ -121,6 +121,15 @@ export function fit(c, text, maxW) {
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (c.measureText(ch.slice(0, mid).join('').trimEnd() + '…').width <= maxW) lo = mid; else hi = mid - 1; }
   return ch.slice(0, lo).join('').trimEnd() + '…';
 }
+/** v395 (owner: "long names get cut off with dots, fix it everywhere"): a name that is too wide is drawn smaller first (down to 60 % of its size); only a name
+ *  that still does not fit gets "…". Leaves the smaller font set on c (every caller sets the font again before its next text). */
+export function fitName(c, text, maxW) {
+  const t = String(text ?? ''), m = /(\d+(?:\.\d+)?)px/.exec(c.font || '');
+  if (!m || c.measureText(t).width <= maxW) return fit(c, t, maxW);
+  const px0 = +m[1], min = Math.max(10, px0 * .6); let px = px0;
+  while (px > min && c.measureText(t).width > maxW) { px = Math.max(min, px - 2); c.font = c.font.replace(/(\d+(?:\.\d+)?)px/, px + 'px'); }
+  return fit(c, t, maxW);
+}
 /** Greedy word wrap into at most maxLines lines (the last line gets the ellipsis when the text is longer). */
 export function wrap(c, text, maxW, maxLines) {
   let words = String(text ?? '').split(/\s+/).filter(Boolean); const lines = []; let cur = '';
@@ -155,7 +164,7 @@ function drawShelf(c, title, items, imgs, round, y) {
     c.font = F(800, 52); const lines = wrap(c, it.name, tw, 3), textH = lines.length * 62 + (it.sub ? 46 : 0) + 44, top = cy + (340 - textH) / 2;
     c.fillStyle = WHITE; lines.forEach((l, i) => c.fillText(l, tx, top + 46 + i * 62));
     let by = top + lines.length * 62 + 4;
-    if (it.sub) { c.font = F(600, 34); c.fillStyle = DIM; c.fillText(fit(c, it.sub, tw), tx, by + 32); by += 46; }
+    if (it.sub) { c.font = F(600, 34); c.fillStyle = DIM; c.fillText(fitName(c, it.sub, tw), tx, by + 32); by += 46; }
     c.font = F(700, 30); c.fillStyle = ACCENT; c.fillText(fit(c, it.stat, tw), tx, by + 34);
     return;
   }
@@ -165,7 +174,7 @@ function drawShelf(c, title, items, imgs, round, y) {
     drawCover(c, it.cover, imgs, x, cy, tw, round ? 'round' : 'sq', 24);
     c.beginPath(); c.arc(x + 36, cy + 36, 22, 0, Math.PI * 2); c.fillStyle = ACCENT; c.fill();
     c.font = F(800, 24); c.fillStyle = WHITE; c.textAlign = 'center'; c.fillText(String(i + 1), x + 36, cy + 45); c.textAlign = 'left';
-    c.font = F(700, 28); c.fillStyle = WHITE; c.fillText(fit(c, it.name, tw), x, cy + tw + 40);
+    c.font = F(700, 28); c.fillStyle = WHITE; c.fillText(fitName(c, it.name, tw), x, cy + tw + 40);
     c.font = F(500, 24); c.fillStyle = DIM; c.fillText(fit(c, it.short || it.stat, tw), x, cy + tw + 78);
   });
 }
@@ -177,8 +186,8 @@ function drawSongs(c, items, imgs, y) {
     drawCover(c, it.cover, imgs, PAD + 60, ry + 6, 72, 'sq', 14);
     c.font = F(500, 24); const sw = c.measureText(it.stat).width, room = PAD + CW - tx;
     c.fillStyle = DIM; c.textAlign = 'right'; c.fillText(it.stat, PAD + CW, ry + 36); c.textAlign = 'left';
-    c.font = F(700, 32); c.fillStyle = WHITE; c.fillText(fit(c, it.name, room - sw - 24), tx, ry + 36);
-    c.font = F(500, 24); c.fillStyle = DIM; c.fillText(fit(c, it.sub, room), tx, ry + 68);
+    c.font = F(700, 32); c.fillStyle = WHITE; c.fillText(fitName(c, it.name, room - sw - 24), tx, ry + 36);
+    c.font = F(500, 24); c.fillStyle = DIM; c.fillText(fitName(c, it.sub, room), tx, ry + 68);
   });
 }
 function drawHeader(c, m, y) {

@@ -1389,6 +1389,27 @@ html #sheet .sheetbox .actions.tagacts button.primary{background:var(--accent);c
 #sheet .covsel.on .covtick{background:var(--accent);border-color:var(--accent)}
 #sheet .covsel.on .covtick::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);margin-top:-2px}
 #sheet .row.covsel[disabled]{opacity:.45}
+/* ===== v395 (owner: "long song names, artist names and album names get cut off with dots; fix it in the player and in all the other parts of the UI, and for all
+   the normal text"): no name is cut with "…" any more. Every name wraps onto more lines (break-word only breaks a word that is longer than its line, and it
+   never narrows a column the way overflow-wrap:anywhere can). The mini player has a fixed height: there a long name slides across (.mq below). ===== */
+.card .t,.card .s,.row .meta b,.row .meta span,.np .titles b,.np .titles span,.lyr-t b,.lyr-t span,.lyh-t b,.lyh-t span,.btchip .btn,.btbanner .btt b,
+.scanv-file,.resume .rt b,.resume .rt span,.mystats b,.profile .pfnamebtn b,.pp-cap b,.pp-cap span,.lsh3 b,.lshl2 b,.lsrow .meta b,.lsmini,.lshlc b,
+.qnowcard b,.qnowcard span,.devcore em,.devcore small,.npuiprev .pv-n b,.npuiprev .pv-n span,.lytacts button,#sheet .row.covsel .lbl,#sheet .row.covsel .s{
+  white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;word-break:normal}
+.btchip .btn{max-width:none}
+#sheet .row.covsel .s{max-width:45%}
+.np .titles b{line-height:1.15}
+.np .titles .t.long b{font-size:1.375rem}       /* a long title: a little smaller, so it fits in two lines */
+.np .titles .t.xlong b{font-size:1.2rem}        /* a very long title: smaller still */
+.np .titles span{line-height:1.3}
+/* the mini player: one line each, a name that does not fit slides slowly to its end and back (GPU transform only), with a soft fade at the right edge */
+.mini .meta b,.mini .meta>span{text-overflow:clip}
+.mini .meta .mqon{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}
+.mini .mq{display:inline-block;will-change:transform;animation:lf-mq var(--mqs,9s) ease-in-out infinite}
+@keyframes lf-mq{0%,20%{transform:translate3d(0,0,0)}55%,75%{transform:translate3d(var(--mq,0px),0,0)}100%{transform:translate3d(0,0,0)}}
+html[data-motion="reduce"] .mini .mq{animation-duration:calc(var(--mqs,9s) * 2.5)}
+
+
 /* ===== v222 (third pass): LANDSCAPE for Settings and Listening Stats (Stats, View All, song / artist / album details, the Snapshot sheet).
    Portrait is not touched: .lsw / .lshd / .lsbd / .setcols are display:contents, so in portrait the markup lays out exactly as before. ===== */
 .lsw,.lshd,.lsbd,.setcols{display:contents}
@@ -1526,4 +1547,12 @@ html #sheet .sheetbox .actions.tagacts button.primary{background:var(--accent);c
   html[data-lyland="1"] .lyr-top:not(.lyh){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}
   html[data-lyland="1"] .lyr-body{grid-column:2;grid-row:1;min-height:0;height:100%;margin:0;padding:18px 10px 70vh 6px}
   html[data-lyland="1"] .lyr-now{grid-column:2;grid-row:1;align-self:end;justify-self:end;right:0;bottom:0;margin:0 6px calc(max(10px,var(--sab)) + 6px) 0}   /* sits inside the lyrics column (it is in the flow, so it must not make a second row) */
+}
+
+/* v394: phone held sideways: the lyrics editor's player bar is one row (slider, then the buttons beside it), so more lyric lines fit above it */
+@media (orientation:landscape) and (max-height:520px){
+  .lyedplay{display:flex;align-items:center;gap:12px;padding:6px 10px;margin-top:8px}
+  .lyedplay input[type=range]{flex:1;min-width:0}
+  .lyedplay .lyedctl{margin-top:0;flex:none}
+  .lyedplay .lyedctl .gbtn{height:40px}
 }

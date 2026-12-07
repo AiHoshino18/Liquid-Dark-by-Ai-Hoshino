@@ -24,8 +24,8 @@ test('v392 Lyrics Landscape mode: a switch (on by default); sideways = cover / s
   assert.match(L, /html\[data-lyland="1"\] \.lyr-body\{grid-column:2;grid-row:1;/);
   assert.match(M, /let lyRotT = 0; window\.addEventListener\('resize', \(\) => \{ clearTimeout\(lyRotT\);/);
 });
-test('v392 playing-line knob: placed with translate (a scale can never multiply its place); no swell, no spring when pressed', () => {
-  assert.match(M, /th\.style\.translate = `\$\{\(p \* scr\.w\)\.toFixed\(2\)\}px 0`;/); assert.doesNotMatch(M, /th\.style\.transform = /);
+test('v392 / v394 playing-line knob: no swell, no spring when pressed, so nothing multiplies its place; placed with transform (every WebView)', () => {
+  assert.match(M, /th\.style\.transform = `translate3d\(\$\{\(p \* scr\.w\)\.toFixed\(2\)\}px,0,0\)`;/);
   assert.match(C, /\.scrub \.thumb,\.scrub:active \.thumb\{transition:none!important;scale:none!important;animation:none!important\}/);
   assert.doesNotMatch(C, /\.scrub:active \.thumb\{scale:calc/);
 });

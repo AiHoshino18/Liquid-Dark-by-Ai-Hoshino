@@ -10,6 +10,15 @@
 
 
 
+## v395 Instant switches, full names
+- Settings: turning a switch on or off now shows or hides the options that belong to it at once (for example Header cover under Apple style header), instead of a few seconds later.
+- Long song, artist and album names are shown in full everywhere: they wrap onto more lines instead of ending in "…". On Now Playing a long title gets a little smaller so it fits; in the mini player a long name slides across.
+- The Listening Stats share picture draws a long name smaller before it would ever cut it.
+
+## v394 Fixes with the phone sideways
+- Wrapped: with the phone sideways the quiz shows its four answers in a row, and the top songs and the final summary card no longer get cut off. Turning the phone during a story fits the slide to the new shape.
+- Lyrics editor: with the phone sideways the player bar is one slim row, so you see more lyric lines while editing.
+
 ## v393 New screenshots and recordings
 - Every screenshot and screen recording in the README and on the website is new and shows the app as it is now: the six-icon glass bar, Stats with the Wrapped banner, the word-by-word lyrics and the lyrics editor that saves straight into your .lrc file.
 - Fixed: in the picture window (press and hold a cover), the text of "Cover inside the files…" and "Back to default" was squeezed to one letter a line. It reads normally again.

@@ -1338,6 +1338,20 @@ function lyPrevStart() {   // the Lyrics animation page: a small copy of the lyr
     lyCenter(ls[lyPrevI], lyPrevI > 0, b); lyPrevSweep(ls[lyPrevI]);
   }, LYPREV_MS);
 }
+/* v395 (owner, video: "Apple style header: when I enable it, the two options below take time to show up; when I disable it they take time to go; it should happen
+   instantly, for every setting that can be enabled or disabled"). A switch only changed itself; the rows it shows or hides (Header cover under Apple style header,
+   ...) were drawn by the next unrelated redraw of the page, seconds later. Now, after a switch, the page is worked out again: if its rows changed, it is redrawn
+   at once in place (scroll kept, no entrance animation) and the tapped switch keeps its look; if only the switch changed, nothing else is touched. */
+let subInner = '';
+const toggleless = h => String(h).replace(/class="toggle[^"]*"/g, 'class="toggle"');
+function syncPage(b) {
+  const top = stack[stack.length - 1]; if (!top || !sub[top.t]) return;
+  let html; try { html = sub[top.t](top.id); } catch { return; }
+  if (toggleless(html) === toggleless(subInner)) { subInner = html; return; }
+  const cls = b && b.className, sel = b && b.dataset && b.dataset.act ? `[data-act="${b.dataset.act}"]${b.dataset.k ? `[data-k="${b.dataset.k}"]` : ''}` : '';
+  renderSub(true);
+  if (sel && cls) { const nb = document.querySelector('#sub ' + sel); if (nb) nb.className = cls; }
+}
 function renderSub(keep = false, back = false) { try { autoSoon(); } catch {} try { setTabSync(); } catch {} try { const tp = stack[stack.length - 1]; $('#app').classList.toggle('lyedit', !!(tp && tp.t === 'lytime')); } catch {}   /* v324: Android Auto copy follows playlist / favourite changes (debounced, sent only when it changed) */   // keep = same screen refreshed in place: no slide-in, scroll position stays. back = returning to the screen below: no slide-in, its saved scroll is put back
   try { barSync(); } catch {}   // v284: the lit icon follows the screen (Settings open = the Settings icon, back = the page underneath)
   const el = $('#sub'); const top = stack[stack.length - 1];
@@ -1346,7 +1360,8 @@ function renderSub(keep = false, back = false) { try { autoSoon(); } catch {} tr
   if (!top) { el.innerHTML = ''; if (back) $('#main').scrollTop = mainY; return; }
   // v145: the Credits picture and the About logo are the SAME DOM nodes before and after a rebuild: nothing is re-decoded and a GIF does not restart.
   const liveNodes = ['lf-credit-gif-pic', 'lf-about-logo'].map(id => document.getElementById(id)).filter(n => n && el.contains(n));
-  const subHtml = `<div class="screen sub${keep || back ? ' still' : ''}">${sub[top.t](top.id)}</div>`;
+  const inner = sub[top.t](top.id); subInner = inner;   // v395: what the page shows now (syncPage compares against it)
+  const subHtml = `<div class="screen sub${keep || back ? ' still' : ''}">${inner}</div>`;
   if (keep && ['lstats', 'lall', 'ldetail', 'lwrap'].includes(top.t) && el.firstChild) morphHtml(el, subHtml);   // v149: the live refresh of the listening screens patches what changed, nothing blinks
   else el.innerHTML = subHtml;
   for (const old of liveNodes) { const fresh = document.getElementById(old.id); if (fresh && fresh !== old) fresh.replaceWith(old); }
@@ -1369,6 +1384,19 @@ const LAND_Q = '(orientation:landscape) and (max-height:520px)';
 let lsplit = null, miniIdleT = 0;   // v291: miniIdleT = the landscape mini player's hide timer
 const lsplitOf = () => lsplit || (lsplit = makeSplit({ app: $('#app'), bar: () => $('#tabs'), host: $('#mini'), land: () => { try { return matchMedia(LAND_Q).matches; } catch { return false; } },
   reduced: () => document.documentElement.dataset.motion === 'reduce', cfg: () => set.barSplit, durK: () => { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-k')); return Number.isFinite(v) && v > 0 ? v : 1; } }));
+/* v395 (owner: "long song, artist and album names get cut off with dots, fix it in the player and everywhere"): names wrap onto more lines everywhere (app.css).
+   The mini player has a fixed height, so there a name that does not fit slides slowly across and back (like Apple Music) instead of being cut. */
+const titleLen = s => unesc(String(s || '')).length;
+function marquee(root) {
+  if (!root) return;
+  root.querySelectorAll('.mini .meta b, .mini .meta > span').forEach(e => {
+    const old = e.querySelector(':scope > .mq'); if (old) { e.innerHTML = old.innerHTML; e.classList.remove('mqon'); }
+    const over = e.scrollWidth - e.clientWidth; if (over <= 2) return;
+    e.innerHTML = `<span class="mq" style="--mq:${-(over + 4)}px;--mqs:${Math.max(7, Math.round((over + 4) / 24 + 5))}s">${e.innerHTML}</span>`; e.classList.add('mqon');
+  });
+}
+const marqueeSoon = el => requestAnimationFrame(() => marquee(el));
+addEventListener('resize', () => { clearTimeout(marqueeSoon.t); marqueeSoon.t = setTimeout(() => marquee($('#mini')), 200); });
 function renderMini() {
   const t = Native.current(), el = $('#mini'); try { $('#app').classList.toggle('has-mini', !!t); } catch {}   // BUG-268: no :has() needed
   const had = !!el.querySelector('.mini:not(.leaving):not(.away)');
@@ -1385,7 +1413,7 @@ function renderMini() {
     <button class="mb" data-act="prev" aria-label="Previous song">${I.prev}</button><button class="mb" data-act="pp" aria-label="${s.playing ? 'Pause' : 'Play'}">${s.playing ? I.pause : I.play}</button><button class="mb" data-act="next" aria-label="Next song">${I.next}</button></div>`;   // v346 (owner): ⏮ back in the mini player
   if (el._h === h) return;   // identical markup (duplicate events) = no rebuild (and a hidden landscape player stays hidden)
   try { if (el.querySelector('.mini.leaving')) lsplitOf().stop(); } catch {}   // music back / a new song during a merge: drop that animation (the new player replaces it)
-  el._h = h; keepFocus(el, () => { el.innerHTML = h; });
+  el._h = h; keepFocus(el, () => { el.innerHTML = h; }); marqueeSoon(el);   // v395: a name too long for the mini player slides across (never cut with "…")
   if (!had) { try { lsplitOf().run(1); } catch {} }   // v288: music just started (or v291: a new song / play / pause brings a hidden landscape player back): split out of the bar
   miniIdleArm();
 }
@@ -1468,7 +1496,7 @@ function renderNP() {
   np.style.setProperty('--np1', hexA(a.g, 1, 'cc')); np.style.setProperty('--np2', hexA(a.g, 1, '88'));
   const h = `<div class="glow"></div><button class="grabbtn" data-act="close-np" style="padding:10px 0;width:100%;background:none;height:auto;margin:0 0 10px;display:block"><span class="grab" style="margin:0 auto;display:block"></span></button>
     <div class="art" role="button" tabindex="0" aria-label="Album cover. Tap to see it full screen, press and hold for lyrics">${artHtml(t, a)}</div>
-    <div class="titles"><div class="t"><b>${t.title}</b><span>${t.trackArtist || a.artist}, ${a.title}</span></div>${ui.fav ? `<button class="gbtn ${isFav(favs, t.id) ? 'fav' : ''}" data-act="fav" data-tm="${t.id}" aria-label="Favorite">${isFav(favs, t.id) ? I.heartFill : I.heart}</button>` : ''}${ui.more ? `<button class="gbtn" aria-label="More options for ${t.title}" data-act="trackmenu" data-tm="${t.id}">${I.more}</button>` : ''}</div>
+    <div class="titles"><div class="t${titleLen(t.title) > 40 ? ' xlong' : titleLen(t.title) > 22 ? ' long' : ''}"><b>${t.title}</b><span>${t.trackArtist || a.artist}, ${a.title}</span></div>${ui.fav ? `<button class="gbtn ${isFav(favs, t.id) ? 'fav' : ''}" data-act="fav" data-tm="${t.id}" aria-label="Favorite">${isFav(favs, t.id) ? I.heartFill : I.heart}</button>` : ''}${ui.more ? `<button class="gbtn" aria-label="More options for ${t.title}" data-act="trackmenu" data-tm="${t.id}">${I.more}</button>` : ''}</div>
     <div class="npmeta">${ui.badge ? `<div class="chip green badge"><i></i>${quality(t)}</div>` : ''}${ui.bt ? btChipHtml() : ''}</div>${sleepPillHtml()}
     <div class="scrub" id="scrub"><div class="rail"></div><div class="fill" id="fill"><i></i></div><i class="abm" id="abA"></i><i class="abm" id="abB"></i><div class="thumb" id="thumb"></div></div>
     <div class="times"${ui.times ? '' : ' style="visibility:hidden"'}><span id="tl">${timeTexts(0, 0, set.timeStyle).tl}</span><span id="tr">${timeTexts(0, 0, set.timeStyle).tr}</span></div>
@@ -1509,7 +1537,7 @@ function paintScrub(pos, dur) {
   if (!scr.w) scr.w = $('#scrub').offsetWidth;
   pos = dur > 0 ? Math.min(dur, Math.max(0, pos)) : 0; const p = dur > 0 ? pos / dur : 0;
   f.firstElementChild.style.transform = `translate3d(${((p - 1) * 100).toFixed(3)}%,0,0)`;
-  th.style.translate = `${(p * scr.w).toFixed(2)}px 0`;   // v392 (owner: "the glass circle on the playing line flies off when I tap the line"): the knob is placed with translate, nothing can multiply its place
+  th.style.transform = `translate3d(${(p * scr.w).toFixed(2)}px,0,0)`;   // v394: transform (works in every WebView); the knob has no scale any more (v392), so nothing multiplies its place. v392 (owner: "the glass circle on the playing line flies off when I tap the line"): the knob is placed with translate, nothing can multiply its place
   const { tl, tr, played, aria } = timeTexts(pos, dur, set.timeStyle);   // Settings > Playing bar time decides what the two texts say
   if (tl !== scr.tl) {
     scr.tl = tl; $('#tl').textContent = tl;
@@ -4242,7 +4270,7 @@ document.addEventListener('click', e => {
     case 'rep': Native.setRepeat({ off: 'all', all: 'one', one: 'off' }[Native.state.repeat] || 'all').catch(playFail); break;
     case 'anim-preset': { set.anim = { ...(PRESETS[d.p] || PRESETS.default) }; applySettings(); for (const i of document.querySelectorAll('input[data-ak]')) { i.value = set.anim[i.dataset.ak]; const em = document.querySelector(`[data-av="${i.dataset.ak}"]`); if (em) em.textContent = Math.round(set.anim[i.dataset.ak]) + '%'; } break; }
     case 'tabtg': { const r = toggleTab(set.tabs, d.k); if (!r.ok) { toast('Keep at least one of Home, Albums, Library or Search'); break; } set.tabs = r.tabs; applySettings(); applyTabs(); if (document.querySelector('.nvbar')) { renderSub(true); break; } b.classList.toggle('on', !!set.tabs[d.k]); b.setAttribute('aria-checked', set.tabs[d.k] ? 'true' : 'false'); break; }   // v224: Settings > Tab bar
-    case 'tg': { const dflt = ['smartPl', 'savedQ', 'tagEdit', 'coverIn', 'lyLand', 'lyTimer', 'autoOn', 'castOn', 'holdPics', 'albCount'].includes(d.k) || d.k === 'lyHead' || d.k === 'lyWordFade' || d.k === 'albumInfo' || d.k === 'smartArtists' || d.k === 'npTapOrig' || d.k === 'coverDouble'; set[d.k] = dflt ? set[d.k] === false : !set[d.k]; applySettings(); if (d.k === 'npImmersive') npApplyTint(Native.current()); b.classList.toggle('on', dflt ? set[d.k] !== false : !!set[d.k]); if (d.k === 'smartArtists') { stack = stack.filter(s => s.t !== 'artist' || artistInfo(s.id).count > 0); stack.forEach(s => { if (s.t === 'artist') s.id = unesc(artistName(E(s.id)) || E(s.id)); }); repaintAll(); toast(set.smartArtists !== false ? 'Smart artist grouping on' : 'Smart artist grouping off'); } break; }
+    case 'tg': { const dflt = ['smartPl', 'savedQ', 'tagEdit', 'coverIn', 'lyLand', 'lyTimer', 'autoOn', 'castOn', 'holdPics', 'albCount'].includes(d.k) || d.k === 'lyHead' || d.k === 'lyWordFade' || d.k === 'albumInfo' || d.k === 'smartArtists' || d.k === 'npTapOrig' || d.k === 'coverDouble'; set[d.k] = dflt ? set[d.k] === false : !set[d.k]; applySettings(); if (d.k === 'npImmersive') npApplyTint(Native.current()); b.classList.toggle('on', dflt ? set[d.k] !== false : !!set[d.k]); if (d.k === 'smartArtists') { stack = stack.filter(s => s.t !== 'artist' || artistInfo(s.id).count > 0); stack.forEach(s => { if (s.t === 'artist') s.id = unesc(artistName(E(s.id)) || E(s.id)); }); repaintAll(); toast(set.smartArtists !== false ? 'Smart artist grouping on' : 'Smart artist grouping off'); } syncPage(b); break; }   // v395: rows this switch shows / hides appear at once
     case 'abloop': abAction(); break;
     case 'apic-edit': apicEdit(d.id); break;
     case 'gp-edit': gpEdit(d.id); break;
@@ -4275,7 +4303,7 @@ document.addEventListener('click', e => {
     case 'bgfit': set.bgFit = cleanFit(d.v); applySettings(); renderSub(true); break;
     case 'hs-tg': set.home = toggleSectionFor(set.home, d.k, homeEditP || periodOf(new Date().getHours())); applySettings(); renderSub(true); renderMain(); break;
     case 'hs-up': case 'hs-dn': set.home = moveSection(set.home, d.k, d.act === 'hs-up' ? -1 : 1); applySettings(); renderSub(true); renderMain(); break;
-    case 'hs-opt': set.home = { ...set.home, [d.k]: !set.home[d.k] }; applySettings(); b.classList.toggle('on', !!set.home[d.k]); renderMain(); break;
+    case 'hs-opt': set.home = { ...set.home, [d.k]: !set.home[d.k] }; applySettings(); b.classList.toggle('on', !!set.home[d.k]); renderMain(); syncPage(b); break;   // v395
     case 'hs-tod': set.home = setTod(set.home, !set.home.tod); homeEditP = null; applySettings(); renderSub(true); renderMain(); break;
     case 'hs-per': homeEditP = d.v; renderSub(true); break;
     case 'hs-ren': homeRen = { kind: d.kind, k: d.k }; renderSub(true); setTimeout(() => { const i = $('#hsren'); if (i) { i.focus(); i.select(); } }, 60); break;

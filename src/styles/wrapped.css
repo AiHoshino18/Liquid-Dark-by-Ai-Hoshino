@@ -355,3 +355,19 @@ html.wr-on #app{background:#000!important}   /* v387: a moving background GIF is
 .wrsumtop>div{min-width:0}.wrsumtop b{overflow-wrap:anywhere}
 .wrnew .wrrowt,.wrrow .wrrowt{flex:1}
 .wrchips{max-width:100%}
+
+/* v394: phone held sideways: the quiz's four answers in one row (the 2 x 2 grid was sized by the screen height, about 130 px sideways: tiny covers, names cut) */
+@media (orientation:landscape) and (max-height:520px){
+  .wrqgrid{grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,600px);gap:10px}
+  .wrq{padding:8px;gap:6px}
+  /* the top songs in two columns; the summary card: cover and minutes on the left, the top lists on the right (both were taller than a sideways screen) */
+  .wrc.wrlist,.wrc.wrsum{max-width:min(760px,100%)}
+  .wrlist .wrrows{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  .wrrow{padding:7px 10px}
+  .wrsumcard{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:16px;padding:14px 16px}
+  .wrsumh{grid-column:1 / -1;margin-bottom:8px}
+  .wrsumtop{grid-column:1}
+  .wrsumart{width:38%}
+  .wrsumcols{grid-column:2;grid-row:2 / span 2;margin-top:0}
+  .wrsumfoot{grid-column:1;margin-top:10px}
+}
