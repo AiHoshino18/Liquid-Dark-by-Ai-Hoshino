@@ -10,6 +10,10 @@
 
 
 
+## v393 New screenshots and recordings
+- Every screenshot and screen recording in the README and on the website is new and shows the app as it is now: the six-icon glass bar, Stats with the Wrapped banner, the word-by-word lyrics and the lyrics editor that saves straight into your .lrc file.
+- Fixed: in the picture window (press and hold a cover), the text of "Cover inside the files…" and "Back to default" was squeezed to one letter a line. It reads normally again.
+
 ## v392 Cover switch, landscape lyrics, steady playing line
 - New switch: Settings > Library > Cover inside the files. Turn it off and album pages only show Album picture or GIF (nothing offers to write a cover into your music files).
 - Lyrics in landscape: turn the phone sideways and the cover, song and buttons sit on the left with the lyrics on the right. Settings > Lyrics > Landscape mode turns it off.

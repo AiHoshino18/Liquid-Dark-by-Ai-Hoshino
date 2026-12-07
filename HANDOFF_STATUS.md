@@ -7,6 +7,16 @@
 
 
 
+## v393 README / website screenshots and recordings retaken from the current app; picture sheet rows fixed (owner: "retake most of the screenshots, the UI is updated, e.g. Settings still opening from the Home-screen icon in the README; record the latest") - version stays 0.210.0
+WHAT:
+- All README pictures (31 in docs/screenshots, 6 in docs/screenshots/hd, website-phone) and the six recordings (docs/recordings/01-06) taken again, same file names. Kept: now-playing-phone.png (a real phone screenshot from the owner).
+- The glass bar shows all six icons (Home, Albums, Library, Search, Stats, Settings) as on the owner's phone, Settings and Stats are opened from their icons, and the top-right Settings button has faded away (Settings > Look, 6 s). Stats has a listening history; Home shows the owner's Stats banner picture; the lyrics song has a word-timed .lrc; the lyrics editor shot shows ✓ saving into the .lrc ("… was overwritten"), no more "Save in app only".
+- lyrics-formats-lrc / -embedded: every format's editor next to its "Choose lyrics from…" list (LRC file / Embedded lyrics), instead of the old save list.
+- New scripts (the old screenshots_v208b / v333 / v340 / v354 / landscape / record_v208 / record_settings_v208 are kept for reference but superseded): tests/readme_common_v393.py (shared demo setup), readme_shots_v393.py (all pictures; names as arguments retake only those), lyrics_formats_shots_v393.py, readme_record_v393.py (recordings made with screencast frames after the setup, 2x, H.264 CRF 30). tests/rec_common.py: wrapped.css is served too (the Wrapped banner had no style in the shots), and the artist index is rebuilt after the themed renaming (Stats showed old demo artist names).
+- App fix found while retaking: in the picture sheets (press and hold a cover, Song picture, Album picture), a row's description sat beside its label and squeezed it to one letter a line ("C o v e r i n s i d e …"). Now the description goes under the label (the song picker's rows keep their one-line text).
+- Sizes: the pictures and recordings are 11.3 MB together (13.4 MB before), so the zip stays under GitHub's 25 MiB upload limit.
+TESTS: tests/v393-readme-media.test.mjs.
+
 ## v392 A switch for "Cover inside the files"; Landscape mode for the lyrics; the playing-line knob no longer flies off (owner: 3 screenshots + a video of the knob) - version stays 0.210.0
 WHAT:
 - Owner: "like we can disable tag editing, add an option to disable the cover inside the files: off = only the album picture option, on = this option too". Settings > Library > "Cover inside the files" (set.coverIn, on by default, coverOn()). Off: the album page has only Album picture or GIF; the Album picture sheet, a song's ⋯ menu and Song info no longer offer writing a cover into the files; the actions (alc-cover, tm-cover, cov-all, info-edit cover) also refuse. Exported / imported with the other settings ('Library: cover inside the files'). The Tag editing description no longer mentions the cover (it has its own switch).

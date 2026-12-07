@@ -185,6 +185,12 @@ html .np .glow{background:radial-gradient(120% 70% at 15% 0%,var(--np-glow-1),tr
 .gbtn[disabled]{opacity:.35;pointer-events:none}
 #sheet .sheetbox .searchpill.field{margin:12px 0 4px}
 #sheet .sheetbox .row{margin-bottom:8px}
+/* v393: a sheet row with a label and a description under it (the picture sheets: Back to default, Back to original cover, Cover inside the files…, Use an album
+   cover, Whole album, Choose songs…). The description used to sit BESIDE the label and squeezed it to one letter a line ("C o v e r i n s i d e…"). Now it goes
+   under the label. (The song picker's rows, .covsel, keep their short one-line text beside the title.) */
+#sheet .sheetbox .row:not(.covsel){flex-wrap:wrap;row-gap:3px}
+#sheet .sheetbox .row:not(.covsel)>.lbl{min-width:0}
+#sheet .sheetbox .row:not(.covsel)>.s{flex:1 1 100%;color:var(--text-2);font-size:.875rem;line-height:1.35}
 .picklist{max-height:44vh;overflow:auto;margin:10px -6px 0;padding:0 6px;overscroll-behavior:contain}
 .row .chk{width:34px;height:34px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;color:var(--accent);font-weight:700;background:var(--sheen),var(--glass-fill);box-shadow:var(--spec-lite)}
 .row.on .chk{background:var(--accent);color:var(--text)}
