@@ -10,6 +10,21 @@
 
 
 
+## v405b Windows: everything the phone does
+- Apple Lossless (ALAC) songs play on Windows now, and so does every other format, through a new player built on ffmpeg.
+- True gapless: albums that flow from one track into the next play without the tiniest gap, like on the phone.
+- Pitch is its own control again: raise or lower the pitch without changing the speed (and the other way round).
+- Casting works on Windows: the speaker button lists this PC's speakers, headphones and Bluetooth devices, and the Chromecast, Google / Nest speakers and TVs on your network. The song carries on there from the same second; stop casting and it carries on on the PC.
+- Desktop widget: a small Now Playing card for your desktop (Settings > Windows > Desktop widget), with previous / play / next. Drag it anywhere.
+- Updates on Windows now show in the same update card as on the phone, with your update picture, and Update now / Later.
+- Android Auto stays on the phone: it connects your car to an Android phone, so there is nothing to connect on a PC.
+
+## v405 Liquid Dark for Windows
+- Liquid Dark now also runs on a Windows 10 or 11 PC: the same app, with a desktop layout (a sidebar instead of the bottom bar, wide pages with more covers per row, a player bar along the bottom, and Now Playing with the cover on the left and the controls on the right). Make the window narrow and you get the phone layout.
+- Everything is there: your music folders, albums, artists, playlists, favourites, history and stats, synced lyrics with Perfect sync, tag, cover and lyrics editing written into the files, crossfade, volume levelling, speed, skip silence, the sleep timer, backgrounds and Canvas.
+- Made for Windows: the keyboard's media keys and the Windows media overlay, play / pause / next buttons on the taskbar thumbnail, keep playing in the tray when you close the window, start with Windows, and updates that install themselves from GitHub (Settings > Windows).
+- Download: Releases > Latest build > Liquid-Dark-Setup.exe. The PC keeps its own library and history (no sync with the phone).
+
 ## v404 Background pictures and GIFs fit properly
 - New default, Smart fit: a picture or GIF with about the same shape as your screen fills it; any other shape (a wide GIF, a square picture, a tiny GIF) is shown whole, with a soft blurred copy of itself around it instead of being blown up and cut off. It adjusts when you turn the phone. Fill screen and Fit whole picture are still in Settings > Background.
 

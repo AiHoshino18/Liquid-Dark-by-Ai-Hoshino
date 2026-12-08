@@ -5,6 +5,12 @@
 # Liquid Dark: HANDOFF [v148]  (lives at `docs/HANDOFF.md` since v45; read this first; old long notes: docs/archive/HISTORY_v25.md, incl. the full v27 / v28 / v29 / v30 notes at the end)
 
 
+## Session: v405b Windows app without limits - version stays 0.210.0
+Player rewritten on ffmpeg streaming (desktop/lib/pcm.cjs main process, pcmwork.cjs worker, engine.cjs AudioWorklet queue "lf-stream"): true gapless, ALAC, separate pitch (rubberband or asetrate + atempo), sample-exact skip silence. Casting (cast.cjs + castctl.cjs: mDNS + castv2 Default Media Receiver + local http server), speakers (setSinkId), desktop widget (widget.html, sandboxed), update card with the Update Popup picture (deskUpd in main.js). Android Auto stays phone-only. Windows.yml: ubuntu check job + windows job, on the default branch. Details: HANDOFF_STATUS.md v405b.
+
+## Session: v405 Liquid Dark for Windows - version stays 0.210.0
+desktop/ = the Windows app (Electron 45): main.cjs (window, app:// protocol with ranges, thumbar, tray, start with Windows, updater from the GitHub "latest" release), preload.cjs (window.lfDesktop), lib/ (engine = player, library, tags, backend, listendb, audioedges, vocalonsets, paths). It answers the LiquidNative calls exactly like the Android plugin, so src/ runs unchanged apart from native.js (isDesktop bridge), main.js (data-desk, Settings > Windows, Android-only rows hidden, updater routing) and src/styles/desktop.css (desktop layout, only html[data-desk="1"] at 900 px+). Built by .github/workflows/windows.yml (Windows.yml; copy in desktop/Windows.yml, kept identical by the test) after each successful Android build; the installer goes on the same "latest" release. Tests: tests/desktop-core.test.mjs. Dev run: cd desktop && npm install && copy dist to desktop/app && npx electron . (LF_DATA_DIR, LF_TEST_FOLDERS, LF_TEST=1 for checks). Details: HANDOFF_STATUS.md v405.
+
 ## Session: v385 Liquid Dark Wrapped - version stays 0.210.0
 src/wrapped.js (wrappedModel = slides from aggregate(), rhythmOf, playWrapped = the animated player), src/styles/wrapped.css, lstats.js page lwrap + banner (wr-* actions), main.js LS_PAGES lwrap, closeTop / onBarPick close the story. Tests: tests/wrapped-v385.test.mjs, tests/wrapped-check.py (WRAP_VIDEO=1 = MP4).
 

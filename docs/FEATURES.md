@@ -186,6 +186,16 @@ Every AI must treat the **You** items as locked. Anything marked Suggested can b
 | K48 | **Lyrics: LRC file or Embedded lyrics (v382)**: two big choices only (no Automatic); until you choose, a song shows what it has; a choice is remembered per song and used even when empty (No lyrics); "Choose a specific LRC file…" under More options; big Delete this LRC file / Remove lyrics from the music file buttons; empty .lrc files and empty embedded lyrics can be saved |
 | K49 | **Liquid Dark Wrapped (v385)**: an animated, full-screen story of your listening for a day, week, month, year, all time or custom dates (Spotify Wrapped / Apple Music Replay style: cover wall, odometer minutes, milestones, quiz, artist race, cover flow, dial, bubbles, confetti, liquid colours); on Listening Stats, Stats icon lit; separate from the Snapshot |
 
+## Windows app (v405)
+| # | Feature |
+|---|---|
+| W1 | **Same app on Windows 10 / 11** (desktop/, Electron): every screen and feature of the phone app; the Windows side answers the same native calls as the Android plugin. |
+| W2 | **Desktop layout** in a window 900 px or wider: sidebar with the app name, wide pages and more covers per row, player bar along the bottom, Now Playing with cover left and controls right; narrower = phone layout. |
+| W3 | **Player** (v405b: ffmpeg streaming into an AudioWorklet queue): FLAC, MP3, AAC (.m4a / .aac), ALAC, Opus, Ogg Vorbis, WAV; true gapless; crossfade with the same edge detection, ReplayGain / R128 levelling, speed and pitch separately, sample-exact skip silence, sleep timer with fade, play counting and history like the phone. |
+| W4 | **Tags, covers and lyrics** written into the files (backup copy, read-back check), .lrc files, Perfect sync identical to Android's. |
+| W5 | **Windows integration**: media keys and media overlay, taskbar thumbnail buttons, tray (keep playing when closed), start with Windows, Settings > Windows, updates from the GitHub release. |
+| W6 | **v405b**: casting (Chromecast, Google / Nest speakers and displays, TVs) and this PC's outputs from the speaker button; the desktop widget (Settings > Windows); the update card with the Update Popup picture. Android Auto stays on the phone (it connects a car to an Android phone). |
+
 ## Not in scope
 Formats beyond FLAC, MP3, AAC / ALAC (.m4a), Opus, Ogg Vorbis and WAV (v339 added the last four). Streaming, accounts, cloud sync, Apple Music subscription features, "Automatically Send" diagnostics.
 

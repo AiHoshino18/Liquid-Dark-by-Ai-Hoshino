@@ -1,0 +1,53 @@
+/* Liquid Dark for Windows (desktop/): the DESKTOP LAYOUT. Only when the app runs as the Windows app (html[data-desk="1"], set in main.js) AND the
+   window is wide (900 px or more). A narrow window keeps the phone layout exactly (a handy compact mode); the Android app never sees any of this.
+   - the tab bar becomes a sidebar on the left (same buttons, same glass lens, now moving up and down), with the app's name on top;
+   - pages use the width: content in a centred column up to 1180 px, more covers per row;
+   - the mini player is a wide bar along the bottom, right of the sidebar;
+   - Now Playing: the cover on the left, title / seek bar / controls on the right. */
+@media (min-width:900px){
+  html[data-desk="1"]{--side:248px;--deskw:1180px}
+  html[data-desk="1"] #app{max-width:none}
+  /* sidebar */
+  html[data-desk="1"] .tabbar{left:16px;right:auto;top:16px;bottom:16px;width:calc(var(--side) - 32px);height:auto;flex-direction:column;justify-content:flex-start;gap:4px;padding:76px 10px 16px;border-radius:30px;touch-action:auto}
+  html[data-desk="1"] .tabbar::before{content:"Liquid Dark";position:absolute;top:26px;left:28px;right:16px;font-size:1.3rem;font-weight:800;letter-spacing:-.01em;color:var(--text);pointer-events:none}
+  html[data-desk="1"] .tabbar .tab{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:14px;height:54px;min-height:54px;padding:0 18px;font-size:1rem;border-radius:var(--r-pill)}
+  html[data-desk="1"] .tabbar .tab svg{width:26px;height:26px;flex:none}
+  html[data-desk="1"] .tabbar .tab:hover{background:rgba(255,255,255,.06)}
+  /* the moving glass lens is made for a bar that runs left-right; in the sidebar the chosen page gets a still glass pill instead */
+  html[data-desk="1"] .tabbar>.lens{display:none}
+  html[data-desk="1"] .tabbar .tab.on{background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 60%,rgba(255,255,255,.09));box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 6px 18px rgba(0,0,0,.35)}
+  /* pages */
+  html[data-desk="1"] .screen{padding-left:calc(var(--side) + max(28px,(100vw - var(--side) - var(--deskw)) / 2));padding-right:max(36px,(100vw - var(--side) - var(--deskw)) / 2);padding-bottom:130px}
+  html[data-desk="1"] .grid{grid-template-columns:repeat(auto-fill,minmax(176px,1fr))}
+  html[data-desk="1"][data-bigcovers="1"] .grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+  html[data-desk="1"] .hscroll{margin-right:0;padding-right:0}
+  html[data-desk="1"] .detail-art{width:min(30vh,260px)}
+  /* the mini player: a bar along the bottom */
+  html[data-desk="1"] .mini{left:calc(var(--side) + 8px);right:16px;width:auto;bottom:16px;height:74px;padding:8px 16px 8px 8px}
+  html[data-desk="1"] #app .mini{background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 55%,rgba(255,255,255,.06)),rgba(16,16,18,.9);backdrop-filter:blur(22px) saturate(1.5)!important;-webkit-backdrop-filter:blur(22px) saturate(1.5)!important}
+  html[data-desk="1"] .mini .cover{width:58px}
+  html[data-desk="1"] .mini .meta b{font-size:1.02rem}
+  html[data-desk="1"] .mini .meta span{font-size:.86rem}
+  html[data-desk="1"] .mini .mb{width:48px;height:48px}
+  html[data-desk="1"] .toast{left:calc(var(--side) + 24px);right:24px;margin:0 auto;max-width:560px;bottom:108px}
+  /* Now Playing: cover left, controls right */
+  html[data-desk="1"] .np{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,520px);grid-template-rows:1fr auto auto auto auto auto auto 1fr;column-gap:clamp(32px,5vw,88px);row-gap:6px;
+    padding:56px clamp(40px,6vw,120px) 40px;align-items:center}
+  html[data-desk="1"] .np .grabbtn{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:3}
+  html[data-desk="1"] .np .art{grid-column:1;grid-row:1 / -1;height:100%;max-height:calc(100vh - 110px);padding:0;container-type:size}
+  html[data-desk="1"] .np .art .cover{height:auto;max-height:none;max-width:none;aspect-ratio:1/1;width:min(100cqw,100cqh,720px);border-radius:24px}
+  html[data-desk="1"] .np .titles{grid-column:2;grid-row:2}
+  html[data-desk="1"] .np .npmeta{grid-column:2;grid-row:3}
+  html[data-desk="1"] .np .scrub{grid-column:2;grid-row:4}
+  html[data-desk="1"] .np .times{grid-column:2;grid-row:5}
+  html[data-desk="1"] .np .transport{grid-column:2;grid-row:6;margin-top:8px}
+  html[data-desk="1"] .np .bottom{grid-column:2;grid-row:7;margin-top:14px}
+  html[data-desk="1"] .np .titles b{font-size:1.9rem}
+  /* lyrics: a centred column (the lines keep the size chosen in Settings > Lyrics) */
+  html[data-desk="1"] .lyr:not(.lyprev){padding:28px max(48px,(100vw - 900px) / 2) 0}
+  /* sheets (menus, Play on, info): a centred card instead of a bar across the whole window */
+  html[data-desk="1"] #sheet .sheetbox:not(.popcard){left:0;right:0;margin:0 auto;width:min(640px,calc(100vw - 48px));max-height:calc(100vh - 60px);overflow:auto}
+  /* things a mouse can point at */
+  html[data-desk="1"] button,html[data-desk="1"] [data-act]{cursor:pointer}
+}
+/* v405b: the speaker / casting button works on Windows too (this PC's outputs + Chromecast): nothing hidden any more */

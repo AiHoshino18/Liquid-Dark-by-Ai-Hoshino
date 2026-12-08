@@ -142,6 +142,10 @@ Android 5.1 (API 22) and newer. It also works with Android Auto and casting.
 
 Open the **Releases** page of this repository on your phone, download `liquid-dark.apk` and open it. Pick your music folder once and your library is ready, and updates arrive inside the app. Details are in [Get the app](#get-the-app).
 
+### Is there a Windows version?
+
+Yes. Liquid Dark also runs on Windows 10 and 11, with a desktop layout (a sidebar, wide pages and a player bar), every format including ALAC, true gapless playback, separate speed and pitch, casting to Chromecast and Google / Nest speakers, a desktop widget, media keys, taskbar buttons, the tray and automatic updates. Download `Liquid-Dark-Setup.exe` from the same **Releases** page. The PC keeps its own library and history.
+
 ### Is it free and open source?
 
 Yes. Liquid Dark is free and open source under the MIT license.

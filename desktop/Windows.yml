@@ -1,0 +1,131 @@
+# Liquid Dark for Windows (v405b).
+# On GitHub this file is .github/workflows/windows.yml (the owner keeps it as Windows.yml). The project zip carries the same file as desktop/Windows.yml;
+# tests/desktop-core.test.mjs checks that copy and, once windows.yml is on GitHub, that both are the same.
+# Builds the Windows 10 / 11 app (desktop/, Electron) from the same project and puts the installer on the same "latest" release as the APK:
+#   Releases > Latest build > Liquid-Dark-Setup.exe   (plus Liquid-Dark-Setup-<build>.exe + .sha256, which the Windows app's own update check reads)
+# It starts by itself after every "Liquid Dark build" run that succeeded (so the project zip is already unpacked), or by hand: Actions > Liquid Dark Windows > Run workflow.
+# GitHub starts it that way only when THIS file is on the repo's default branch (main): add it on main, as .github/workflows/windows.yml.
+# A quick check on Linux runs first: when neither the app nor desktop/ changed (a picture upload, say), it stops there and no Windows machine is started.
+# The Windows player's decoder (ffmpeg, from the ffmpeg-static package) is downloaded by npm ci on the Windows machine; it is NOT in the zip (that keeps the zip small).
+# It never touches the APK, its checksum, the update manifest, the release notes, the signing key or any picture folder.
+# Nothing to set up: no key store or password is needed (the Windows installer is not signed, so Windows SmartScreen may say "unknown publisher" the first time:
+# More info > Run anyway).
+name: Liquid Dark Windows
+on:
+  workflow_run:
+    workflows: ["Liquid Dark build"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Build the Windows app even if nothing changed since the last one"
+        type: boolean
+        default: false
+concurrency: { group: "windows-exe", cancel-in-progress: false }
+permissions:
+  contents: write   # only to put the installer on the "latest" release
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      go: ${{ steps.chk.outputs.go }}
+      id: ${{ steps.chk.outputs.id }}
+      code: ${{ steps.chk.outputs.code }}
+      branch: ${{ steps.chk.outputs.branch }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ github.event.workflow_run.head_branch || github.ref_name }}", fetch-depth: 1 }   # the branch tip: after the build run it holds the unpacked project
+      - name: Is there a new Windows app to build?
+        id: chk
+        run: |
+          echo "branch=${{ github.event.workflow_run.head_branch || github.ref_name }}" >> "$GITHUB_OUTPUT"
+          if [ ! -f package.json ] || [ ! -f desktop/package.json ] || [ ! -f desktop/package-lock.json ]; then
+            echo "::notice::No desktop/ folder in this branch yet (upload a project zip that has it). Nothing to build."; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # the Windows app's identity: the app code (same fingerprint as the APK) + every file of desktop/
+          CODE=$(python3 scripts/app-fingerprint.py)
+          DESK=$(git ls-files -s desktop | sha256sum | cut -c1-16)
+          ID="$CODE-$DESK"; echo "id=$ID" >> "$GITHUB_OUTPUT"; echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          OLD=""
+          if gh release download latest -p windows-build.txt -O "$RUNNER_TEMP/old.txt" --clobber >/dev/null 2>&1; then OLD=$(tr -d '\r\n' < "$RUNNER_TEMP/old.txt"); fi
+          if [ "$OLD" = "$ID" ] && [ "${{ inputs.force }}" != "true" ]; then
+            echo "::notice::The Windows app on the release is already this version ($ID). Nothing to build (Run workflow with force to build anyway)."; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+  windows:
+    needs: check
+    if: needs.check.outputs.go == 'yes'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep the files exactly as committed (no CRLF), so the app code matches the APK's
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with: { ref: "${{ needs.check.outputs.branch }}", fetch-depth: 1 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: "package-lock.json\ndesktop/package-lock.json" }
+      - name: Build the app's pages
+        env:
+          VITE_REPO: ${{ github.repository }}
+          VITE_BRANCH: ${{ github.event.repository.default_branch }}
+          VITE_CODE_ID: ${{ needs.check.outputs.code }}
+        run: |
+          npm ci
+          npm run build
+          rm -rf desktop/app && cp -r dist desktop/app
+      - name: App icon (the newest app logo, like the APK)
+        run: |
+          python -m pip install --quiet pillow
+          python - <<'PY'
+          import json, pathlib
+          from PIL import Image
+          d = pathlib.Path('app-logo-pic'); pick = None
+          try: pick = d / json.load(open(d / 'latest.json'))['name']
+          except Exception: pass
+          if not (pick and pick.is_file()):
+              pics = [p for p in d.glob('*') if p.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp')] if d.is_dir() else []
+              pick = max(pics, key=lambda p: p.stat().st_mtime) if pics else None
+          if pick:
+              im = Image.open(pick); im.seek(0); im = im.convert('RGBA'); s = max(im.size)
+              sq = Image.new('RGBA', (s, s), (0, 0, 0, 0)); sq.paste(im, ((s - im.width) // 2, (s - im.height) // 2))
+              sq.resize((512, 512), Image.LANCZOS).save('desktop/build/icon.png'); print('icon from', pick)
+          else: print('no app logo: the built-in icon is used')
+          PY
+      - name: Build the Windows installer
+        id: exe
+        run: |
+          BUILD=$(date -u +%s)
+          printf '{"build":%s,"repo":"%s"}\n' "$BUILD" "$GITHUB_REPOSITORY" > desktop/build-info.json
+          cd desktop
+          npm ci   # also downloads the Windows ffmpeg (ffmpeg-static) that plays every format, ALAC included
+          FF=$(node -p "require('ffmpeg-static')"); [ -f "$FF" ] || { echo "::error::ffmpeg was not downloaded ($FF)"; exit 1; }
+          "$FF" -hide_banner -version | head -1
+          if "$FF" -hide_banner -filters 2>/dev/null | grep -q rubberband; then echo "pitch: rubberband"; else echo "pitch: asetrate + atempo"; fi
+          npx electron-builder --win nsis --x64 --publish never
+          SRC=$(ls out/Liquid-Dark-Setup*.exe | head -1); [ -n "$SRC" ] || { echo "::error::electron-builder made no .exe"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/rel"; EXE="Liquid-Dark-Setup-$BUILD.exe"
+          cp "$SRC" "$RUNNER_TEMP/rel/$EXE"; cp "$SRC" "$RUNNER_TEMP/rel/Liquid-Dark-Setup.exe"
+          cd "$RUNNER_TEMP/rel"
+          sha256sum "$EXE" | cut -d' ' -f1 > "$EXE.sha256"; sha256sum Liquid-Dark-Setup.exe | cut -d' ' -f1 > Liquid-Dark-Setup.exe.sha256
+          echo "${{ needs.check.outputs.id }}" > windows-build.txt
+          echo "exe=$EXE" >> "$GITHUB_OUTPUT"; ls -la
+      - name: Put the installer on the "latest" release
+        run: |
+          cd "$RUNNER_TEMP/rel"; EXE="${{ steps.exe.outputs.exe }}"
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest build" --latest --notes "Newest build."
+          gh release upload latest "$EXE" "$EXE.sha256" --clobber
+          gh release upload latest Liquid-Dark-Setup.exe Liquid-Dark-Setup.exe.sha256 windows-build.txt --clobber
+          # keep only the newest numbered installer (the APK files are never matched)
+          gh release view latest --json assets --jq '.assets[].name' | grep -E '^Liquid-Dark-Setup-[0-9]{10}\.exe(\.sha256)?$' | grep -vxF -e "$EXE" -e "$EXE.sha256" | while read -r old; do gh release delete-asset latest "$old" --yes || true; done
+          {
+            echo "### Liquid Dark for Windows"
+            echo "- Download: **Releases > Latest build > Liquid-Dark-Setup.exe**"
+            echo "- Build $EXE"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -10,8 +10,13 @@ import { smartShuffle, restoreOrder } from './shuffle.js';
 import { cleanMinutes } from './sleep.js';
 import { toBase64 } from './transfer.js';
 
-export const isNative = Capacitor.isNativePlatform();
-const N = isNative ? registerPlugin('LiquidNative') : null;
+/* Liquid Dark for Windows (desktop/): the Electron app hands over window.lfDesktop.plugin, the SAME calls, answers and events as the Android plugin
+   (desktop/preload.cjs + desktop/lib/*.cjs), so everything below runs unchanged on a PC. isNative stays true there: it means "a real player, real files". */
+const D = typeof window !== 'undefined' && window.lfDesktop && window.lfDesktop.plugin ? window.lfDesktop : null;
+export const isDesktop = !!D;
+export const isNative = Capacitor.isNativePlatform() || isDesktop;
+const N = isDesktop ? D.plugin : isNative ? registerPlugin('LiquidNative') : null;
+const srcOf = p => (isDesktop ? D.fileSrc(p) : Capacitor.convertFileSrc(p));   // a file path -> an address the page can load
 const nat = (m, a) => (N ? N[m](a) : Promise.resolve({}));   // call the plugin; resolves {} in a browser
 const un = x => String(x ?? '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
@@ -54,7 +59,7 @@ export const store = {
 };
 
 // T4c step 3: native returns the saved cover FILE path. `cover` becomes a WebView url; `coverPath` stays raw (used for the notification artwork).
-const fixCovers = r => { (r.tracks || []).forEach(t => { if (t.cover) { t.coverPath = t.cover; t.cover = Capacitor.convertFileSrc(t.cover); } }); return r; };
+const fixCovers = r => { (r.tracks || []).forEach(t => { if (t.cover) { t.coverPath = t.cover; t.cover = srcOf(t.cover); } }); return r; };
 
 /* ---------- browser mock player ---------- */
 let timer = null;
@@ -118,11 +123,12 @@ if (N) {
   N.addListener('onPlayCounted', () => emit('onPlayCounted', {}));   // v145b: the playback service counted a play (see ListenTracker)
   N.addListener('onSleepTimer', e => sleepSet(e.active, e.endOfSong, e.endsInMs, e.fired));   // T22: the service started / cancelled / fired the timer
   N.addListener('onBluetooth', e => emit('onBluetooth', e));   // v77: a Bluetooth audio device connected / left: { devices:[{name,type}], change, name }
-  N.addListener('onScanProgress', e => emit('onScanProgress', { done: e.done, total: e.total, phase: e.phase || 'read', found: e.found || 0, name: e.name || '', cover: e.cover ? Capacitor.convertFileSrc(e.cover) : '' }));   // T18 / v101: JS-only event { done, total, phase: walk | read | save, found, name (last file), cover (newest saved cover, shown by the scan card) }
+  N.addListener('onScanProgress', e => emit('onScanProgress', { done: e.done, total: e.total, phase: e.phase || 'read', found: e.found || 0, name: e.name || '', cover: e.cover ? srcOf(e.cover) : '' }));   // T18 / v101: JS-only event { done, total, phase: walk | read | save, found, name (last file), cover (newest saved cover, shown by the scan card) }
 }
 
 export const Native = {
   isNative,
+  isDesktop,   // Windows app (desktop/): Android-only settings are hidden, Settings > Windows is shown
   setCoverOverride: f => { coverFor = typeof f === 'function' ? f : null; },
   state: s,
   current: cur,
@@ -311,7 +317,7 @@ export const Native = {
       try {
         const out = [];
         for (const f of (r && r.files) || []) {
-          if (f.zip && f.path) { const buf = await fetch(Capacitor.convertFileSrc(f.path)).then(x => { if (!x.ok) throw new Error('cannot read ' + f.name); return x.arrayBuffer(); }); out.push({ name: f.name, bytes: new Uint8Array(buf) }); }
+          if (f.zip && f.path) { const buf = await fetch(srcOf(f.path)).then(x => { if (!x.ok) throw new Error('cannot read ' + f.name); return x.arrayBuffer(); }); out.push({ name: f.name, bytes: new Uint8Array(buf) }); }
           else out.push({ name: f.name, text: f.text });
         }
         return { files: out };
@@ -364,9 +370,9 @@ export const Native = {
   getCanvas: () => (N ? N.getCanvas() : Promise.resolve({ map: (() => { try { return JSON.parse(localStorage.getItem('lf.canvas')) || {}; } catch { return {}; } })() })),
   saveCanvas: map => { if (N) return N.saveCanvas({ map }); try { localStorage.setItem('lf.canvas', JSON.stringify(map)); } catch {} return Promise.resolve(); },
   pickMedia: () => (N ? N.pickMedia() : Promise.reject('Android only')),
-  fileUrl: p => (isNative && p ? Capacitor.convertFileSrc(p) : (/^(data:|blob:)/.test(String(p || '')) ? p : '')),   // v334: the browser demo has no files; a cover given as a data: / blob: address is shown as it is (tests of original covers)
+  fileUrl: p => (isNative && p ? srcOf(p) : (/^(data:|blob:)/.test(String(p || '')) ? p : '')),   // v334: the browser demo has no files; a cover given as a data: / blob: address is shown as it is (tests of original covers)
   // v150: second copy of custom pictures as plain files (Android only; null in a browser). See picmirror.js
-  pics: N ? { putPic: a => N.putPic(a), picPath: a => N.picPath(a), delPic: a => N.delPic(a), listPics: () => N.listPics(), url: p => Capacitor.convertFileSrc(p) } : null,
+  pics: N ? { putPic: a => N.putPic(a), picPath: a => N.picPath(a), delPic: a => N.delPic(a), listPics: () => N.listPics(), url: p => srcOf(p) } : null,
   // T11: Song Info raw data (tags, audio, pictures, matched .lrc). Browser mock = demo record.
   getSongInfo: t => (N ? N.getSongInfo({ uri: t.uri, lrc: t.lrc || '' }) : Promise.resolve({ tags: { TITLE: t.title, DATE: '2020', GENRE: '' }, tech: { bits: 16, rate: 44100, channels: 2, samples: Math.round((t.dur || 0) * 44100), minBlock: 4096, maxBlock: 4096, md5: '', size: 0 }, pics: [], lrc: null })),
   // T9: full lyric text. Android reads the matched .lrc (or the embedded tag) on demand; browser returns the demo lyric.
