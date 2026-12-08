@@ -10,6 +10,9 @@
 
 
 
+## v400 Artist Check: Artist tag only, typos too
+- Artist Check now looks only at each song's Artist tag, and also finds the name spelled a little differently there ("The Weekend", "TheWeeknd"), so the songs that make 446 into 449 show up.
+
 ## v399 Artist Check
 - New on the Search page: Artist Check. Type an artist and it lists the songs (and their albums) whose tags name that artist but that are not on the artist's page, with where the name was found, for example 446 songs on the page, 3 left out, 449 with them. Tap a song to play it, or ⋯ › Edit tags to fix it; the list updates right away.
 - Don't want it? Settings > Library > Artist Check button hides it.

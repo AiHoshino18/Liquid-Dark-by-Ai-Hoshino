@@ -7,6 +7,13 @@
 
 
 
+## v400 Artist Check looks only in the Artist tag, and finds misspelt names (owner: "it should look only in the artist tag"; "weeknd has 446 songs but on my device 449 exist, so it should show the remaining 3") - version stays 0.210.0
+WHAT:
+- artistcheck.js findMissing(): only the song's own Artist tag (acGet passes { artist } only); title, album name and album artist are no longer looked at (creditParts removed).
+- New: spelledLike(tag, keys): each artist in the tag (split at , ; & / | · • + and x feat. ft. featuring with vs. pres. presents) compared whole, squashed (no spaces), edit distance <= 1 (<= 2 for names of 10+ letters; names under 6 letters exact): "The Weekend", "TheWeeknd" are found, "Vampire Weekend", "Drakeo" (for Drake) are not. Shown as "Spelled differently in the artist tag “…”" (whyText()).
+- Page intro says "Songs whose Artist tag names them". Still only songs NOT counted on the artist's page are listed; summary = N on the page · K left out · with them N+K.
+TESTS: tests/v399-artist-check.test.mjs (artist tag only, spelling, whyText); tests/v399-check.py (left out: "A · B", "A | B", misspelt "The Weekend"; a title "- The Weeknd Cover" and an album "[Hosted by The Weeknd]" are not listed).
+
 ## v399 Artist Check: songs that name an artist but are not on their page (owner: "choose an artist, type their name, and it shows which albums and songs don't have that artist: if 3 more songs belong there it becomes 449 but it shows 446, so show those left-out ones; keep it near Search; an enable / disable option") - version stays 0.210.0
 WHAT:
 - src/artistcheck.js (pure): findMissing(names, tracks, get, countedIds) -> songs NOT counted on the artist's page whose artist tag / album artist names the artist anywhere (whole words), or whose title / album name names it in a credit part only ( ) [ ] { }, after " - ", after feat./ft./featuring/with/w/ (so "Back to the Future" is not by Future). Loose compare (acNorm): case, accents, apostrophes, punctuation ignored, & = and, $ = s (A$AP = ASAP), leading "The" optional. missingAlbums() groups them by album; acSuggest() for the name chips.

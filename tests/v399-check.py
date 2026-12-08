@@ -38,12 +38,13 @@ RAW = [T('s1', 'Starboy', 'The Weeknd', 'Starboy', 'The Weeknd'), T('s2', 'Party
        T('c1', 'Popular', 'The Weeknd, Playboi Carti & Madonna', 'The Idol', 'Various Artists'),
        # left out: the name is there, but in a form that does not make the song count
        T('m1', 'Lust For Life', 'Lana Del Rey · The Weeknd', 'Lust For Life', 'Lana Del Rey'),
-       T('m2', 'Blinding Lights - The Weeknd Cover', 'Chromatics', 'Covers', 'Chromatics'),
-       T('m3', 'Intro', 'DJ Spinz', 'Mixtape [Hosted by The Weeknd]', 'DJ Spinz'),
-       # never left out: the words are not a credit, or another artist
+       T('m2', 'Too Late', 'Chromatics | The Weeknd', 'Covers', 'Chromatics'),
+       T('m3', 'Intro', 'The Weekend', 'Mixtape', 'DJ Spinz'),
+       # never left out: v400 (owner: "it should look only in the artist tag"): the title, the album name and the album artist are not looked at
+       T('o1', 'Blinding Lights - The Weeknd Cover', 'Chromatics', 'Covers', 'Chromatics'), T('o2', 'Outro', 'DJ Spinz', 'Mixtape [Hosted by The Weeknd]', 'DJ Spinz'),
        T('n1', 'Back to the Future', 'Huey Lewis', 'Back to the Future', 'Huey Lewis'), T('n2', 'Mask Off', 'Future', 'FUTURE', 'Future'),
        T('n3', 'Weekend', 'Mac Miller', 'GO:OD AM', 'Mac Miller'), T('n4', 'September', 'Earth, Wind & Fire', 'Best Of', 'Earth, Wind & Fire')]
-LEFT = ['Lust For Life', 'Blinding Lights - The Weeknd Cover', 'Intro']
+LEFT = ['Lust For Life', 'Too Late', 'Intro']
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path=str(exe) if exe else None, args=['--no-sandbox'])
     p = br.new_context(viewport={'width': 390, 'height': 844}).new_page(); errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
@@ -66,11 +67,11 @@ with sync_playwright() as pw:
     summ = p.inner_text('#acres .acsum')
     check('6 songs on their page' in summ and '3 left out' in summ and 'would be 9 songs' in summ, f'summary: 6 on the page, 3 left out, 9 with them {summ!r}')
     got = p.evaluate("[...document.querySelectorAll('#acres .acitem .meta b')].map(b => b.textContent.trim())")
-    check(sorted(got) == sorted(LEFT), f'exactly the 3 left-out songs are listed (artist tag "A · B", title "- The Weeknd Cover", album "[Hosted by The Weeknd]") {got}')
+    check(sorted(got) == sorted(LEFT), f'exactly the 3 left-out songs are listed (artist tags "A · B", "A | B", and the misspelt "The Weekend"); nothing found only in a title, album name or album artist {got}')
     why = p.evaluate("[...document.querySelectorAll('#acres .acwhy')].map(b => b.textContent.trim())")
-    check(len(why) == 3 and any('artist tag' in w for w in why) and any('title' in w for w in why) and any('album name' in w for w in why), f'each one says where the name was found {why}')
+    check(len(why) == 3 and sum(w.startswith('Named in the artist tag') for w in why) == 2 and 'Spelled differently in the artist tag “The Weekend”' in why, f'each one shows its artist tag {why}')
     alb = p.evaluate("[...document.querySelectorAll('#acres .alist .meta b')].map(b => b.textContent.trim())")
-    check(sorted(alb) == sorted(['Lust For Life', 'Covers', 'Mixtape [Hosted by The Weeknd]']), f'their albums are listed too {alb}')
+    check(sorted(alb) == sorted(['Lust For Life', 'Covers', 'Mixtape']), f'their albums are listed too {alb}')
     check(p.evaluate("[...document.querySelectorAll('#acres .alist .meta span')].every(s => /1 left out/.test(s.textContent))"), 'each album says how many of its songs are left out')
     p.screenshot(path=str(OUT / '2_artist_check.png'), full_page=True)
     p.evaluate("[...document.querySelectorAll('#acres h2.sec')].pop().scrollIntoView({ block: 'start' })"); p.wait_for_timeout(300); p.screenshot(path=str(OUT / '2b_left_out_songs.png'))

@@ -142,7 +142,7 @@ import { artistKey } from './artistnames.js';
 import { morphHtml } from './morph.js';
 import { STATS_FILE, cleanStats, bump, mergePlays, recentList, topList, makeCounter } from './stats.js';
 import { IDKEYS_FILE, cleanKeys, relinkIds } from './idrelink.js';
-import { findMissing, missingAlbums, acSuggest, whereLabel } from './artistcheck.js';
+import { findMissing, missingAlbums, acSuggest, whyText } from './artistcheck.js';
 
 const APP_VERSION = pkg.version;
 const APP_BUILD = String(pkg.version).split('.')[1] || pkg.version;   // 0.210.0 -> 210, the number the README, UPDATES and the workflow use
@@ -702,7 +702,7 @@ function results() {
 /* v399 Artist Check (Search > Artist Check; Settings > Artist Check button). acTyped = the text in the box, acName = the artist being checked (raw text). */
 let acTyped = '', acName = '';
 const acSugHtml = () => { const sg = acSuggest(acTyped, artists, unesc).filter(n => unesc(n) !== acName); return sg.map(n => `<button class="chip" data-act="ac-pick" data-n="${n}">${n}</button>`).join(''); };
-const acGet = t => { const a = trackAlbum(t); return { artist: unesc(t.trackArtist || ''), albumArtist: unesc(a.artist || ''), title: unesc(t.title || ''), album: unesc(a.title || '') }; };
+const acGet = t => ({ artist: unesc(t.trackArtist || '') });   // v400: only the Artist tag is looked at
 function acResHtml() {
   if (!acName) { snap.acheck = []; return ''; }
   const shown = artistName(E(acName)), n = shown || E(acName), on = shown ? artistTracks(n) : [], ids = new Set(on.map(t => t.id));
@@ -714,7 +714,7 @@ function acResHtml() {
   return head + (smartArtists() ? '' : '<p class="acintro">Smart artist grouping is off, so songs credited to several artists are not split. Turn it on in Settings to count them.</p>')
     + `<p class="acintro">To count a song, tap ⋯ › Edit tags and put the artist in the Artist tag, separated with “;” (for example “${n}; Other Artist”).</p>`
     + (as.length ? `<h2 class="sec">Albums</h2>${albumList(as, ([a, k]) => albumRow(a, '', `${k} left out`))}` : '')
-    + `<h2 class="sec">Songs</h2>${miss.map((m, i) => `<div class="acitem">${songRow(m.t, 'acheck', i)}<p class="acwhy">Named in the ${m.where.map(([k, v]) => `${whereLabel(k)} “${E(v)}”`).join(' and the ')}</p></div>`).join('')}`;
+    + `<h2 class="sec">Songs</h2>${miss.map((m, i) => `<div class="acitem">${songRow(m.t, 'acheck', i)}<p class="acwhy">${E(whyText(m.where))}</p></div>`).join('')}`;
 }
 const acRun = name => { acName = String(name || '').trim(); const r = $('#acres'), sg = $('#acsug'); if (r) r.innerHTML = acResHtml(); if (sg) sg.innerHTML = acSugHtml(); };
 const sub = {
@@ -783,7 +783,7 @@ const sub = {
     ${ts.length ? actions('artist:' + n) : ''}</div><div class="dbody">${as.length ? `<h2 class="sec">Albums</h2>${albumList(as)}` : ''}
     ${ts.length ? `<h2 class="sec">Songs</h2>${ts.map((t, i) => songRow(t, 'artist:' + n, i)).join('')}` : ''}</div></div>`; },
   artcheck: () => `${header({ back: 1 })}<h1 class="large">Artist Check</h1>
-    <p class="acintro">Type an artist. Songs whose tags name them but that are not on their page are listed here, with their albums.</p>
+    <p class="acintro">Type an artist. Songs whose Artist tag names them but that are not on their page are listed here, with their albums.</p>
     <label class="searchpill">${I.search}<input id="acq" aria-label="Artist name" placeholder="Artist name" value="${E(acTyped)}" autocomplete="off" enterkeyhint="search"></label>
     <div class="acsug" id="acsug">${acSugHtml()}</div><div id="acres">${acResHtml()}</div>`,   // v399
   homecustom: id => {   // v119: edit one of your own Home sections: name, items (order, remove) and a search to add albums, artists and songs
