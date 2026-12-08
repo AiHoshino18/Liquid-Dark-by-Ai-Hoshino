@@ -10,6 +10,20 @@
 
 
 
+## v404 Background pictures and GIFs fit properly
+- New default, Smart fit: a picture or GIF with about the same shape as your screen fills it; any other shape (a wide GIF, a square picture, a tiny GIF) is shown whole, with a soft blurred copy of itself around it instead of being blown up and cut off. It adjusts when you turn the phone. Fill screen and Fit whole picture are still in Settings > Background.
+
+## v403 Four more ways into the album
+- Settings > Now Playing shortcuts > Going to the album has four new choices next to the first four: Spring cover (the cover flies over and settles with a soft spring while the page flows in), Cascade (the album page builds itself top to bottom), Liquid ripple (the album spreads out of the cover like liquid) and Through the cover (you dive into the cover and the album opens out of its own cover).
+
+## v402 Perfect sync for the word fade-in
+- New in Settings > Lyrics animation: Perfect sync (on by default). The app listens to each song once, in the background, and lights every word up when the voice actually sings it, instead of guessing from the line's time. The first time a song's lyrics open it takes a few seconds; until then the usual timing is used.
+- Want your own pace instead? Move the Fade-in speed slider: that sets a custom speed and turns Perfect sync off. Lyrics that come with their own word times always use those.
+
+## v401 New ways into the album, no more slide from the right
+- Double tapping the cover (or Go to Album) has four new animations, chosen in Settings > Now Playing shortcuts > Going to the album: Shared cover (default, the cover flies to its place on the album page), Fold into cover, Soft blur and Depth zoom.
+- Fixed: after the animation the album page no longer blinks and slides in again from the right, and nothing snaps at the end.
+
 ## v400 Artist Check: Artist tag only, typos too
 - Artist Check now looks only at each song's Artist tag, and also finds the name spelled a little differently there ("The Weekend", "TheWeeknd"), so the songs that make 446 into 449 show up.
 

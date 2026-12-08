@@ -14,15 +14,15 @@ test('v298 fillWords: words share the line time by length, start at the line, st
   assert.deepEqual(fillWords([{ t: null, text: 'x', words: null }]), [{ t: null, text: 'x', words: null }]);
 });
 test('v298 wired: only with Word fade-in on and synced lyrics', () => {
-  assert.match(M, /lyr = parseLrc\(text\); if \(lyr\.synced && set\.lyWordFade !== false\) lyr = \{ \.\.\.lyr, lines: fillWords\(lyr\.lines, set\.lyWordSpeed\) \};/);
+  assert.match(M, /lyr = parseLrc\(text\); if \(lyr\.synced && set\.lyWordFade !== false\) lyr = \{ \.\.\.lyr, lines: fillWords\(lyr\.lines, lyWordSpeedNow\(\)\) \};/);   // v402: lyWordSpeedNow() = the slider, or 100 % with Perfect sync
 });
 test('v299 Fade-in speed: 50-200 % (default 100), faster = shorter, saved + exported, slider only while Word fade-in is on', () => {
   const r = parseLrc('[00:10.00]Neon rivers running down the avenue\n[00:30.00]x');
   const end = sp => fillWords(r.lines, sp)[0].words.at(-1).t;
   assert.ok(end(200) < end(100) && end(100) < end(50)); assert.equal(end('x'), end(100)); assert.equal(end(999), end(200));
-  assert.match(M, /lyWordSpeed: 100/); assert.match(M, /fillWords\(lyr\.lines, set\.lyWordSpeed\)/);
+  assert.match(M, /lyWordSpeed: 100/); assert.match(M, /function lyWordSpeedNow\(\) \{ return lyPerfectOn\(\) \? 100 : set\.lyWordSpeed; \}/);
   assert.equal((M.match(/set\.lyWordSpeed = Math\.max\(50, Math\.min\(200, Math\.round\(\+set\.lyWordSpeed\) \|\| 100\)\);/g) || []).length, 2, 'cleaned at start-up and on import');
-  assert.match(M, /\$\{set\.lyWordFade !== false \? `<div class="animrow"><b>Fade-in speed/);
+  assert.match(M, /\$\{set\.lyWordFade !== false \? `<div class="setrow"><div class="tx"><b>Perfect sync<\/b>/); assert.match(M, /data-lwrow><b>Fade-in speed/);
   assert.match(readFileSync(new URL('../src/settingsio.js', import.meta.url), 'utf8'), /lyWordSpeed: 'Lyrics: word fade-in speed'/);
 });
 test('v391 timing: a line\'s words are spread over the time it is really sung (until just before the next line), by syllables; a line before a long break fills at a singing pace', async () => {

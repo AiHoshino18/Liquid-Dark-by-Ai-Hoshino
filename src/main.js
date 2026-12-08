@@ -21,8 +21,8 @@ import * as MB from './mediabackup.js';   // v325: pictures & videos backup
 import { keyOfName } from './picmirror.js';
 import { useMirror, mirrorPut, mirrorGet, mirrorHas, mirrorDel, mirrorKeys, mirrorUrlSync, mirrorSyncKeys, mirrorForget, mirrorSync, mirrorPathSync, mirrorTombed, mirrorUntomb } from './picmirror.js';
 import { isPicFile, picType, describe as picDescribe, newPicId, isGif, fmtSize, idbBackend } from './plpics.js';
-import { parseLrc, currentIndex, fillWords } from './lrc.js';
-import { isPicFile as isBgFile, cleanDim, cleanFit, bgVars, idbBackend as bgBackend, BG_DIM_MIN, BG_DIM_MAX } from './bgmedia.js';   // v134: your own picture / GIF as the app background
+import { parseLrc, currentIndex, fillWords, voiceLine, voiceEnv } from './lrc.js';
+import { isPicFile as isBgFile, cleanDim, cleanFit, bgVars, bgSizeFor, idbBackend as bgBackend, BG_DIM_MIN, BG_DIM_MAX } from './bgmedia.js';   // v134: your own picture / GIF as the app background
 import { buildSongInfo } from './songinfo.js';
 import { buildExport, exportText, freeName, norm, nameKey } from './plexport.js';
 import * as PX from './plforeign.js';   // playlists from / to other apps (M3U8, XSPF, CSV, Spotify ...)
@@ -148,7 +148,7 @@ const APP_VERSION = pkg.version;
 const APP_BUILD = String(pkg.version).split('.')[1] || pkg.version;   // 0.210.0 -> 210, the number the README, UPDATES and the workflow use
 /* ---------- settings (persisted) ---------- */
 const TAB_MIN = 40, TAB_MAX = 220, NPC_MIN = 40, NPC_MAX = 100;
-const DEF = { contrast: false, motion: false, refract: true, albumInfo: true, bigCovers: false, redHover: true, anim: {}, tabs: { home: true, albums: true, library: true, search: true, settings: false }, tabOrder: ['home', 'albums', 'library', 'search', 'settings'], barSplit: { style: 'cell', stretch: 100, speed: 100, hide: 8, playHide: 0 }, lyWordFade: true, lyWordSpeed: 100, gearHide: 0, lyHead: true, lyHeadArt: 'custom', artShow: 'all', scanShow: 'all', xfOn: false, xfSec: 6, rgMode: 'off', rgPre: 0, spdOn: false, speed: 1, pitch: 1, skipSil: false, smartPl: true, savedQ: true, tagEdit: true, lyTimer: true, autoOn: true, castOn: true, npUi: null, holdPics: true, albNum: 'tag', albCount: true, lyQuick: 'ask', lyricApple: false, lyricSize: 'Medium', userName: '', npCover: 0, npImmersive: false, npTapOrig: true, home: null, tabSize: 'Medium', lyricStyle: 'classic', lyricBlur: false, lyricPal: false, timeStyle: 'left', bgDim: 40, bgFit: 'fill', lyAnim: {}, coverLyrics: true, autoplay: true, autoCheck: true, smartArtists: true, artCheck: true, sort: {}, recent: [] };
+const DEF = { contrast: false, motion: false, refract: true, albumInfo: true, bigCovers: false, redHover: true, anim: {}, tabs: { home: true, albums: true, library: true, search: true, settings: false }, tabOrder: ['home', 'albums', 'library', 'search', 'settings'], barSplit: { style: 'cell', stretch: 100, speed: 100, hide: 8, playHide: 0 }, lyWordFade: true, lyWordSpeed: 100, gearHide: 0, lyHead: true, lyHeadArt: 'custom', artShow: 'all', scanShow: 'all', xfOn: false, xfSec: 6, rgMode: 'off', rgPre: 0, spdOn: false, speed: 1, pitch: 1, skipSil: false, smartPl: true, savedQ: true, tagEdit: true, lyTimer: true, autoOn: true, castOn: true, npUi: null, holdPics: true, albNum: 'tag', albCount: true, lyQuick: 'ask', lyricApple: false, lyricSize: 'Medium', userName: '', npCover: 0, npImmersive: false, npTapOrig: true, home: null, tabSize: 'Medium', lyricStyle: 'classic', lyricBlur: false, lyricPal: false, timeStyle: 'left', bgDim: 40, bgFit: 'fill', lyAnim: {}, coverLyrics: true, autoplay: true, autoCheck: true, smartArtists: true, artCheck: true, lyPerfect: true, sort: {}, recent: [] };
 const SHOW_OPTS = ['all', 'original', 'custom'];   // v309 (owner): Rescan art / Rescan library show all pictures, only the original covers, or only your own pictures / GIFs
 let set = { ...DEF };
 try { set = { ...DEF, ...JSON.parse(localStorage.getItem('lf.settings') || '{}') }; } catch {}
@@ -174,7 +174,8 @@ function cleanExtras() {
   set.xfSec = cleanXfSec(set.xfSec); set.rgMode = cleanRgMode(set.rgMode); set.rgPre = cleanRgPre(set.rgPre); set.speed = cleanRate(set.speed); set.pitch = cleanRate(set.pitch);
   ['xfOn', 'spdOn', 'skipSil', 'coverWrite'].forEach(k => { set[k] = set[k] === true; });   /* v347: coverWrite off unless turned on (v379: no longer used: "Cover inside the file" is always offered, with its own confirmation) */
   ['smartPl', 'savedQ', 'tagEdit', 'lyTimer', 'autoOn', 'castOn', 'coverIn', 'lyLand'].forEach(k => { set[k] = set[k] !== false; });
-  set.artCheck = set.artCheck !== false;   // v399: Artist Check button, on by default   // v392: this used to sit inside the comment above (it never ran; everything reads these as on unless turned off, so nothing changes). coverIn = Settings > Library > Cover inside the files, lyLand = Settings > Lyrics > Landscape mode
+  set.artCheck = set.artCheck !== false;   // v399: Artist Check button, on by default
+  set.lyPerfect = set.lyPerfect !== false;   // v402: Perfect sync for the word fade-in, on by default (Custom speed turns it off)   // v392: this used to sit inside the comment above (it never ran; everything reads these as on unless turned off, so nothing changes). coverIn = Settings > Library > Cover inside the files, lyLand = Settings > Lyrics > Landscape mode
   set.npUi = cleanNpUi(set.npUi);   // v325: Player screen buttons
   set.holdPics = set.holdPics !== false; set.albCount = set.albCount !== false; set.lyQuick = set.lyQuick === 'lrc' || set.lyQuick === 'embed' ? 'file' : ['ask', 'file'].includes(set.lyQuick) ? set.lyQuick : 'ask';   /* v379: "Always in the app" is gone (no lyrics in the app): it becomes Ask every time */   /* v339: one choice for both kinds of lyrics */ set.albNum = ['tag', 'pos', 'off'].includes(set.albNum) ? set.albNum : 'tag';   // v332
 }
@@ -194,7 +195,7 @@ function applySettings(lazy) {
   h.dataset.immersive = set.npImmersive ? '1' : '0';   // v148+: Now Playing with the album cover filling the whole screen
   h.dataset.npcover = set.npCover > 0 ? '1' : '0'; h.style.setProperty('--npk', ((set.npCover > 0 ? set.npCover : 100) / 100).toFixed(2));   // v119: Now Playing cover size
   { const lv = lyaVars(set.lyAnim); for (const k in lv) h.style.setProperty(k, lv[k]); h.dataset.lyblur = cleanLya(set.lyAnim).blur > 0 ? '1' : '0'; }   // v119: Lyrics animation
-  { const bv = bgVars(set.bgDim, set.bgFit); for (const k in bv) h.style.setProperty(k, bv[k]); h.dataset.bgfit = cleanFit(set.bgFit); }   // v134: background picture dim + fit
+  { const bv = bgVars(set.bgDim, set.bgFit); for (const k in bv) h.style.setProperty(k, bv[k]); h.dataset.bgfit = cleanFit(set.bgFit); bgFitApply(); }   // v134: background picture dim + fit (v404: Smart fit)
   h.dataset.lyblur = set.lyricStyle === 'cover' && set.lyricBlur === true ? '1' : '0';   // Cover blur = style 'cover' + this flag (data-lyrstyle keeps only classic / cover)
   h.dataset.lyapple = set.lyricStyle === 'cover' && set.lyricApple === true && set.lyricBlur !== true && !set.lyricBg ? '1' : '0';   // v294: Apple gradient
   h.dataset.lypal = set.lyricStyle === 'cover' && set.lyricApple !== true && set.lyricPal === true && set.lyricBlur !== true && !set.lyricBg ? '1' : '0';
@@ -208,6 +209,7 @@ function applySettings(lazy) {
 }
 set.lyAnim = cleanLya(set.lyAnim);
 set.bgDim = cleanDim(set.bgDim); set.bgFit = cleanFit(set.bgFit);
+try { if (localStorage.getItem('lf-bgfit-v404') !== '1') { if (set.bgFit === 'fill') set.bgFit = 'smart'; localStorage.setItem('lf-bgfit-v404', '1'); } } catch { }   // v404: the old default (Fill screen) becomes Smart fit once
 if (!['classic', 'cover'].includes(set.lyricStyle)) set.lyricStyle = DEF.lyricStyle;
 delete set.lyricMix; set.lyricBlur = set.lyricStyle === 'cover' && set.lyricBlur === true; set.lyricPal = set.lyricStyle === 'cover' && !set.lyricBlur; set.lyricBg = set.lyricStyle === 'cover' && !set.lyricBlur && ['home', 'pic'].includes(set.lyricBg) ? set.lyricBg : ''; if (set.lyricBg) set.lyricPal = false; set.lyricInk = ['white', 'black'].includes(set.lyricInk) ? set.lyricInk : 'auto';   /* v278: lyrics text colour (auto = the style's own: red on classic, white on the others) */ /* v277 + v285: styles = classic, palette, blur, Home screen background (style 'cover' + lyricBg 'home') */   // 3 styles: classic, Cover colour palette, Cover blur. A saved plain 'cover' or the removed Cover colour mix becomes the palette
 set.lyWordSpeed = Math.max(50, Math.min(200, Math.round(+set.lyWordSpeed) || 100));   // v299
@@ -336,46 +338,114 @@ let gpFor = '';
 const trackAlbum = t => byAlbum(t.albumId) || NOALBUM;
 const snap = {};   // B2: the list a Recently / Most Played screen was BUILT from (data-i points into it)
 const closeNP = () => $('#np').classList.remove('open');
-/* v397 (owner: "when we double tap on the cover to go to the album, instead of a choppy screen switch, a fluid animation: fade in, zoom in, but instant; and a
-   different animation too; the user can switch between them"). Settings > Now Playing > Going to the album:
-   - zoom (default): the album page is drawn at once under the player; the player fades out while growing a little, the page fades in from slightly smaller (0.24 s).
-   - glide: the cover lifts off the player and flies to its place at the top of the album page (FLIP, 0.42 s) while the player fades and the page fades in.
-   - slide: as before (the player slides down, the page slides in).
-   GPU-only (transform / opacity). With Reduce Motion: a short plain fade. Used by the cover shortcuts (album / artist) and Go to Album in the player's ⋯ menu. */
-const NP_GO = { zoom: 'Fade & zoom', glide: 'Cover glide', slide: 'Slide down' };
-const npGoMode = () => NP_GO[set.npGo] ? set.npGo : 'zoom';
-let npGoT = 0;
+/* v401 (owner picked 1, 2, 3 and 6 in the Album Transition Picker: "remove the annoying snapping and opening to the right side, and the double showing,
+   double animation"). Settings > Now Playing > Going to the album:
+   - cover (default) Shared cover: the big cover shrinks and flies to its place on the album page while the player fades and the page fades in (0.38 s).
+   - fold  Fold into cover: the whole player shrinks into the album cover (scaled and clipped to the cover), the page appears around it (0.40 s).
+   - blur  Soft blur: the player blurs and fades out while the album page sharpens in (0.30 s).
+   - depth Depth zoom: the player sinks back and fades while the album page comes forward (0.32 s).
+   Why v397 slid in from the right AFTER its animation (the "double animation"): the page's own slide-in was only switched off WHILE the animation ran
+   (html.npgo); taking the switch away afterwards restarted it. Now the page is drawn "still" from its first frame (the same flag as an in-place redraw),
+   so its slide-in never starts, and nothing is put back that could start it. The player is hidden at once at the end (no slide-down), and every animation
+   ends exactly where the real page and cover are, so nothing jumps when it is cleaned up (no snapping).
+   Web Animations on transform / opacity (plus filter for Soft blur, clip-path for Fold), cancelled at the end. Reduce Motion: a 0.16 s fade.
+   Shared cover and Fold need the album cover on the page (an artist page, or a video cover for Shared cover, use Depth zoom).
+   v403 (owner's round-2 picks: 1, 3, 4, 5) adds:
+   - spring  Spring cover: Shared cover with a real spring (settles with a soft overshoot), then the page's parts flow in under it (about 0.5 s).
+   - cascade Cascade: the player fades; the album page builds itself top to bottom: cover, title, buttons, then each song (about 0.5 s).
+   - ripple  Liquid ripple: the album page spreads out of the cover like liquid, with a soft feathered edge (0.52 s).
+   - through Through the cover: you dive into the cover; the album page opens out of its own cover (0.42 s).
+   Every animation ends exactly at the page's real place, and the cleanup waits for the last one (cascade rows included). */
+const NP_GO = { cover: 'Shared cover', fold: 'Fold into cover', blur: 'Soft blur', depth: 'Depth zoom', spring: 'Spring cover', cascade: 'Cascade', ripple: 'Liquid ripple', through: 'Through the cover' };
+/* a real spring (mass 1), sampled into a CSS linear() easing; older WebViews get a cubic-bezier with a small overshoot */
+const npSpring = (z, w, fb) => { try { const wd = w * Math.sqrt(1 - z * z), pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * .55, x = 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t)); pts.push(+x.toFixed(4)); } pts[40] = 1; const e = `linear(${pts.join(',')})`; return window.CSS && CSS.supports('transition-timing-function', e) ? e : fb; } catch { return fb; } };
+let NP_SPR = null, NP_SPR_SOFT = null;
+const npSprings = () => { if (!NP_SPR) { NP_SPR = npSpring(.68, 13, 'cubic-bezier(.2,.9,.25,1.08)'); NP_SPR_SOFT = npSpring(.82, 12, 'cubic-bezier(.2,.8,.2,1)'); } };
+const NP_GO_OLD = { zoom: 'depth', glide: 'cover', slide: 'cover' };   // choices saved by v397
+const npGoMode = () => NP_GO[set.npGo] ? set.npGo : NP_GO_OLD[set.npGo] || 'cover';
+let npGoEnd = null;
 function goFromNP(page, id) {
-  const np = $('#np'), html = document.documentElement, reduced = html.dataset.motion === 'reduce';
+  if (npGoEnd) npGoEnd();   // a second tap while one runs: finish that one first
+  const np = $('#np'), html = document.documentElement;
+  if (!np || !np.classList.contains('open')) { closeNP(); push(page, id); return; }
+  const reduced = html.dataset.motion === 'reduce' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   let mode = reduced ? 'fade' : npGoMode();
-  if (!np || !np.classList.contains('open') || mode === 'slide') { closeNP(); push(page, id); return; }
   const from = np.querySelector('.art .cover'), r0 = from && from.getBoundingClientRect();
-  if (mode === 'glide' && (page !== 'album' || !r0 || !r0.width || from.querySelector('video, canvas'))) mode = 'zoom';
-  clearTimeout(npGoT); document.querySelectorAll('.npgo-fly').forEach(e => e.remove());
-  html.classList.add('npgo');   // the album page skips its own slide-in; the player skips its slide-down
+  html.classList.add('npgo');   // the player must not slide down meanwhile
   push(page, id);
-  const scr = $('#sub .screen'), D = mode === 'glide' ? 420 : mode === 'fade' ? 160 : 240;
-  if (scr) scr.classList.add('npgo-in', 'npgo-' + mode);
-  np.classList.add('npgo-out', 'npgo-' + mode);
-  let fly = null, target = null;
-  if (mode === 'glide' && scr) {
-    target = scr.querySelector('.detail-art .cover') || scr.querySelector('.detail-art');
-    const r1 = target && target.getBoundingClientRect();
-    if (r1 && r1.width) {
-      fly = from.cloneNode(true); fly.classList.add('npgo-fly'); fly.removeAttribute('id');
-      Object.assign(fly.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', height: r0.height + 'px', margin: '0', zIndex: 80, transformOrigin: '0 0', pointerEvents: 'none' });
-      document.body.appendChild(fly); target.style.opacity = '0'; from.style.visibility = 'hidden';
-      const k = r1.width / r0.width;
-      try { fly.animate([{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: `translate3d(${r1.left - r0.left}px,${r1.top - r0.top}px,0) scale(${k})` }], { duration: D, easing: 'cubic-bezier(.22,.9,.25,1)', fill: 'forwards' }); } catch { }
-    }
+  const scr = $('#sub .screen'); if (scr) scr.classList.add('still');   // never its own slide-in: no second animation, nothing from the right
+  let target = null, r1 = null;
+  if (mode === 'cover' || mode === 'fold' || mode === 'spring') {
+    target = scr && (scr.querySelector('.detail-art .cover') || scr.querySelector('.detail-art')); r1 = target && target.getBoundingClientRect();
+    if (page !== 'album' || !r0 || !r0.width || !r1 || !r1.width || (mode !== 'fold' && from.querySelector('video, canvas'))) { mode = mode === 'spring' ? 'cascade' : 'depth'; target = null; }
   }
-  npGoT = setTimeout(() => {
-    np.classList.remove('open'); void np.offsetWidth;   // gone at once: no slide-down after the fade
-    np.classList.remove('npgo-out', 'npgo-zoom', 'npgo-glide', 'npgo-fade'); if (from) from.style.visibility = '';
-    if (target) target.style.opacity = ''; if (fly) fly.remove();
-    if (scr) scr.classList.remove('npgo-in', 'npgo-zoom', 'npgo-glide', 'npgo-fade');
-    html.classList.remove('npgo');
-  }, D + 20);
+  npSprings();
+  const anims = [], EZ = 'cubic-bezier(.2,.8,.2,1)'; let last = 160;   // last = when the last animation ends (ms)
+  const A = (el, kf, ms, delay = 0, easing = EZ) => { if (!el || !el.animate) return; try { anims.push(el.animate(kf, { duration: ms, delay, easing, fill: 'both' })); last = Math.max(last, delay + ms); } catch { } };
+  let fly = null, tm = 0, done = false, raf = 0;
+  const pageArt = scr && scr.querySelector('.detail-art');
+  const flowIn = (from0, step, dy, ms) => { if (!scr) return; let k = 0; scr.querySelectorAll('.detail-t, .actions > *, .songwrap, .row, h2.sec').forEach(el => { if (k >= 14 || (pageArt && pageArt.contains(el))) return; const r = el.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; A(el, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'translateY(0)' }], ms, from0 + k * step, NP_SPR_SOFT); k++; }); };
+  if (mode === 'cover') {
+    fly = from.cloneNode(true); fly.classList.add('npgo-fly'); fly.removeAttribute('id');
+    Object.assign(fly.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', height: r0.height + 'px', margin: '0', zIndex: 80, transformOrigin: '0 0', pointerEvents: 'none' });
+    document.body.appendChild(fly); target.style.opacity = '0'; from.style.visibility = 'hidden';
+    const k = r1.width / r0.width;
+    A(fly, [{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: `translate3d(${r1.left - r0.left}px,${r1.top - r0.top}px,0) scale(${k})` }], 380, 0, 'cubic-bezier(.25,.85,.25,1)');
+    A(np, [{ opacity: 1 }, { opacity: 0 }], 190, 0, 'ease-out');
+    A(scr, [{ opacity: 0 }, { opacity: 1 }], 240, 110, 'ease-out');
+  } else if (mode === 'fold') {
+    const rn = np.getBoundingClientRect(), k = r1.width / r0.width, x0 = r0.left - rn.left, y0 = r0.top - rn.top;
+    const tx = r1.left - rn.left - x0 * k, ty = r1.top - rn.top - y0 * k, rad = (parseFloat(getComputedStyle(target).borderTopLeftRadius) || 12) / k;
+    const clip = `inset(${y0}px ${rn.width - x0 - r0.width}px ${rn.height - y0 - r0.height}px ${x0}px round ${rad}px)`, to = `translate3d(${tx}px,${ty}px,0) scale(${k})`;
+    np.style.transformOrigin = '0 0';
+    A(np, [{ transform: 'translate3d(0,0,0) scale(1)', clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }, { transform: to, clipPath: clip, opacity: 1, offset: .9 }, { transform: to, clipPath: clip, opacity: 0 }], 400, 0, 'cubic-bezier(.3,.75,.25,1)');
+    A(scr, [{ opacity: 0 }, { opacity: 1 }], 260, 120, 'ease-out');
+  } else if (mode === 'blur') {
+    A(np, [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(12px)' }], 300, 0, 'ease-out');
+    A(scr, [{ opacity: 0, filter: 'blur(12px)' }, { opacity: 1, filter: 'blur(0px)' }], 300, 0, 'ease-out');
+  } else if (mode === 'depth') {
+    A(np, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.88)' }], 300, 0, 'ease-out');
+    A(scr, [{ opacity: 0, transform: 'scale(1.08)' }, { opacity: 1, transform: 'scale(1)' }], 320, 20);
+  } else if (mode === 'spring') {
+    fly = from.cloneNode(true); fly.classList.add('npgo-fly'); fly.removeAttribute('id');
+    Object.assign(fly.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', height: r0.height + 'px', margin: '0', zIndex: 80, transformOrigin: '0 0', pointerEvents: 'none' });
+    document.body.appendChild(fly); target.style.opacity = '0'; from.style.visibility = 'hidden';
+    const k = r1.width / r0.width;
+    A(fly, [{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: `translate3d(${r1.left - r0.left}px,${r1.top - r0.top}px,0) scale(${k})` }], 520, 0, NP_SPR);
+    A(np, [{ opacity: 1 }, { opacity: 0 }], 200, 0, 'ease-out');
+    A(scr, [{ opacity: 0 }, { opacity: 1 }], 160, 60, 'ease-out'); flowIn(140, 30, 18, 440);
+  } else if (mode === 'cascade') {
+    A(np, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.97)' }], 200, 0, 'ease-out');
+    if (pageArt) A(pageArt, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)' }], 420, 0, NP_SPR_SOFT);
+    flowIn(30, 34, 18, 420);
+  } else if (mode === 'ripple') {
+    // the player opens up from its cover like liquid spreading: a growing hole with a soft edge, the album page underneath
+    const cx = r0 && r0.width ? r0.left + r0.width / 2 : innerWidth / 2, cy = r0 && r0.width ? r0.top + r0.height / 2 : innerHeight / 3, D = 520, t0 = performance.now();
+    const far = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 120;
+    const paint = R => { const F = 70 + 40 * (1 - R / far), m = `radial-gradient(circle at ${cx}px ${cy}px, transparent ${Math.max(0, R - F)}px, #000 ${R}px)`; np.style.webkitMaskImage = m; np.style.maskImage = m; };
+    paint(0); last = Math.max(last, D);
+    const step = now => { const t = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - t, 3); paint(e * far); if (t < 1 && !done) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+  } else if (mode === 'through') {
+    const cx = r0 && r0.width ? r0.left + r0.width / 2 : innerWidth / 2, cy = r0 && r0.width ? r0.top + r0.height / 2 : innerHeight / 3;
+    const pr = pageArt ? pageArt.getBoundingClientRect() : null, sr = scr ? scr.getBoundingClientRect() : { left: 0, top: 0 };
+    np.style.transformOrigin = `${cx}px ${cy}px`;
+    if (scr) scr.style.transformOrigin = pr && pr.width ? `${pr.left - sr.left + pr.width / 2}px ${pr.top - sr.top + pr.height / 2}px` : '50% 30%';
+    A(np, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], 360, 0, 'cubic-bezier(.5,0,.75,.4)');
+    A(scr, [{ transform: 'scale(.55)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 380, 110, NP_SPR_SOFT);
+  } else {
+    A(np, [{ opacity: 1 }, { opacity: 0 }], 160, 0, 'linear');
+    A(scr, [{ opacity: 0 }, { opacity: 1 }], 160, 0, 'linear');
+  }
+  const end = () => {
+    if (done) return; done = true; npGoEnd = null; clearTimeout(tm);
+    np.classList.remove('open'); void np.offsetWidth;   // gone at once: no slide-down after it
+    anims.forEach(a => { try { a.cancel(); } catch { } });   // every animation ended where the real page is: nothing moves when they go
+    cancelAnimationFrame(raf); np.style.transformOrigin = ''; np.style.webkitMaskImage = ''; np.style.maskImage = ''; if (scr) scr.style.transformOrigin = '';
+    if (from) from.style.visibility = ''; if (target) target.style.opacity = ''; if (fly) fly.remove();
+    requestAnimationFrame(() => html.classList.remove('npgo'));
+  };
+  npGoEnd = end; tm = setTimeout(end, last + 40);
 }
 const scroller = () => $('#sub .screen');
 const E = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));   // dataset values arrive decoded: escape again to match the stored (escaped) names
@@ -849,7 +919,7 @@ const sub = {
       <button class="setrow" data-act="bgpick" style="width:100%;text-align:left"><span class="tx"><b>${on ? 'Choose another picture or GIF' : 'Choose a picture or GIF'}</b></span>${I.chev}</button>
       ${on ? `<button class="setrow" data-act="bgrm" style="width:100%;text-align:left"><span class="tx"><b>Back to default</b><span>Plain black. The picture file is deleted.</span></span></button>` : ''}</div>
     ${on ? `<div class="sethead">Look</div><div class="setcard">
-      <div class="setrow">${seg('bgfit', [['fill', 'Fill screen'], ['fit', 'Fit whole picture']], cleanFit(set.bgFit))}</div>
+      <div class="setrow" style="flex-direction:column;align-items:stretch;gap:8px">${seg('bgfit', [['smart', 'Smart fit'], ['fill', 'Fill screen'], ['fit', 'Fit whole picture']], cleanFit(set.bgFit))}<span class="bgfithint">${{ smart: 'Fills the screen when the picture has about the same shape; otherwise shows the whole picture with a soft blurred copy of it around it. Works for any size.', fill: 'Always fills the screen: the edges of a picture with another shape are cut off.', fit: 'Always shows the whole picture, with black around it.' }[cleanFit(set.bgFit)]}</span></div>
       <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Darken<span style="float:right;color:var(--text-2)" data-bgdimv>${set.bgDim}%</span></b><span>Makes text and buttons easier to read on a bright picture.</span><input type="range" data-bgdim min="${BG_DIM_MIN}" max="${BG_DIM_MAX}" step="1" value="${set.bgDim}" aria-label="Darken the background" style="width:100%;margin:10px 0 2px;accent-color:var(--accent);touch-action:pan-y"></div></div></div>` : ''}`;
   },
   npui: () => {   // v325: Settings > Now Playing > Player screen. A live preview on top; rows are dragged by ☰ (hidden arrow buttons stay for TalkBack only)
@@ -928,7 +998,7 @@ const sub = {
     <div class="animdock"><div class="lyr lyprev"><div class="lyprevbody" aria-hidden="true">${sample.map((t, i) => `<p class="ln tap${i === 0 ? ' cur' : ''}" data-li="${i}" style="--d:${Math.min(5, i)}">${lyPrevWords(t)}</p>`).join('')}</div></div>
       <div class="animdock-r"><span>Live preview: it uses your Background style and moves like the real lyrics.</span></div>
       <div class="animchips"><button class="chip" data-act="lya-preset" data-p="default">Default</button><button class="chip" data-act="lya-preset" data-p="smooth">Smooth</button><button class="chip" data-act="lya-preset" data-p="snappy">Snappy</button><button class="chip" data-act="lya-preset" data-p="blurry">Blurry</button><button class="chip" data-act="lya-preset" data-p="still">Minimal</button></div></div>
-    <div class="setcard"><div class="setrow"><div class="tx"><b>Word fade-in</b><span>Each word lights up as it is sung, smoothly from left to right (Apple Music style). Off = normal lyrics: the whole playing line lights up at once. Works with every text colour and background.</span></div><button class="toggle ${set.lyWordFade !== false ? 'on' : ''}" data-act="tg" data-k="lyWordFade" aria-label="Word fade-in"></button></div>${set.lyWordFade !== false ? `<div class="animrow"><b>Fade-in speed<em data-lwsv>${set.lyWordSpeed || 100}%</em></b><input type="range" data-lwspeed min="50" max="200" step="5" value="${set.lyWordSpeed || 100}" aria-label="Word fade-in speed"><span style="color:var(--text-2);font-size:.85rem">Higher = the words light up faster. For lyrics timed per word, their own timing is kept.</span></div>` : ''}</div>
+    <div class="setcard"><div class="setrow"><div class="tx"><b>Word fade-in</b><span>Each word lights up as it is sung, smoothly from left to right (Apple Music style). Off = normal lyrics: the whole playing line lights up at once. Works with every text colour and background.</span></div><button class="toggle ${set.lyWordFade !== false ? 'on' : ''}" data-act="tg" data-k="lyWordFade" aria-label="Word fade-in"></button></div>${set.lyWordFade !== false ? `<div class="setrow"><div class="tx"><b>Perfect sync</b><span>Listens to the song and lights each word up the moment the voice sings it. The first time takes a few seconds for each song; until then the usual timing is used. Lyrics that come with their own word times always use those.</span></div><button class="toggle ${set.lyPerfect !== false ? 'on' : ''}" data-act="tg" data-k="lyPerfect" aria-label="Perfect sync"></button></div><div class="animrow${set.lyPerfect !== false ? ' lwoff' : ''}" data-lwrow><b>Fade-in speed<em data-lwsv>${set.lyPerfect !== false ? 'Perfect sync' : (set.lyWordSpeed || 100) + '%'}</em></b><input type="range" data-lwspeed min="50" max="200" step="5" value="${set.lyWordSpeed || 100}" aria-label="Word fade-in speed"><span data-lwnote style="color:var(--text-2);font-size:.85rem">${set.lyPerfect !== false ? LW_NOTE_SYNC : LW_NOTE}</span></div>` : ''}</div>
     <div class="setcard">${LYA_DEFS.map(d => `<div class="animrow"><b>${d.label}<em data-lyv="${d.k}">${Math.round(set.lyAnim[d.k])}%</em></b><input type="range" data-lyk="${d.k}" min="${d.min}" max="${d.max}" step="1" value="${set.lyAnim[d.k]}" aria-label="${d.label}"><span style="display:block;color:var(--text-2);font-size:0.8125rem;margin-top:2px">${d.hint}</span></div>`).join('')}</div>`;
   },
   settings: (id) => {   // v287 (owner: "give settings a separate page"): id 'page' = Settings opened as its OWN page from the glass bar: no back arrow, a big title like Home / Albums; otherwise the usual screen with a back arrow
@@ -958,7 +1028,7 @@ const sub = {
       <button class="setrow" data-act="gest-pick" data-g="tap" style="width:100%;text-align:left"><span class="tx"><b>Tap the cover</b><span>Now: ${GEST_LBL[gestAct('tap')]}</span></span>${I.chev}</button>
       <button class="setrow" data-act="gest-pick" data-g="long" style="width:100%;text-align:left"><span class="tx"><b>Press and hold the cover</b><span>Now: ${GEST_LBL[gestAct('long')]}</span></span>${I.chev}</button>
       <button class="setrow" data-act="gest-pick" data-g="double" style="width:100%;text-align:left"><span class="tx"><b>Double tap the cover</b><span>Now: ${GEST_LBL[gestAct('double')]}</span></span>${I.chev}</button>
-      <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Going to the album</b><span>How Now Playing turns into the album page (double tap the cover, or Go to Album). Fade &amp; zoom: the player fades away as the album zooms in. Cover glide: the cover flies to its place on the album page. Slide down: the player slides away.</span><div class="hsseg gearseg">${Object.entries(NP_GO).map(([v, l]) => `<button class="chip ${npGoMode() === v ? 'sel' : ''}" data-act="npgo" data-v="${v}">${l}</button>`).join('')}</div></div></div>
+      <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Going to the album</b><span>How Now Playing turns into the album page (double tap the cover, or Go to Album). Shared cover: the cover flies to its place on the album page. Fold into cover: the whole player shrinks into the album cover. Soft blur: the player blurs away as the album sharpens in. Depth zoom: the player sinks back as the album comes forward.</span><div class="hsseg gearseg">${Object.entries(NP_GO).map(([v, l]) => `<button class="chip ${npGoMode() === v ? 'sel' : ''}" data-act="npgo" data-v="${v}">${l}</button>`).join('')}</div></div></div>
       ${row('Tap cover shows original', 'On Now Playing, tapping the cover opens it full screen. On = it shows the original cover from the music file. Off = it shows only your own picture or GIF for that song or album (if you set one). Everywhere else, your own picture or GIF is always shown, even when tapped.', tg('npTapOrig', set.npTapOrig !== false))}
       <button class="setrow" data-act="gest-reset" style="width:100%;text-align:left"><span class="tx"><b>Reset shortcuts</b><span>Tap = full-screen cover, press and hold = lyrics, double tap = album.</span></span></button></div>
     <div class="sethead">Lyrics</div><div class="setcard">
@@ -1132,12 +1202,42 @@ function pfPick() {   // choose a photo, GIF or video. v148: all three are kept 
 /* v134: background picture / GIF. The original file sits in IndexedDB (any size, GIFs keep moving); the page paints it as a CSS background on #app, Now Playing and the lyrics (see "v134" in app.css), so every screen shows the same picture and nothing is layered over a button. */
 const bgDb = bgBackend();
 let bgUrl = '';
-function bgSetUrl(u) { const h = document.documentElement; h.style.setProperty('--bgimg', `url("${u}")`); h.dataset.bg = '1'; }
+/* v404 Smart fit (owner: "GIFs and pictures are not fitting correctly in the home screen background, no matter what the resolution"): the picture's
+   own size is read once; on every screen size (and on turning the phone) it either fills the screen (shapes close) or is shown whole with a small,
+   soft blurred copy of its first frame filling the rest (--bgblurv; the CSS layers in "v134" + "v404" in app.css). */
+var bgNat = null, bgBlur = "", bgSeq = 0;   // var: applySettings() may run before this line at start-up
+function bgFitApply() {
+  const h = document.documentElement, fit = cleanFit(set.bgFit), app = document.getElementById('app'), r = app ? app.getBoundingClientRect() : null;
+  const W = r && r.width ? r.width : innerWidth, H = r && r.height ? r.height : innerHeight, size = bgSizeFor(fit, bgNat && bgNat.w, bgNat && bgNat.h, W, H);
+  h.style.setProperty('--bgsize', size);
+  h.style.setProperty('--bgblurv', fit !== 'fit' && bgBlur ? `url("${bgBlur}")` : 'none');
+  h.dataset.bgshow = size;
+}
+function bgMeasure(u) {
+  const my = ++bgSeq; bgNat = null; if (bgBlur) { try { URL.revokeObjectURL(bgBlur); } catch { } bgBlur = ''; }
+  if (!u) { bgFitApply(); return; }
+  const im = new Image();
+  im.onload = () => {
+    if (my !== bgSeq) return;
+    const iw = im.naturalWidth, ih = im.naturalHeight; bgNat = { w: iw, h: ih };
+    try {   // the blurred copy: the picture shrunk to 64 px (blurred + a little darker), stretched by the browser over the screen = soft, cheap, never sharp
+      const w = 64, hh = Math.max(8, Math.min(256, Math.round(64 * ih / Math.max(1, iw)))), c = document.createElement('canvas'); c.width = w; c.height = hh;
+      const x = c.getContext('2d'); if ('filter' in x) x.filter = 'blur(2px) brightness(.7) saturate(1.15)';
+      x.drawImage(im, -4, -4, w + 8, hh + 8);
+      c.toBlob(b => { if (my !== bgSeq || !b) return; bgBlur = URL.createObjectURL(b); bgFitApply(); }, 'image/png');
+    } catch { }
+    bgFitApply();
+  };
+  im.onerror = () => { if (my === bgSeq) bgFitApply(); };
+  im.src = u;
+}
+addEventListener('resize', () => { requestAnimationFrame(bgFitApply); });
+function bgSetUrl(u) { const h = document.documentElement; h.style.setProperty('--bgimg', `url("${u}")`); h.dataset.bg = '1'; bgMeasure(u); }
 function bgSetMedia(blob) {
   const h = document.documentElement;
   if (bgUrl) { try { URL.revokeObjectURL(bgUrl); } catch {} bgUrl = ''; }
-  if (blob) { bgUrl = URL.createObjectURL(blob); h.style.setProperty('--bgimg', `url("${bgUrl}")`); h.dataset.bg = '1'; }
-  else { h.style.removeProperty('--bgimg'); delete h.dataset.bg; }
+  if (blob) { bgUrl = URL.createObjectURL(blob); h.style.setProperty('--bgimg', `url("${bgUrl}")`); h.dataset.bg = '1'; bgMeasure(bgUrl); }
+  else { h.style.removeProperty('--bgimg'); delete h.dataset.bg; bgMeasure(''); }
 }
 /* v150: bring every saved picture back after a restart. A picture that cannot be read right now is NOT forgotten: it is tried again (2 s, 4 s, 6 s later). When some come back, every place that shows them is repainted: Home, the lists, the mini player and Now Playing. */
 /* v152: ONE routine repaints every place a picture can show: mini player, Now Playing, the screen on top, AND the tab screen hidden underneath (Home, Albums, Playlists ...), keeping each scroll place.
@@ -1383,8 +1483,12 @@ function custResults(pn) {   // the add list of a custom section: matching album
 let lyPrevT = 0, lyPrevI = 0, lyPrevRaf = 0;
 /* v308 (owner): the preview shows the Apple word fade-in too: each word is a .w span with its start time (fillWords, the same timing and Fade-in speed as the real lyrics) */
 const LYPREV_MS = 1800;
+const LW_NOTE = 'Your own speed: higher = the words light up faster. For lyrics timed per word, their own timing is kept.', LW_NOTE_SYNC = 'Perfect sync sets the timing. Move this to choose your own speed instead (that turns Perfect sync off).';
+function lyPerfectOn() { return set.lyWordFade !== false && set.lyPerfect !== false; }   // v402
+function lyWordSpeedNow() { return lyPerfectOn() ? 100 : set.lyWordSpeed; }   // v402: Perfect sync starts from the natural timing; Custom speed = the slider
+function lyPrevRedo() { document.querySelectorAll('.lyprevbody .ln').forEach(l => { l.innerHTML = lyPrevWords(l.textContent); }); const c = $('.lyprevbody .ln.cur'); if (c) lyPrevSweep(c); }
 function lyPrevWords(text) {
-  const [l] = fillWords([{ t: 0, text }, { t: LYPREV_MS / 1000 }], set.lyWordSpeed);
+  const [l] = fillWords([{ t: 0, text }, { t: LYPREV_MS / 1000 }], lyWordSpeedNow());
   return l.words ? l.words.map(w => `<span class="w" data-wt="${w.t}">${w.w}</span>`).join('') : text;
 }
 function lyPrevSweep(line) {   // the playing preview line: --wp 0..1 per word, the same formula as syncLyrics
@@ -3935,16 +4039,45 @@ async function lyricsLoad() {
   try { text = (await lyricsOf(t)).text || ''; } catch (e) {   // v379: from the .lrc file or inside the music file (the place chosen in ⋯ > Choose lyrics from…), never from the app
     lyFail = true; try { console.warn('lyrics read failed', e); } catch {} }   // BUG-15
   if (my !== lyrSeq) return;
-  lyr = parseLrc(text); if (lyr.synced && set.lyWordFade !== false) lyr = { ...lyr, lines: fillWords(lyr.lines, set.lyWordSpeed) };   // v298: line-timed lyrics get word timings, so the Apple word fade-in works for every synced song
+  lyr = parseLrc(text); if (lyr.synced && set.lyWordFade !== false) lyr = { ...lyr, lines: fillWords(lyr.lines, lyWordSpeedNow()) };   // v298: line-timed lyrics get word timings, so the Apple word fade-in works for every synced song
   const body = $('#lyrbody'); if (!body) return;
   if (!lyr.lines.length) { body.innerHTML = lyFail ? '<div class="empty">Could not read the lyrics for this song.</div>' : '<div class="empty">No lyrics for this song.</div>'; return; }
   body.innerHTML = lyr.lines.map((l, i) => {
     const inner = l.words ? l.words.map(w => `<span class="w">${E(w.w)}</span>`).join('') : E(l.text);
     return l.t != null && lyr.synced ? `<p class="ln tap" role="button" tabindex="0" data-li="${i}" data-act="lyr-seek">${inner}</p>` : `<p class="ln" data-li="${i}">${inner}</p>`;
   }).join('');
-  syncLyrics(lyNow()); lyStart();
+  syncLyrics(lyNow()); lyStart(); lyVoice(my, t);
 }
 let lwT = 0;   // v299: re-read the lyrics shortly after the fade-in speed changes
+/* v402 Perfect sync (owner: "an option which is perfectly in sync, so the words fade in at the correct time: when 'let's go' comes out of the speakers,
+   the word fades in exactly on 'let's go'; the user can still choose a custom speed, but that turns Perfect sync off").
+   Lyrics timed per LINE start from the natural estimate (fillWords at 100 %), then the song is listened to once on the phone (VocalOnsets.java,
+   in the background, cached) and voiceWords() puts each word where the voice starts it. The line being sung when that arrives keeps its timing (no
+   word ever un-fades); every other line moves to the voice. Word-timed lyrics keep their own times. */
+const lyVoiceCache = new Map();   // song -> listened result (a few songs; the phone keeps more on disk)
+function lyVoice(my, t) {
+  if (!lyPerfectOn() || !t || !lyr || !lyr.synced || !lyr.lines.some(l => l.autoWords)) return;
+  const k = t.uri || t.id;
+  const got = env => {   // a few lines at a time (about 6 ms a slice), from the line being sung on, so the lyrics never stutter
+    if (my !== lyrSeq || !lyr || !env || !lyPerfectOn()) return;
+    const n = lyr.lines.length, from = Math.max(0, lyrIdx), order = [];
+    for (let i = from; i < n; i++) order.push(i); for (let i = 0; i < from; i++) order.push(i);
+    let q = 0;
+    const slice = () => {
+      if (my !== lyrSeq || !lyr || !lyPerfectOn()) return;
+      const t0 = performance.now(); let lines = null;
+      while (q < order.length && performance.now() - t0 < 6) {
+        const i = order[q++]; if (i === lyrIdx) continue;   // the line being sung keeps its timing: no word ever un-fades
+        const nl = voiceLine(lyr.lines, i, env); if (nl !== lyr.lines[i]) { if (!lines) lines = lyr.lines.slice(); lines[i] = nl; }
+      }
+      if (lines) lyr = { ...lyr, lines, voiced: true };
+      if (q < order.length) setTimeout(slice, 16); else syncLyrics(lyNow());
+    };
+    slice();
+  };
+  if (lyVoiceCache.has(k)) { got(lyVoiceCache.get(k)); return; }
+  Promise.resolve().then(() => Native.vocalOnsets(t)).then(r => { const env = voiceEnv(r); if (env) { lyVoiceCache.set(k, env); if (lyVoiceCache.size > 6) lyVoiceCache.delete(lyVoiceCache.keys().next().value); } got(env); }).catch(() => {});
+}
 let lyWords = null, lyWd = -1, lyWp = null;   // v286: lyWp = the last --wp written per word of the playing line
 function syncLyrics(pos) {
   if (!lyr || !lyr.synced || !$('#lyrbody')) return;
@@ -4341,7 +4474,7 @@ document.addEventListener('click', e => {
     case 'rep': Native.setRepeat({ off: 'all', all: 'one', one: 'off' }[Native.state.repeat] || 'all').catch(playFail); break;
     case 'anim-preset': { set.anim = { ...(PRESETS[d.p] || PRESETS.default) }; applySettings(); for (const i of document.querySelectorAll('input[data-ak]')) { i.value = set.anim[i.dataset.ak]; const em = document.querySelector(`[data-av="${i.dataset.ak}"]`); if (em) em.textContent = Math.round(set.anim[i.dataset.ak]) + '%'; } break; }
     case 'tabtg': { const r = toggleTab(set.tabs, d.k); if (!r.ok) { toast('Keep at least one of Home, Albums, Library or Search'); break; } set.tabs = r.tabs; applySettings(); applyTabs(); if (document.querySelector('.nvbar')) { renderSub(true); break; } b.classList.toggle('on', !!set.tabs[d.k]); b.setAttribute('aria-checked', set.tabs[d.k] ? 'true' : 'false'); break; }   // v224: Settings > Tab bar
-    case 'tg': { const dflt = ['smartPl', 'savedQ', 'tagEdit', 'coverIn', 'lyLand', 'lyTimer', 'autoOn', 'castOn', 'holdPics', 'albCount', 'artCheck'].includes(d.k) || d.k === 'lyHead' || d.k === 'lyWordFade' || d.k === 'albumInfo' || d.k === 'smartArtists' || d.k === 'npTapOrig' || d.k === 'coverDouble'; set[d.k] = dflt ? set[d.k] === false : !set[d.k]; applySettings(); if (d.k === 'npImmersive') npApplyTint(Native.current()); b.classList.toggle('on', dflt ? set[d.k] !== false : !!set[d.k]); if (d.k === 'smartArtists') { stack = stack.filter(s => s.t !== 'artist' || artistInfo(s.id).count > 0); stack.forEach(s => { if (s.t === 'artist') s.id = unesc(artistName(E(s.id)) || E(s.id)); }); repaintAll(); toast(set.smartArtists !== false ? 'Smart artist grouping on' : 'Smart artist grouping off'); } syncPage(b); break; }   // v395: rows this switch shows / hides appear at once
+    case 'tg': { const dflt = ['smartPl', 'savedQ', 'tagEdit', 'coverIn', 'lyLand', 'lyTimer', 'autoOn', 'castOn', 'holdPics', 'albCount', 'artCheck', 'lyPerfect'].includes(d.k) || d.k === 'lyHead' || d.k === 'lyWordFade' || d.k === 'albumInfo' || d.k === 'smartArtists' || d.k === 'npTapOrig' || d.k === 'coverDouble'; set[d.k] = dflt ? set[d.k] === false : !set[d.k]; applySettings(); if (d.k === 'npImmersive') npApplyTint(Native.current()); if (d.k === 'lyPerfect') { lyPrevRedo(); if ($('#lyr.open')) lyricsLoad(); } b.classList.toggle('on', dflt ? set[d.k] !== false : !!set[d.k]); if (d.k === 'smartArtists') { stack = stack.filter(s => s.t !== 'artist' || artistInfo(s.id).count > 0); stack.forEach(s => { if (s.t === 'artist') s.id = unesc(artistName(E(s.id)) || E(s.id)); }); repaintAll(); toast(set.smartArtists !== false ? 'Smart artist grouping on' : 'Smart artist grouping off'); } syncPage(b); break; }   // v395: rows this switch shows / hides appear at once
     case 'abloop': abAction(); break;
     case 'apic-edit': apicEdit(d.id); break;
     case 'gp-edit': gpEdit(d.id); break;
@@ -4558,7 +4691,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target &&
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'lyedq') { e.preventDefault(); lytFind(); } });   // v327: Enter in the search box finds the next match
 document.addEventListener('focusin', e => { const ta = e.target.closest && e.target.closest('.lyedline'); if (ta && lyt) lytSel(+ta.dataset.lyti); });   // v325: the line you tap is the chosen one (the clock times it)
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.lytt != null && lyt) { lytTypeTime(+e.target.dataset.lytt, e.target); return; } if (e.target.dataset && e.target.dataset.lyseek != null) { Native.seek(+e.target.value); return; } if (e.target.dataset && e.target.dataset.npnum !== undefined) { setNpCover(+e.target.value); return; } if (e.target.dataset && e.target.dataset.tabnum !== undefined) { setTabPct(+e.target.value); e.target.value = set.tabPct; } });
-document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.bgdim !== undefined) { set.bgDim = cleanDim(e.target.value); applySettings(true); const v = document.querySelector('[data-bgdimv]'); if (v) v.textContent = set.bgDim + '%'; } else if (e.target.dataset && e.target.dataset.nprange !== undefined) setNpCover(+e.target.value); else if (e.target.dataset && e.target.dataset.tabpct !== undefined) setTabPct(+e.target.value); else if (e.target.id === 'hscq') { homeCQ = e.target.value; const top = stack[stack.length - 1], pn = top && set.home.pins.find(x => x.id === top.id && x.type === 'custom'), box = $('#hscres'); if (pn && box) box.innerHTML = custResults(pn); } else if (e.target.dataset && e.target.dataset.lypx !== undefined) { set.lyricPx = cleanLyPx(e.target.value, 'Medium'); applySettings(true); const v = document.querySelector('[data-lypxv]'); if (v) v.textContent = lyName(set.lyricPx); } else if (e.target.dataset && e.target.dataset.lyk) { set.lyAnim[e.target.dataset.lyk] = +e.target.value; set.lyAnim = cleanLya(set.lyAnim); applySettings(true); const em = document.querySelector(`[data-lyv="${e.target.dataset.lyk}"]`); if (em) em.textContent = Math.round(+e.target.value) + '%'; } else if (e.target.dataset && e.target.dataset.gearh != null) { const sec = GEAR_STEPS[+e.target.value] || 10; set.gearHide = cleanGearHide(sec); applySettings(true); gearGone = false; gearArm(); e.target.setAttribute('aria-valuetext', fmtHide(sec)); const em = document.querySelector('[data-gearv]'); if (em) em.textContent = 'Hides after ' + fmtHide(set.gearHide); document.querySelectorAll('#gearrow [data-act="gearhide"]').forEach(c => c.classList.toggle('sel', +c.dataset.v === set.gearHide)); }   /* v304 */ else if (e.target.dataset && e.target.dataset.lwspeed != null) { set.lyWordSpeed = Math.max(50, Math.min(200, Math.round(+e.target.value / 5) * 5 || 100)); applySettings(true); const em = document.querySelector('[data-lwsv]'); if (em) em.textContent = set.lyWordSpeed + '%'; document.querySelectorAll('.lyprevbody .ln').forEach(l => { l.innerHTML = lyPrevWords(l.textContent); }); { const c = $('.lyprevbody .ln.cur'); if (c) lyPrevSweep(c); }   /* v312: the preview follows the Fade-in speed slider at once */ clearTimeout(lwT); lwT = setTimeout(() => { if ($('#lyr.open')) lyricsLoad(); }, 350); }   /* v299: word fade-in speed */ else if (e.target.dataset && e.target.dataset.bsh) { const sec = HIDE_STEPS[+e.target.value] || 8; set.barSplit = cleanBarSplit({ ...set.barSplit, hide: sec }); applySettings(true); e.target.setAttribute('aria-valuetext', fmtHide(sec)); document.querySelectorAll('[data-bsv="hide"], [data-bsv="hide2"]').forEach(em => { em.textContent = fmtHide(sec); }); document.querySelectorAll('#bsplit [data-act="bshide"]').forEach(ch => ch.classList.toggle('sel', +ch.dataset.v === sec)); miniIdleArm(); }   /* v292: custom time slider */ else if (e.target.dataset && e.target.dataset.bsph) { const sec = HIDE_STEPS[+e.target.value] || 8; set.barSplit = cleanBarSplit({ ...set.barSplit, playHide: sec }); applySettings(true); e.target.setAttribute('aria-valuetext', fmtHide(sec)); document.querySelectorAll('[data-bsv="phide"], [data-bsv="phide2"]').forEach(em => { em.textContent = fmtHide(sec); }); document.querySelectorAll('#bsplit [data-act="bsplayhide"]').forEach(ch => ch.classList.toggle('sel', +ch.dataset.v === sec)); miniIdleArm(); }   /* v318b: custom time while playing */ else if (e.target.dataset && e.target.dataset.lyti != null && lyt) { const r = lyt.rows[+e.target.dataset.lyti]; if (r) { r.raw = e.target.value.replace(/\n/g, ' '); lyt.dirty = true; } } else if (e.target.dataset && e.target.dataset.lyted != null && lyt) { lyt.text = e.target.value; lyt.dirty = true; clearTimeout(lytTypeT); lytTypeT = setTimeout(lytSnap, 700); const u = document.querySelector('[data-act=lyt-undo]'); if (u) u.disabled = false; } else if (e.target.dataset && e.target.dataset.lyseek != null) { const c = document.getElementById('lyedclock'); if (c) c.textContent = clockOf(+e.target.value); }   /* v325: Simple text box, line text kept raw, position bar */ else if (e.target.dataset && e.target.dataset.fxk) { const k = e.target.dataset.fxk; set[k] = +e.target.value; cleanExtras(); applySettings(true); const em = document.querySelector(`[data-fxv="${k}"]`); if (em) em.textContent = k === 'xfSec' ? set.xfSec + ' s' : k === 'rgPre' ? (set.rgPre > 0 ? '+' : '') + set.rgPre + ' dB' : set[k] + '×'; }   /* v324: crossfade / levelling / speed / pitch sliders */ else if (e.target.dataset && e.target.dataset.bsk) { set.barSplit = cleanBarSplit({ ...set.barSplit, [e.target.dataset.bsk]: +e.target.value }); applySettings(true); const em = document.querySelector(`[data-bsv="${e.target.dataset.bsk}"]`); if (em) em.textContent = set.barSplit[e.target.dataset.bsk] + '%'; } else if (e.target.dataset && e.target.dataset.ak) { set.anim[e.target.dataset.ak] = +e.target.value; applySettings(true); const em = document.querySelector(`[data-av="${e.target.dataset.ak}"]`); if (em) em.textContent = Math.round(+e.target.value) + '%'; } else if (e.target.id === 'q') { query = e.target.value; results(); clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (query.trim().length >= 2) { set.recent = addRecent(set.recent, query); applySettings(); } }, 1500); } else if (e.target.id === 'pq') { pickN = 60; pickList(); } });
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.bgdim !== undefined) { set.bgDim = cleanDim(e.target.value); applySettings(true); const v = document.querySelector('[data-bgdimv]'); if (v) v.textContent = set.bgDim + '%'; } else if (e.target.dataset && e.target.dataset.nprange !== undefined) setNpCover(+e.target.value); else if (e.target.dataset && e.target.dataset.tabpct !== undefined) setTabPct(+e.target.value); else if (e.target.id === 'hscq') { homeCQ = e.target.value; const top = stack[stack.length - 1], pn = top && set.home.pins.find(x => x.id === top.id && x.type === 'custom'), box = $('#hscres'); if (pn && box) box.innerHTML = custResults(pn); } else if (e.target.dataset && e.target.dataset.lypx !== undefined) { set.lyricPx = cleanLyPx(e.target.value, 'Medium'); applySettings(true); const v = document.querySelector('[data-lypxv]'); if (v) v.textContent = lyName(set.lyricPx); } else if (e.target.dataset && e.target.dataset.lyk) { set.lyAnim[e.target.dataset.lyk] = +e.target.value; set.lyAnim = cleanLya(set.lyAnim); applySettings(true); const em = document.querySelector(`[data-lyv="${e.target.dataset.lyk}"]`); if (em) em.textContent = Math.round(+e.target.value) + '%'; } else if (e.target.dataset && e.target.dataset.gearh != null) { const sec = GEAR_STEPS[+e.target.value] || 10; set.gearHide = cleanGearHide(sec); applySettings(true); gearGone = false; gearArm(); e.target.setAttribute('aria-valuetext', fmtHide(sec)); const em = document.querySelector('[data-gearv]'); if (em) em.textContent = 'Hides after ' + fmtHide(set.gearHide); document.querySelectorAll('#gearrow [data-act="gearhide"]').forEach(c => c.classList.toggle('sel', +c.dataset.v === set.gearHide)); }   /* v304 */ else if (e.target.dataset && e.target.dataset.lwspeed != null) { set.lyWordSpeed = Math.max(50, Math.min(200, Math.round(+e.target.value / 5) * 5 || 100)); if (set.lyPerfect !== false) { set.lyPerfect = false; const tb = document.querySelector('.toggle[data-k="lyPerfect"]'); if (tb) tb.classList.remove('on'); const rw = document.querySelector('[data-lwrow]'); if (rw) rw.classList.remove('lwoff'); const nt = document.querySelector('[data-lwnote]'); if (nt) nt.textContent = LW_NOTE; }   /* v402: a custom speed turns Perfect sync off */ applySettings(true); const em = document.querySelector('[data-lwsv]'); if (em) em.textContent = set.lyWordSpeed + '%'; document.querySelectorAll('.lyprevbody .ln').forEach(l => { l.innerHTML = lyPrevWords(l.textContent); }); { const c = $('.lyprevbody .ln.cur'); if (c) lyPrevSweep(c); }   /* v312: the preview follows the Fade-in speed slider at once */ clearTimeout(lwT); lwT = setTimeout(() => { if ($('#lyr.open')) lyricsLoad(); }, 350); }   /* v299: word fade-in speed */ else if (e.target.dataset && e.target.dataset.bsh) { const sec = HIDE_STEPS[+e.target.value] || 8; set.barSplit = cleanBarSplit({ ...set.barSplit, hide: sec }); applySettings(true); e.target.setAttribute('aria-valuetext', fmtHide(sec)); document.querySelectorAll('[data-bsv="hide"], [data-bsv="hide2"]').forEach(em => { em.textContent = fmtHide(sec); }); document.querySelectorAll('#bsplit [data-act="bshide"]').forEach(ch => ch.classList.toggle('sel', +ch.dataset.v === sec)); miniIdleArm(); }   /* v292: custom time slider */ else if (e.target.dataset && e.target.dataset.bsph) { const sec = HIDE_STEPS[+e.target.value] || 8; set.barSplit = cleanBarSplit({ ...set.barSplit, playHide: sec }); applySettings(true); e.target.setAttribute('aria-valuetext', fmtHide(sec)); document.querySelectorAll('[data-bsv="phide"], [data-bsv="phide2"]').forEach(em => { em.textContent = fmtHide(sec); }); document.querySelectorAll('#bsplit [data-act="bsplayhide"]').forEach(ch => ch.classList.toggle('sel', +ch.dataset.v === sec)); miniIdleArm(); }   /* v318b: custom time while playing */ else if (e.target.dataset && e.target.dataset.lyti != null && lyt) { const r = lyt.rows[+e.target.dataset.lyti]; if (r) { r.raw = e.target.value.replace(/\n/g, ' '); lyt.dirty = true; } } else if (e.target.dataset && e.target.dataset.lyted != null && lyt) { lyt.text = e.target.value; lyt.dirty = true; clearTimeout(lytTypeT); lytTypeT = setTimeout(lytSnap, 700); const u = document.querySelector('[data-act=lyt-undo]'); if (u) u.disabled = false; } else if (e.target.dataset && e.target.dataset.lyseek != null) { const c = document.getElementById('lyedclock'); if (c) c.textContent = clockOf(+e.target.value); }   /* v325: Simple text box, line text kept raw, position bar */ else if (e.target.dataset && e.target.dataset.fxk) { const k = e.target.dataset.fxk; set[k] = +e.target.value; cleanExtras(); applySettings(true); const em = document.querySelector(`[data-fxv="${k}"]`); if (em) em.textContent = k === 'xfSec' ? set.xfSec + ' s' : k === 'rgPre' ? (set.rgPre > 0 ? '+' : '') + set.rgPre + ' dB' : set[k] + '×'; }   /* v324: crossfade / levelling / speed / pitch sliders */ else if (e.target.dataset && e.target.dataset.bsk) { set.barSplit = cleanBarSplit({ ...set.barSplit, [e.target.dataset.bsk]: +e.target.value }); applySettings(true); const em = document.querySelector(`[data-bsv="${e.target.dataset.bsk}"]`); if (em) em.textContent = set.barSplit[e.target.dataset.bsk] + '%'; } else if (e.target.dataset && e.target.dataset.ak) { set.anim[e.target.dataset.ak] = +e.target.value; applySettings(true); const em = document.querySelector(`[data-av="${e.target.dataset.ak}"]`); if (em) em.textContent = Math.round(+e.target.value) + '%'; } else if (e.target.id === 'q') { query = e.target.value; results(); clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (query.trim().length >= 2) { set.recent = addRecent(set.recent, query); applySettings(); } }, 1500); } else if (e.target.id === 'pq') { pickN = 60; pickList(); } });
 
 /* scrubber drag (v56): the knob follows the finger and the song jumps ONCE, on release (no seek storm, no stale reports pulling the knob back) */
 document.addEventListener('pointerdown', e => {
@@ -4754,7 +4887,7 @@ if (!Native.isNative) window.__lf = { Native, setLyQuick: v => { set.lyQuick = v
   libCovers, refreshItems, trackIds: () => tracks.map(t => t.id), scanDemo: us => { scanView.start({ instant: true, minMs: 2600, covers: us || libCovers() }); setTimeout(() => scanView.finish({ tracks }), 300); }, picDemo: (k, n, u) => { if (k === 'artist') { const m = apicMap(); m[n] = 'gif:' + n; localStorage.setItem('lf.apics', JSON.stringify(m)); agUrls[n] = u; } else if (k === 'genre') gpUrls[n] = u; else if (k === 'profile') pfSetUrl(u); else if (k === 'album') alpUrls.set(n, u); else if (k === 'bg') { document.documentElement.style.setProperty('--bgimg', `url("${u}")`); document.documentElement.dataset.bg = '1'; } else if (k === 'playlist') { if (!playlists.length) playlists.push({ id: newPid(), name: 'Road trip', ids: tracks.slice(0, 6).map(t => t.id) }); const id = 'demo-' + Date.now(); playlists[0].pics = [{ id, name: 'Demo' }]; ppUrl.set(id, u); return playlists[0].id; } }, demoNames: () => ({ album: albums[0] && albums[0].id, album2: albums[1] && albums[1].id, artist: albums[0] && albums[0].artist, genre: (albums.find(a => a.genre) || {}).genre }), libRaw: raw => { setLibrary(raw); renderMain(); renderSub(true); }, flyDemo: async us => { scanView.startArt('Reloading pictures and GIFs', ''); await artFly(us.map(u => ({ u, n: 'Song pictures' }))); scanView.artFinish({}); }, artDemoShow: async k => { const it = refreshItems(k); scanView.startArt('Reloading pictures and GIFs', ''); await artFly(it); scanView.artFinish({ title: 'Rescan art finished', count: it.length + ' pictures and GIFs reloaded' }); },   // v334: the art card for one choice (browser check)
     artDemo: async () => { const it = refreshItems(); scanView.startArt('Reloading pictures and GIFs', ''); await artFly(it); scanView.artFinish({}); }, renderMini, queueSheet, miniHide, miniShow, hideSteps: HIDE_STEPS, palMainOnly: () => { palWBad = true; }, palWorkerOn: () => !!palW, demoPlay: () => Native.play(albumTracks('a5'), 0), demoStop: async () => { await Native.pause(); Native.state.index = -1; renderMini(); }, banDemo: src => { banPic = { src, stamp: 'demo' }; banShow(); }, bgAllowDemo, notifSheet, updSheet, updPicSet: src => { updPic = { ...updPic, src, stamp: 'demo' }; if (updSheetOpen()) updSheet(); }, go: k => { const i = TABS.findIndex(t => t[0] === k); bar.set(i); tab = k; stack = []; renderSub(); renderMain(); }, push, openNP: () => $('#np').classList.add('open'), setQuery: q => { query = q; const i = $('#q'); if (i) i.value = q; results(); }, lyTest: {   // v275: browser checks of the lyrics backgrounds (Cover colour palette / Cover blur) for every picture source: album cover, the song's own (embedded) picture, a picture / GIF you set for the album or the song, a Canvas video / GIF
     style: v => { set.lyricStyle = v === 'classic' ? 'classic' : 'cover'; set.lyricBlur = v === 'blur'; set.lyricPal = v === 'palette'; set.lyricApple = v === 'apple'; set.lyricBg = ['home', 'pic'].includes(v) ? v : ''; applySettings(); lyApplyTint(Native.current() || {}); },
-    ink: v => { set.lyricInk = v; applySettings(); }, homeBg: u => { if (u) bgSetUrl(u); else bgSetMedia(null); },   // v277
+    ink: v => { set.lyricInk = v; applySettings(); }, homeBg: u => { if (u instanceof Blob) bgSetMedia(u); else if (u) bgSetUrl(u); else bgSetMedia(null); },   // v277 (v404: a Blob = like a chosen file)
     albumCover: u => { const t = Native.current(); if (t) { trackAlbum(t).cover = u || undefined; covTint.clear(); } },   // the cover read from the music file (embedded / album art)
     albumPic: (id, u) => { if (u) alpUrls.set(id, u); else alpUrls.delete(id); covTint.clear(); },
     songPic: (id, u) => { if (u) spUrls.set(id, u); else spUrls.delete(id); covTint.clear(); },

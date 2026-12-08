@@ -817,7 +817,7 @@ html[data-motion="reduce"] .ppv{animation:none}
    The picture is painted as a CSS background (it keeps moving if it is a GIF) on the three full-screen bases that already exist: the app (behind Home, every tab and every Settings page),
    Now Playing and the lyrics. All three have the same size, so the picture lines up and never jumps. The pages themselves turn see-through, so no layer sits on top of a button,
    a row or the tab bar; the dim layer is part of the same background, not an extra element. Nothing here applies until a picture is chosen (html[data-bg="1"]). */
-html[data-bg="1"]{--bgpaint:linear-gradient(var(--bgdimc),var(--bgdimc)),var(--bgimg) center/var(--bgsize,cover) no-repeat,#000;--bgpaint-fit:linear-gradient(var(--bgdimc),var(--bgdimc)),var(--bgimg) center/contain no-repeat,#000;--row-fill:rgba(0,0,0,.30)}
+html[data-bg="1"]{--bgpaint:linear-gradient(var(--bgdimc),var(--bgdimc)),var(--bgimg) center/var(--bgsize,cover) no-repeat,var(--bgblurv,none) center/cover no-repeat,#000;--bgpaint-fit:linear-gradient(var(--bgdimc),var(--bgdimc)),var(--bgimg) center/contain no-repeat,var(--bgblurv,none) center/cover no-repeat,#000;--row-fill:rgba(0,0,0,.30)}
 html[data-bg="1"] #app{background:var(--bgpaint)}
 html[data-bg="1"] #main,html[data-bg="1"] .screen.sub{background:transparent}
 html[data-bg="1"] .np:not(.hascv){background:var(--bgpaint)}
@@ -1413,20 +1413,10 @@ html #sheet .sheetbox .actions.tagacts button.primary{background:var(--accent);c
 html[data-motion="reduce"] .mini .meta .mq{animation-duration:calc(var(--mqs,9s) * 2)}
 
 
-/* v397: Now Playing -> the album page (main.js goFromNP). While it runs, the album page skips its slide-in and the player its slide-down. */
-html.npgo .screen.sub{animation:none}
+/* v401: Now Playing -> the album page (main.js goFromNP). The animations are Web Animations in main.js; the album page is drawn .still (never its slide-in).
+   While it runs the player must not slide down. The flying cover keeps the cover's own look (no extra shadow that would vanish at the end). */
 html.npgo .np{transition:none!important}
-.np.npgo-out.npgo-zoom{animation:lf-npgo-out .24s cubic-bezier(.3,0,.2,1) both}
-.np.npgo-out.npgo-glide{animation:lf-npgo-fade .3s ease-out both}
-.np.npgo-out.npgo-fade{animation:lf-npgo-fade .16s linear both}
-.screen.sub.npgo-in.npgo-zoom{animation:lf-npgo-in .24s cubic-bezier(.2,.8,.2,1) both!important}
-.screen.sub.npgo-in.npgo-glide{animation:lf-npgo-fade-in .32s ease-out both!important}
-.screen.sub.npgo-in.npgo-fade{animation:lf-npgo-fade-in .16s linear both!important}
-@keyframes lf-npgo-out{from{opacity:1;transform:none}to{opacity:0;transform:scale(1.07)}}
-@keyframes lf-npgo-fade{from{opacity:1}to{opacity:0}}
-@keyframes lf-npgo-in{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
-@keyframes lf-npgo-fade-in{from{opacity:0}to{opacity:1}}
-.npgo-fly{will-change:transform;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.npgo-fly{will-change:transform}
 
 
 /* v399 Artist Check: the button under the Search box (Settings > Artist Check button hides it) and its page */
@@ -1442,6 +1432,11 @@ html[data-artcheck="0"] .accheck{display:none}
 .acsum em{font-style:normal;font-weight:700;color:var(--accent)}
 .acsum .chip{margin-top:6px;font-size:0.8125rem;padding:7px 13px;color:var(--text)}
 .acwhy{margin:-2px 8px 10px 12px;color:var(--text-2);font-size:0.8125rem;line-height:1.35;overflow-wrap:anywhere}
+/* v402: with Perfect sync on, the Fade-in speed slider is shown dimmed (moving it chooses a custom speed and turns Perfect sync off) */
+.animrow.lwoff input[type=range]{opacity:.5}
+.animrow.lwoff em{color:var(--accent)}
+/* v404: the Smart fit line under Background > Look */
+.bgfithint{color:var(--text-2);font-size:.85rem;line-height:1.35}
 /* ===== v222 (third pass): LANDSCAPE for Settings and Listening Stats (Stats, View All, song / artist / album details, the Snapshot sheet).
    Portrait is not touched: .lsw / .lshd / .lsbd / .setcols are display:contents, so in portrait the markup lays out exactly as before. ===== */
 .lsw,.lshd,.lsbd,.setcols{display:contents}

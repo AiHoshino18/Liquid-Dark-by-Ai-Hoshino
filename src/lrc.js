@@ -107,3 +107,96 @@ export function sylOf(word) {
   }
   return Math.max(1, (w.match(/[\p{L}\p{N}]/gu) || []).length);
 }
+
+/** v402 Perfect sync (owner: "an option which is perfectly in sync, so the words fade in at the correct time: when 'let's go' comes out of the
+ *  speakers, the word fades in exactly on 'let's go'"). The phone listens to the song once (native-android/VocalOnsets.java): env = { hop (s),
+ *  on: onset strengths 0..255, lv: voice-band levels 0..255 }, one value per hop. For every line timed only per LINE, each word is put on a moment
+ *  where a new sound starts in the voice, choosing for the whole line together (dynamic programming):
+ *   - the first word near the line's own time (lyric files can be a little early or late),
+ *   - the words in order, each on a clear new sound where there is one,
+ *   - the gaps between words in step with how long each word takes to sing (syllables), at one steady pace through the line,
+ *   - everything before the next line starts.
+ *  Lines that already have their own word times (word-timed lyrics) are kept exactly. Where the song gives nothing to go on (no clear sounds), the
+ *  line keeps its estimated timing. Returns new line objects; never mutates. */
+/** The fitted constants (tests/java-probe-vocal.py measures them on songs with a voice at known word times). */
+export const VW = { thr: 22, beta: 1.1, gamma: 12, virt: -.4, rise: .15, maxPeaks: 36, shift: .02, pace: .3, pause: .4, rstep: 1.28, grid: .12 };
+export function voiceWords(lines, env) {
+  if (!env || !env.on || !env.on.length || !Array.isArray(lines)) return lines;
+  return lines.map((l, i) => voiceLine(lines, i, env));
+}
+/** One line of voiceWords (the app does a few lines at a time, so the lyrics never stutter while a song's words are placed). */
+export function voiceLine(lines, i, env) {
+  const on = env && env.on, N = on ? on.length : 0, hop = (env && env.hop) || .01, l = lines && lines[i];
+  if (!N || !l) return l;
+  const idx = s => Math.max(0, Math.min(N - 1, Math.round(s / hop)));
+  {
+    if (!l || l.t == null || !String(l.text || '').trim()) return l;
+    if (l.words && l.words.length && !l.autoWords) return l;
+    const parts = String(l.text).match(/\S+\s*/g) || []; if (!parts.length) return l;
+    let nx = null; for (let j = i + 1; j < lines.length; j++) if (lines[j] && lines[j].t != null) { nx = lines[j].t; break; }
+    const t0 = l.t, wts = parts.map(p => sylOf(p) + .3), K = parts.length;
+    const sung = Math.max(.8, wts.reduce((a, b) => a + b - .3, 0) * .24);
+    const t1 = nx != null ? Math.min(nx - .06, t0 + Math.max(sung * 5, 6)) : t0 + Math.max(sung * 2.5, 2.5);   // a long break before the next line is not singing
+    const a = idx(t0 - .3), b = idx(t1);
+    if (b - a < 8) return l;
+    let peaks = [];
+    for (let k = a; k <= b; k++) { const v = on[k]; if (v >= VW.thr && (k === 0 || v >= on[k - 1]) && (k === N - 1 || v > on[k + 1])) peaks.push({ t: riseStart(env, k) * hop - VW.shift, s: v }); }
+    if (peaks.length < Math.min(2, K)) return l;
+    const top = Math.max(...peaks.map(p => p.s));
+    if (peaks.length > VW.maxPeaks) peaks = peaks.sort((x, y) => y.s - x.s).slice(0, VW.maxPeaks).sort((x, y) => x.t - y.t);
+    const C = peaks.map(p => ({ t: p.t, s: p.s / top }));
+    for (let g = t0 - .3; g <= t1; g += VW.grid) C.push({ t: +g.toFixed(3), s: VW.virt });   // a word may also sit where no clear sound starts (sung smoothly into it)
+    C.sort((x, y) => x.t - y.t);
+    const n = C.length, gmin = .07, BETA = VW.beta, GAMMA = VW.gamma;
+    let best = null;
+    for (let r = .09; r <= .75; r *= VW.rstep) {   // the line's pace: seconds per syllable-weight unit
+      const sc = Array.from({ length: K }, () => new Float64Array(n).fill(-Infinity)), from = Array.from({ length: K }, () => new Int32Array(n).fill(-1));
+      for (let c = 0; c < n; c++) { const d = C[c].t - t0; if (d >= -.3 && d <= .45) sc[0][c] = C[c].s - GAMMA * d * d; }
+      for (let k = 1; k < K; k++) {
+        const want = r * wts[k - 1];
+        for (let c = 0; c < n; c++) {
+          let bv = -Infinity, bi = -1;
+          for (let p = c - 1; p >= 0; p--) {
+            const gap = C[c].t - C[p].t; if (gap < gmin) continue; if (gap > want * 3 + .6) break;
+            if (sc[k - 1][p] === -Infinity) continue;
+            const lr = Math.log(gap / want), v = sc[k - 1][p] - (lr > 0 ? BETA * VW.pause : BETA) * lr * lr;   // a singer may pause inside a line: longer gaps cost less than rushed ones
+            if (v > bv) { bv = v; bi = p; }
+          }
+          if (bi >= 0) { sc[k][c] = bv + C[c].s; from[k][c] = bi; }
+        }
+      }
+      // the last word still has time to be sung before the next line
+      const lastWant = r * (wts[K - 1] - .3 + .4);
+      for (let c = 0; c < n; c++) {
+        if (sc[K - 1][c] === -Infinity) continue;
+        const room = t1 + .06 - C[c].t; if (room < Math.min(.15, lastWant * .5)) continue;
+        const lp = Math.log(r / .24), v = sc[K - 1][c] - VW.pace * lp * lp * Math.max(1, K - 1) / 2;   // a natural singing pace is likelier than a very slow or fast one
+        if (!best || v > best.v) best = { v, c, from, K };
+      }
+    }
+    if (!best) return l;
+    const pick = new Array(K); let c = best.c;
+    for (let k = K - 1; k >= 0; k--) { pick[k] = C[c].t; c = best.from[k][c]; if (k > 0 && c < 0) return l; }
+    const words = parts.map((p, k) => ({ t: +Math.max(0, pick[k]).toFixed(3), w: p }));
+    return { ...l, words, autoWords: true, voiced: true };
+  }
+}
+/** v402: an onset peak is where a sound rises FASTEST, a little after it starts (30 - 70 ms for a voice). The word starts where the rise begins:
+ *  walk back from the peak while the voice level is still clearly above where the rise began (at most 80 ms). */
+export function riseStart(env, k) {
+  const lv = env.lv; if (!lv) return Math.max(0, k - 4);
+  let lo = k; for (let j = k; j >= Math.max(0, k - 8); j--) if (lv[j] < lv[lo]) lo = j;
+  const top = lv[Math.min(lv.length - 1, k + 2)], base = lv[lo], th = base + (top - base) * VW.rise;
+  let j = k; while (j > lo && lv[j - 1] > th) j--;
+  return j;
+}
+/** The native result ({ hop, n, data: base64 of n onset bytes then n level bytes }) -> { hop, on, lv }, or null. */
+export function voiceEnv(r) {
+  try {
+    if (!r || !r.data) return null;
+    const bin = atob(r.data), n = +r.n || (bin.length >> 1); if (n < 10 || bin.length < 2 * n) return null;
+    const on = new Uint8Array(n), lv = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { on[i] = bin.charCodeAt(i); lv[i] = bin.charCodeAt(n + i); }
+    return { hop: (+r.hop || 10) / 1000, on, lv };
+  } catch { return null; }
+}

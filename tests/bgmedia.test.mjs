@@ -9,7 +9,7 @@ test('cleanDim: whole numbers inside the range, anything odd = the default', () 
 });
 
 test('cleanFit and bgVars', () => {
-  assert.equal(cleanFit('fit'), 'fit'); assert.equal(cleanFit('fill'), 'fill'); assert.equal(cleanFit('zoom'), 'fill'); assert.equal(cleanFit(), 'fill');
+  assert.equal(cleanFit('fit'), 'fit'); assert.equal(cleanFit('fill'), 'fill'); assert.equal(cleanFit('zoom'), 'smart'); assert.equal(cleanFit(), 'smart'); assert.equal(cleanFit('smart'), 'smart');   // v404: Smart fit is the default
   assert.deepEqual(bgVars(40, 'fill'), { '--bgdimc': 'rgba(0,0,0,0.40)', '--bgsize': 'cover' });
   assert.deepEqual(bgVars(0, 'fit'), { '--bgdimc': 'rgba(0,0,0,0.00)', '--bgsize': 'contain' });
 });

@@ -1163,6 +1163,7 @@ public class LiquidNative extends Plugin {
   /** The WebView / activity is going away: stop the 150 ms loop, drop the service listeners and release the controller. */
   @Override
   protected void handleOnDestroy() {
+    try { if (vocal != null) vocal.shutdown(); } catch (Throwable ignored) { }   // v402
     ui.removeCallbacks(ticker);
     if (btBat != null) { try { getContext().unregisterReceiver(btBat); } catch (Exception ignored) { } btBat = null; }
     if (btCb != null) { try { ((AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE)).unregisterAudioDeviceCallback(btCb); } catch (Exception ignored) { } btCb = null; }
@@ -1613,6 +1614,21 @@ public class LiquidNative extends Plugin {
       if ((text == null || text.trim().isEmpty()) && !"lrc".equals(only)) { text = readVorbisText(Uri.parse(call.getString("uri", ""))); if (text != null && !text.trim().isEmpty()) from = "embedded"; }
       JSObject o = new JSObject(); o.put("text", text == null ? "" : text); o.put("from", from); if ("lrc".equals(from)) o.put("lrc", lrc); call.resolve(o);   // v337: which file the lyrics came from (the editor overwrites THAT .lrc file)
     } catch (Exception e) { Log.w("LiquidNative", "getLyrics failed: " + e); call.reject("lyrics: " + e.getMessage()); }
+  }
+
+  /* ---------- v402 Perfect sync: the lyrics light each word up when the voice really sings it ---------- */
+  private VocalScanner vocal;
+  /** { uri } -> { hop (ms), n, data }: data = base64 of n onset bytes, then n voice-level bytes (VocalOnsets), from one background listen of the
+   *  whole song (cached in memory and in the cache folder). Rejects when the phone can not decode the song. */
+  @PluginMethod
+  public void vocalOnsets(PluginCall call) {
+    String uri = call.getString("uri", "");
+    if (uri == null || uri.isEmpty()) { call.reject("no song"); return; }
+    synchronized (this) { if (vocal == null) vocal = new VocalScanner(getContext()); }
+    vocal.get(uri, bytes -> {
+      if (bytes == null) { call.reject("could not listen to the song"); return; }
+      JSObject o = new JSObject(); o.put("hop", VocalOnsets.HOP_MS); o.put("n", bytes.length / 2); o.put("data", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)); call.resolve(o);
+    });
   }
 
   /* ---------- T17: export / import playlists through the system file dialogs. JS builds and parses the text (src/plexport.js). ---------- */

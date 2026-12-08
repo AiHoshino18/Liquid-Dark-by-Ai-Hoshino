@@ -5,14 +5,25 @@ import { isPicFile } from './plpics.js';
 
 export { isPicFile };
 export const BG_DIM_MIN = 0, BG_DIM_MAX = 85, BG_DIM_DEF = 0;   // v208+: 0 = your picture exactly as it is (nothing laid over it); the Darken slider is still there if you want text easier to read
-export const BG_FITS = ['fill', 'fit'];                           // fill = cover the whole screen (edges may be cropped); fit = show the whole picture (bars on the sides if the shapes differ)
+export const BG_FITS = ['smart', 'fill', 'fit'];                  // fill = cover the whole screen (edges may be cropped); fit = show the whole picture (black bars if the shapes differ)
+// v404 smart (the default; owner: "GIFs and pictures are not fitting correctly in the home screen background, no matter what the resolution"):
+// a picture close to the screen's shape fills it (little is cropped); any other shape (a wide GIF on a tall phone was blown up about 4x and showed
+// only its middle) is shown WHOLE, with a soft blurred copy of itself filling the rest of the screen instead of black bars.
 
 /** dim: whole number BG_DIM_MIN..BG_DIM_MAX, anything else = the default. */
 export const cleanDim = v => { const n = Math.round(Number(v)); return Number.isFinite(n) && typeof v !== 'boolean' && !Array.isArray(v) && !(typeof v === 'string' && !v.trim()) && v !== null ? Math.min(BG_DIM_MAX, Math.max(BG_DIM_MIN, n)) : BG_DIM_DEF; };
-export const cleanFit = v => (BG_FITS.includes(v) ? v : 'fill');
+export const cleanFit = v => (BG_FITS.includes(v) ? v : 'smart');
 
 /** The CSS values for the two settings. */
 export const bgVars = (dim, fit) => ({ '--bgdimc': `rgba(0,0,0,${(cleanDim(dim) / 100).toFixed(2)})`, '--bgsize': cleanFit(fit) === 'fit' ? 'contain' : 'cover' });
+/** v404: how a picture iw x ih is drawn on a screen W x H: 'cover' (fills, edges cropped) or 'contain' (whole picture).
+ *  smart: fill when the two shapes are within 25 % of each other (a phone photo or wallpaper), else the whole picture. */
+export const SMART_CLOSE = 1.25;
+export function bgSizeFor(fit, iw, ih, W, H) {
+  const f = cleanFit(fit); if (f === 'fill') return 'cover'; if (f === 'fit') return 'contain';
+  if (!(iw > 0 && ih > 0 && W > 0 && H > 0)) return 'cover';
+  const r = (iw / ih) / (W / H); return r <= SMART_CLOSE && r >= 1 / SMART_CLOSE ? 'cover' : 'contain';
+}
 
 /* ---------- storage ---------- */
 /** backend = { get() -> Promise<Blob|null>, put(blob) -> Promise, del() -> Promise } */

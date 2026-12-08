@@ -45,7 +45,7 @@ test('v399 wired in: a button under the Search box, its own page, a Settings swi
   const M = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), C = readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8');
   assert.ok(M.includes('<button class="chip accheck" data-act="artcheck"'));
   assert.ok(M.includes("case 'artcheck': push('artcheck', '');") && M.includes('  artcheck: () => `'));
-  assert.ok(M.includes("tg('artCheck', set.artCheck !== false)") && M.includes("'albCount', 'artCheck'].includes(d.k)") && M.includes('set.artCheck = set.artCheck !== false;'));
+  assert.ok(M.includes("tg('artCheck', set.artCheck !== false)") && M.includes("'albCount', 'artCheck', 'lyPerfect'].includes(d.k)") && M.includes('set.artCheck = set.artCheck !== false;'));
   assert.ok(M.includes("h.dataset.artcheck = set.artCheck === false ? '0' : '1';") && C.includes('html[data-artcheck="0"] .accheck{display:none}'));
   assert.ok(C.indexOf('.accheck{') < C.indexOf('/* ===== v222 (third pass)'));
   assert.ok(M.includes("if (key === 'acheck') return snap.acheck || [];"));

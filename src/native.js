@@ -370,5 +370,8 @@ export const Native = {
   // T11: Song Info raw data (tags, audio, pictures, matched .lrc). Browser mock = demo record.
   getSongInfo: t => (N ? N.getSongInfo({ uri: t.uri, lrc: t.lrc || '' }) : Promise.resolve({ tags: { TITLE: t.title, DATE: '2020', GENRE: '' }, tech: { bits: 16, rate: 44100, channels: 2, samples: Math.round((t.dur || 0) * 44100), minBlock: 4096, maxBlock: 4096, md5: '', size: 0 }, pics: [], lrc: null })),
   // T9: full lyric text. Android reads the matched .lrc (or the embedded tag) on demand; browser returns the demo lyric.
+  /* v402 Perfect sync: the song listened to once on the phone (VocalOnsets.java): { hop, n, data } or a rejection. In the browser demo a test can
+     hand one in with window.__lfVoice(track) (there is no audio to listen to). */
+  vocalOnsets: t => (N && N.vocalOnsets ? N.vocalOnsets({ uri: t.uri }) : Promise.resolve(typeof window !== 'undefined' && window.__lfVoice ? window.__lfVoice(t) : null)),
   getLyrics: (t, only = '') => (N ? only ? N.getLyrics({ uri: t.uri, lrc: only === 'lrc' ? t.lrc || '' : '', only }) : N.getLyrics({ uri: t.uri, lrc: t.lrc || '' }).then(r => (r && r.text && r.text.trim()) || !t.twinUri ? r : N.getLyrics({ uri: t.twinUri, lrc: t.twinLrc || '' }).then(q => (q && q.from === 'embedded' ? { ...q, from: 'twin' } : q))) : Promise.resolve({ text: un(t.lyric), from: t.lrc ? 'lrc' : un(t.lyric) ? 'embedded' : '', lrc: t.lrc || '' })),   // v337: { text, from: 'lrc' | 'embedded' | 'twin' | '', lrc: the .lrc file read }
 };
