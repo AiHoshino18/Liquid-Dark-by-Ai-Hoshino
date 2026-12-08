@@ -142,12 +142,13 @@ import { artistKey } from './artistnames.js';
 import { morphHtml } from './morph.js';
 import { STATS_FILE, cleanStats, bump, mergePlays, recentList, topList, makeCounter } from './stats.js';
 import { IDKEYS_FILE, cleanKeys, relinkIds } from './idrelink.js';
+import { findMissing, missingAlbums, acSuggest, whereLabel } from './artistcheck.js';
 
 const APP_VERSION = pkg.version;
 const APP_BUILD = String(pkg.version).split('.')[1] || pkg.version;   // 0.210.0 -> 210, the number the README, UPDATES and the workflow use
 /* ---------- settings (persisted) ---------- */
 const TAB_MIN = 40, TAB_MAX = 220, NPC_MIN = 40, NPC_MAX = 100;
-const DEF = { contrast: false, motion: false, refract: true, albumInfo: true, bigCovers: false, redHover: true, anim: {}, tabs: { home: true, albums: true, library: true, search: true, settings: false }, tabOrder: ['home', 'albums', 'library', 'search', 'settings'], barSplit: { style: 'cell', stretch: 100, speed: 100, hide: 8, playHide: 0 }, lyWordFade: true, lyWordSpeed: 100, gearHide: 0, lyHead: true, lyHeadArt: 'custom', artShow: 'all', scanShow: 'all', xfOn: false, xfSec: 6, rgMode: 'off', rgPre: 0, spdOn: false, speed: 1, pitch: 1, skipSil: false, smartPl: true, savedQ: true, tagEdit: true, lyTimer: true, autoOn: true, castOn: true, npUi: null, holdPics: true, albNum: 'tag', albCount: true, lyQuick: 'ask', lyricApple: false, lyricSize: 'Medium', userName: '', npCover: 0, npImmersive: false, npTapOrig: true, home: null, tabSize: 'Medium', lyricStyle: 'classic', lyricBlur: false, lyricPal: false, timeStyle: 'left', bgDim: 40, bgFit: 'fill', lyAnim: {}, coverLyrics: true, autoplay: true, autoCheck: true, smartArtists: true, sort: {}, recent: [] };
+const DEF = { contrast: false, motion: false, refract: true, albumInfo: true, bigCovers: false, redHover: true, anim: {}, tabs: { home: true, albums: true, library: true, search: true, settings: false }, tabOrder: ['home', 'albums', 'library', 'search', 'settings'], barSplit: { style: 'cell', stretch: 100, speed: 100, hide: 8, playHide: 0 }, lyWordFade: true, lyWordSpeed: 100, gearHide: 0, lyHead: true, lyHeadArt: 'custom', artShow: 'all', scanShow: 'all', xfOn: false, xfSec: 6, rgMode: 'off', rgPre: 0, spdOn: false, speed: 1, pitch: 1, skipSil: false, smartPl: true, savedQ: true, tagEdit: true, lyTimer: true, autoOn: true, castOn: true, npUi: null, holdPics: true, albNum: 'tag', albCount: true, lyQuick: 'ask', lyricApple: false, lyricSize: 'Medium', userName: '', npCover: 0, npImmersive: false, npTapOrig: true, home: null, tabSize: 'Medium', lyricStyle: 'classic', lyricBlur: false, lyricPal: false, timeStyle: 'left', bgDim: 40, bgFit: 'fill', lyAnim: {}, coverLyrics: true, autoplay: true, autoCheck: true, smartArtists: true, artCheck: true, sort: {}, recent: [] };
 const SHOW_OPTS = ['all', 'original', 'custom'];   // v309 (owner): Rescan art / Rescan library show all pictures, only the original covers, or only your own pictures / GIFs
 let set = { ...DEF };
 try { set = { ...DEF, ...JSON.parse(localStorage.getItem('lf.settings') || '{}') }; } catch {}
@@ -172,7 +173,8 @@ function gearArm() {
 function cleanExtras() {
   set.xfSec = cleanXfSec(set.xfSec); set.rgMode = cleanRgMode(set.rgMode); set.rgPre = cleanRgPre(set.rgPre); set.speed = cleanRate(set.speed); set.pitch = cleanRate(set.pitch);
   ['xfOn', 'spdOn', 'skipSil', 'coverWrite'].forEach(k => { set[k] = set[k] === true; });   /* v347: coverWrite off unless turned on (v379: no longer used: "Cover inside the file" is always offered, with its own confirmation) */
-  ['smartPl', 'savedQ', 'tagEdit', 'lyTimer', 'autoOn', 'castOn', 'coverIn', 'lyLand'].forEach(k => { set[k] = set[k] !== false; });   // v392: this used to sit inside the comment above (it never ran; everything reads these as on unless turned off, so nothing changes). coverIn = Settings > Library > Cover inside the files, lyLand = Settings > Lyrics > Landscape mode
+  ['smartPl', 'savedQ', 'tagEdit', 'lyTimer', 'autoOn', 'castOn', 'coverIn', 'lyLand'].forEach(k => { set[k] = set[k] !== false; });
+  set.artCheck = set.artCheck !== false;   // v399: Artist Check button, on by default   // v392: this used to sit inside the comment above (it never ran; everything reads these as on unless turned off, so nothing changes). coverIn = Settings > Library > Cover inside the files, lyLand = Settings > Lyrics > Landscape mode
   set.npUi = cleanNpUi(set.npUi);   // v325: Player screen buttons
   set.holdPics = set.holdPics !== false; set.albCount = set.albCount !== false; set.lyQuick = set.lyQuick === 'lrc' || set.lyQuick === 'embed' ? 'file' : ['ask', 'file'].includes(set.lyQuick) ? set.lyQuick : 'ask';   /* v379: "Always in the app" is gone (no lyrics in the app): it becomes Ask every time */   /* v339: one choice for both kinds of lyrics */ set.albNum = ['tag', 'pos', 'off'].includes(set.albNum) ? set.albNum : 'tag';   // v332
 }
@@ -186,7 +188,7 @@ function applySettings(lazy) {
   if (set.home && hwnReady) { const nh = homeWithNames(set.home); if (nh !== set.home) set.home = nh; }   // v162: readable names for pins / custom songs (returns the same object when nothing is missing)
   setSmartArtists(set.smartArtists !== false);   // Settings > Smart artist grouping (rebuilds the artist index only when the switch changed)
   const h = document.documentElement;
-  h.dataset.contrast = set.contrast ? '1' : '0'; h.dataset.motion = (set.motion || osReduce()) ? 'reduce' : ''; h.dataset.refract = set.refract ? '1' : '0'; h.dataset.albuminfo = set.albumInfo === false ? '0' : '1'; h.dataset.bigcovers = set.bigCovers ? '1' : '0'; h.dataset.redhover = set.redHover === false ? '0' : '1'; set.anim = setAnim(set.anim); { const gv = glassVars(set.anim); for (const k in gv) h.style.setProperty(k, gv[k]); }   // v208: every liquid-glass CSS value comes from glassVars (capped, see animcfg.js)   // v157: every CSS spring (sheets, pages, toast, Now Playing, rows, buttons) follows Bounciness + Spring speed too   // v148 fix: CSS wobble follows Button squash / Bounciness / Spring speed
+  h.dataset.contrast = set.contrast ? '1' : '0'; h.dataset.motion = (set.motion || osReduce()) ? 'reduce' : ''; h.dataset.refract = set.refract ? '1' : '0'; h.dataset.albuminfo = set.albumInfo === false ? '0' : '1'; h.dataset.bigcovers = set.bigCovers ? '1' : '0'; h.dataset.redhover = set.redHover === false ? '0' : '1'; h.dataset.artcheck = set.artCheck === false ? '0' : '1'; set.anim = setAnim(set.anim); { const gv = glassVars(set.anim); for (const k in gv) h.style.setProperty(k, gv[k]); }   // v208: every liquid-glass CSS value comes from glassVars (capped, see animcfg.js)   // v157: every CSS spring (sheets, pages, toast, Now Playing, rows, buttons) follows Bounciness + Spring speed too   // v148 fix: CSS wobble follows Button squash / Bounciness / Spring speed
   { const k = set.tabPct / 100; h.style.setProperty('--tabk', k.toFixed(3)); h.style.setProperty('--tabbar-h', Math.round(78 * k) + 'px'); }   // v108: glass bar size (older name: tab bar) is a free slider (40% to 220%, or type any number; 100% = the old Medium)
   h.dataset.homecard = set.home.card;
   h.dataset.immersive = set.npImmersive ? '1' : '0';   // v148+: Now Playing with the album cover filling the whole screen
@@ -334,6 +336,47 @@ let gpFor = '';
 const trackAlbum = t => byAlbum(t.albumId) || NOALBUM;
 const snap = {};   // B2: the list a Recently / Most Played screen was BUILT from (data-i points into it)
 const closeNP = () => $('#np').classList.remove('open');
+/* v397 (owner: "when we double tap on the cover to go to the album, instead of a choppy screen switch, a fluid animation: fade in, zoom in, but instant; and a
+   different animation too; the user can switch between them"). Settings > Now Playing > Going to the album:
+   - zoom (default): the album page is drawn at once under the player; the player fades out while growing a little, the page fades in from slightly smaller (0.24 s).
+   - glide: the cover lifts off the player and flies to its place at the top of the album page (FLIP, 0.42 s) while the player fades and the page fades in.
+   - slide: as before (the player slides down, the page slides in).
+   GPU-only (transform / opacity). With Reduce Motion: a short plain fade. Used by the cover shortcuts (album / artist) and Go to Album in the player's ⋯ menu. */
+const NP_GO = { zoom: 'Fade & zoom', glide: 'Cover glide', slide: 'Slide down' };
+const npGoMode = () => NP_GO[set.npGo] ? set.npGo : 'zoom';
+let npGoT = 0;
+function goFromNP(page, id) {
+  const np = $('#np'), html = document.documentElement, reduced = html.dataset.motion === 'reduce';
+  let mode = reduced ? 'fade' : npGoMode();
+  if (!np || !np.classList.contains('open') || mode === 'slide') { closeNP(); push(page, id); return; }
+  const from = np.querySelector('.art .cover'), r0 = from && from.getBoundingClientRect();
+  if (mode === 'glide' && (page !== 'album' || !r0 || !r0.width || from.querySelector('video, canvas'))) mode = 'zoom';
+  clearTimeout(npGoT); document.querySelectorAll('.npgo-fly').forEach(e => e.remove());
+  html.classList.add('npgo');   // the album page skips its own slide-in; the player skips its slide-down
+  push(page, id);
+  const scr = $('#sub .screen'), D = mode === 'glide' ? 420 : mode === 'fade' ? 160 : 240;
+  if (scr) scr.classList.add('npgo-in', 'npgo-' + mode);
+  np.classList.add('npgo-out', 'npgo-' + mode);
+  let fly = null, target = null;
+  if (mode === 'glide' && scr) {
+    target = scr.querySelector('.detail-art .cover') || scr.querySelector('.detail-art');
+    const r1 = target && target.getBoundingClientRect();
+    if (r1 && r1.width) {
+      fly = from.cloneNode(true); fly.classList.add('npgo-fly'); fly.removeAttribute('id');
+      Object.assign(fly.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', height: r0.height + 'px', margin: '0', zIndex: 80, transformOrigin: '0 0', pointerEvents: 'none' });
+      document.body.appendChild(fly); target.style.opacity = '0'; from.style.visibility = 'hidden';
+      const k = r1.width / r0.width;
+      try { fly.animate([{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: `translate3d(${r1.left - r0.left}px,${r1.top - r0.top}px,0) scale(${k})` }], { duration: D, easing: 'cubic-bezier(.22,.9,.25,1)', fill: 'forwards' }); } catch { }
+    }
+  }
+  npGoT = setTimeout(() => {
+    np.classList.remove('open'); void np.offsetWidth;   // gone at once: no slide-down after the fade
+    np.classList.remove('npgo-out', 'npgo-zoom', 'npgo-glide', 'npgo-fade'); if (from) from.style.visibility = '';
+    if (target) target.style.opacity = ''; if (fly) fly.remove();
+    if (scr) scr.classList.remove('npgo-in', 'npgo-zoom', 'npgo-glide', 'npgo-fade');
+    html.classList.remove('npgo');
+  }, D + 20);
+}
 const scroller = () => $('#sub .screen');
 const E = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));   // dataset values arrive decoded: escape again to match the stored (escaped) names
 const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -362,6 +405,7 @@ const listOf = key => {
   if (key === 'newmix') return snap.newmix || [];
   if (key === 'recent') return snap.recent || recentList(stats, tracks);
   if (key === 'top') return snap.top || topList(stats, tracks);
+  if (key === 'acheck') return snap.acheck || [];   // v399: Artist Check's left-out songs
   if (key.startsWith('smart:')) { const [, k, arg] = key.split(':'); if (k === 'month') monthLoad(); return smartList(k, tracks.map(t => Object.assign(t, { artistKey: artistKeyOf(t) })), stats, favs, Date.now(), arg, monthMap); }   // v324
   if (key.startsWith('sq:')) { const q = savedQueues().find(x => x.id === key.slice(3)); return q ? q.ids.map(id => tracks.find(t => t.id === id)).filter(Boolean) : []; }
   const c = key.indexOf(':'), k = key.slice(0, c), id = key.slice(c + 1);   // split on the FIRST colon only (names can contain ':')
@@ -609,6 +653,7 @@ const screens = {
     <h2 class="sec">Recently Added</h2><div class="hscroll">${recentAlbums(10).map(a => albumCard(a)).join('')}</div>`,
   search: () => `${header()}<h1 class="large">Search</h1>
     <label class="searchpill">${I.search}<input id="q" aria-label="Search" placeholder="Artists, Songs, Lyrics and more" autocomplete="off"></label>
+    <button class="chip accheck" data-act="artcheck" aria-label="Artist Check: find songs missing from an artist's page">${I.artist}<span>Artist Check</span></button>
     <div id="results"></div>`,
 };
 /* Lyrics can be very long now (no limit), so the decoded + lower-cased copy is made ONCE per song (not on every keystroke) and kept in a WeakMap
@@ -654,6 +699,24 @@ function results() {
   };
   step();
 }
+/* v399 Artist Check (Search > Artist Check; Settings > Artist Check button). acTyped = the text in the box, acName = the artist being checked (raw text). */
+let acTyped = '', acName = '';
+const acSugHtml = () => { const sg = acSuggest(acTyped, artists, unesc).filter(n => unesc(n) !== acName); return sg.map(n => `<button class="chip" data-act="ac-pick" data-n="${n}">${n}</button>`).join(''); };
+const acGet = t => { const a = trackAlbum(t); return { artist: unesc(t.trackArtist || ''), albumArtist: unesc(a.artist || ''), title: unesc(t.title || ''), album: unesc(a.title || '') }; };
+function acResHtml() {
+  if (!acName) { snap.acheck = []; return ''; }
+  const shown = artistName(E(acName)), n = shown || E(acName), on = shown ? artistTracks(n) : [], ids = new Set(on.map(t => t.id));
+  const miss = findMissing([acName, ...(shown ? artistVariants(n).map(unesc) : [])], tracks, acGet, ids);
+  snap.acheck = miss.map(m => m.t);
+  const head = `<div class="acsum"><b>${n}</b><span>${shown ? `${pl(on.length, 'song')} on their page` : 'Not an artist in your library yet'}${miss.length ? ` · <em>${miss.length} left out</em>` : ''}</span>${miss.length && shown ? `<span>With them it would be ${pl(on.length + miss.length, 'song')}.</span>` : ''}${shown ? `<button class="chip" data-act="artist" data-id="${n}">Open artist page</button>` : ''}</div>`;
+  if (!miss.length) return head + `<div class="empty">${shown ? `Nothing left out: every song that names ${n} is on their page.` : `No song names ${n}.`}</div>`;
+  const as = missingAlbums(miss).map(x => [byAlbum(x.albumId), x.n]).filter(x => x[0]);
+  return head + (smartArtists() ? '' : '<p class="acintro">Smart artist grouping is off, so songs credited to several artists are not split. Turn it on in Settings to count them.</p>')
+    + `<p class="acintro">To count a song, tap ⋯ › Edit tags and put the artist in the Artist tag, separated with “;” (for example “${n}; Other Artist”).</p>`
+    + (as.length ? `<h2 class="sec">Albums</h2>${albumList(as, ([a, k]) => albumRow(a, '', `${k} left out`))}` : '')
+    + `<h2 class="sec">Songs</h2>${miss.map((m, i) => `<div class="acitem">${songRow(m.t, 'acheck', i)}<p class="acwhy">Named in the ${m.where.map(([k, v]) => `${whereLabel(k)} “${E(v)}”`).join(' and the ')}</p></div>`).join('')}`;
+}
+const acRun = name => { acName = String(name || '').trim(); const r = $('#acres'), sg = $('#acsug'); if (r) r.innerHTML = acResHtml(); if (sg) sg.innerHTML = acSugHtml(); };
 const sub = {
   album: id => { const a = byAlbum(id) || NOALBUM, ts = albumTracks(id);
     return `${header({ back: 1 })}<div class="dwrap"><div class="dhero"><div class="detail-art">${cov(a)}</div>
@@ -719,6 +782,10 @@ const sub = {
     <div class="actions"><button data-act="apic-edit" data-id="${n}">Artist photo or GIF</button></div>
     ${ts.length ? actions('artist:' + n) : ''}</div><div class="dbody">${as.length ? `<h2 class="sec">Albums</h2>${albumList(as)}` : ''}
     ${ts.length ? `<h2 class="sec">Songs</h2>${ts.map((t, i) => songRow(t, 'artist:' + n, i)).join('')}` : ''}</div></div>`; },
+  artcheck: () => `${header({ back: 1 })}<h1 class="large">Artist Check</h1>
+    <p class="acintro">Type an artist. Songs whose tags name them but that are not on their page are listed here, with their albums.</p>
+    <label class="searchpill">${I.search}<input id="acq" aria-label="Artist name" placeholder="Artist name" value="${E(acTyped)}" autocomplete="off" enterkeyhint="search"></label>
+    <div class="acsug" id="acsug">${acSugHtml()}</div><div id="acres">${acResHtml()}</div>`,   // v399
   homecustom: id => {   // v119: edit one of your own Home sections: name, items (order, remove) and a search to add albums, artists and songs
     const pn = set.home.pins.find(x => x.id === id && x.type === 'custom'), top = t => `<div class="top"><button class="gbtn" data-act="back">${I.back}</button><b style="font-size:1.25rem">${t}</b><span style="width:44px"></span></div>`;
     if (!pn) return top('Your section') + '<div class="empty">This section was removed.</div>';
@@ -891,6 +958,7 @@ const sub = {
       <button class="setrow" data-act="gest-pick" data-g="tap" style="width:100%;text-align:left"><span class="tx"><b>Tap the cover</b><span>Now: ${GEST_LBL[gestAct('tap')]}</span></span>${I.chev}</button>
       <button class="setrow" data-act="gest-pick" data-g="long" style="width:100%;text-align:left"><span class="tx"><b>Press and hold the cover</b><span>Now: ${GEST_LBL[gestAct('long')]}</span></span>${I.chev}</button>
       <button class="setrow" data-act="gest-pick" data-g="double" style="width:100%;text-align:left"><span class="tx"><b>Double tap the cover</b><span>Now: ${GEST_LBL[gestAct('double')]}</span></span>${I.chev}</button>
+      <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Going to the album</b><span>How Now Playing turns into the album page (double tap the cover, or Go to Album). Fade &amp; zoom: the player fades away as the album zooms in. Cover glide: the cover flies to its place on the album page. Slide down: the player slides away.</span><div class="hsseg gearseg">${Object.entries(NP_GO).map(([v, l]) => `<button class="chip ${npGoMode() === v ? 'sel' : ''}" data-act="npgo" data-v="${v}">${l}</button>`).join('')}</div></div></div>
       ${row('Tap cover shows original', 'On Now Playing, tapping the cover opens it full screen. On = it shows the original cover from the music file. Off = it shows only your own picture or GIF for that song or album (if you set one). Everywhere else, your own picture or GIF is always shown, even when tapped.', tg('npTapOrig', set.npTapOrig !== false))}
       <button class="setrow" data-act="gest-reset" style="width:100%;text-align:left"><span class="tx"><b>Reset shortcuts</b><span>Tap = full-screen cover, press and hold = lyrics, double tap = album.</span></span></button></div>
     <div class="sethead">Lyrics</div><div class="setcard">
@@ -928,7 +996,7 @@ const sub = {
       ${row('Song count on albums', 'The Albums list shows how many songs each album has, like “The Weeknd · 18 songs”.', tg('albCount', set.albCount !== false))}
       <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Song numbers in albums</b><span>What an album page shows before each song. Track number = the number saved in the file (so track 7 stays 7, even when some songs are missing). Off = the song's cover instead.</span><div class="hsseg gearseg" style="margin-top:8px">${[['tag', 'Track number'], ['pos', '1, 2, 3 …'], ['off', 'Off']].map(([v, l]) => `<button class="chip ${set.albNum === v ? 'sel' : ''}" data-act="albnum" data-v="${v}">${l}</button>`).join('')}</div></div></div>
       ${row('Album details', 'Show the artist and song count under each album name. Turn off to see only covers and album names.', tg('albumInfo', set.albumInfo !== false))}
-      ${row('Smart artist grouping', 'Merges different spellings of one artist (Lily Rose Depp / Lily-Rose Depp, The Weeknd / Weeknd) and lists each artist of a collab or feat. song on their own page instead of a combined name. Turn off to see artists exactly as tagged.', tg('smartArtists', set.smartArtists !== false))}${row('Check for new music automatically', 'Looks for added or removed songs when the app opens or comes back (at most every 10 minutes).', tg('autoCheck', set.autoCheck))}
+      ${row('Smart artist grouping', 'Merges different spellings of one artist (Lily Rose Depp / Lily-Rose Depp, The Weeknd / Weeknd) and lists each artist of a collab or feat. song on their own page instead of a combined name. Turn off to see artists exactly as tagged.', tg('smartArtists', set.smartArtists !== false))}${row('Artist Check button', 'Shows Artist Check on the Search page: type an artist to see the songs and albums that name them but are not on their page.', tg('artCheck', set.artCheck !== false))}${row('Check for new music automatically', 'Looks for added or removed songs when the app opens or comes back (at most every 10 minutes).', tg('autoCheck', set.autoCheck))}
       <button class="setrow" data-act="pickfolder" style="width:100%;text-align:left"><span class="tx"><b>Music folder</b><span>Choose or change the folder with your music (FLAC, MP3, AAC)</span></span></button>
       <button class="setrow" data-act="rescan" style="width:100%;text-align:left"><span class="tx"><b>Rescan library</b><span>Finds new songs. Every song and album cover flies into the disc while it runs.</span></span></button>
       <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Covers shown while rescanning</b><span>Song and album covers only. Original only = the covers inside your music files. Yours only = the pictures and GIFs you set for songs and albums. All = both: every song and album counts its picture or GIF and its original cover, each one on its own.</span><div class="hsseg gearseg" style="margin-top:8px">${[['all', 'All'], ['original', 'Original only'], ['custom', 'Yours only']].map(([v, l]) => `<button class="chip ${set.scanShow === v ? 'sel' : ''}" data-act="scanshow" data-v="${v}">${l}</button>`).join('')}</div></div></div>
@@ -1385,14 +1453,15 @@ let lsplit = null, miniIdleT = 0;   // v291: miniIdleT = the landscape mini play
 const lsplitOf = () => lsplit || (lsplit = makeSplit({ app: $('#app'), bar: () => $('#tabs'), host: $('#mini'), land: () => { try { return matchMedia(LAND_Q).matches; } catch { return false; } },
   reduced: () => document.documentElement.dataset.motion === 'reduce', cfg: () => set.barSplit, durK: () => { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-k')); return Number.isFinite(v) && v > 0 ? v : 1; } }));
 /* v395 (owner: "long song, artist and album names get cut off with dots, fix it in the player and everywhere"): names wrap onto more lines everywhere (app.css).
-   The mini player has a fixed height, so there a name that does not fit slides slowly across and back (like Apple Music) instead of being cut. */
+   The mini player has a fixed height: there a name that does not fit scrolls (v396: endlessly, start to end, then the same text again after a gap, seamless). */
 const titleLen = s => unesc(String(s || '')).length;
-function marquee(root) {
+function marquee(root) {   // v396 (owner: "a smooth scrolling animation that keeps scrolling infinitely, from the start to the end, the song name and the artist / album")
   if (!root) return;
   root.querySelectorAll('.mini .meta b, .mini .meta > span').forEach(e => {
-    const old = e.querySelector(':scope > .mq'); if (old) { e.innerHTML = old.innerHTML; e.classList.remove('mqon'); }
-    const over = e.scrollWidth - e.clientWidth; if (over <= 2) return;
-    e.innerHTML = `<span class="mq" style="--mq:${-(over + 4)}px;--mqs:${Math.max(7, Math.round((over + 4) / 24 + 5))}s">${e.innerHTML}</span>`; e.classList.add('mqon');
+    const old = e.querySelector(':scope > .mq'); if (old) { const one = old.querySelector(':scope > span'); e.innerHTML = one ? one.innerHTML : old.innerHTML; e.classList.remove('mqon'); }
+    const w = e.scrollWidth; if (w - e.clientWidth <= 2) return;
+    const gap = 44, dist = w + gap, sec = Math.max(6, Math.round(dist / 30 * 10) / 10 + 1.2);   // about 30 px a second, the same speed for every name
+    e.innerHTML = `<span class="mq" style="--mq:${-dist}px;--mqs:${sec}s;--mqg:${gap}px"><span>${e.innerHTML}</span><span aria-hidden="true">${e.innerHTML}</span></span>`; e.classList.add('mqon');
   });
 }
 const marqueeSoon = el => requestAnimationFrame(() => marquee(el));
@@ -3370,7 +3439,7 @@ function trackAction(act, d) {
     case 'tm-newpl': if (t) nameSheet('New Playlist', '', 'tm-newpl-ok'); break;
     case 'tm-newpl-ok': { if (!t) break; const n = E(($('#nm').value || '').trim()); if (!n) return warn('Type a name'); playlists.push({ id: newPid(), name: n, ids: [t.id] }); savePl(); toast('Playlist created, song added'); closeSheet(); break; }
     case 'tm-pl': { const p = playlists.find(x => x.id === d.plid); if (!p || !t) break; if (p.ids.includes(t.id)) toast('Already in that playlist'); else { p.ids.push(t.id); savePl(); toast('Added to playlist'); } closeSheet(); break; }
-    case 'tm-album': if (!t) break; closeSheet(); closeNP(); push('album', t.albumId); break;
+    case 'tm-album': if (!t) break; closeSheet(); if ($('#np').classList.contains('open')) goFromNP('album', t.albumId); else { closeNP(); push('album', t.albumId); } break;   // v397
     case 'tm-artist': { if (!t) break; const as = trackArtists(t);   // v54: every artist on the song (feat. included); one = go there, several = pick
       if (as.length <= 1) { closeSheet(); closeNP(); push('artist', unesc(as[0] || trackAlbum(t).artist)); break; }
       $('#sheet').innerHTML = sheetHtml(`<b>Go to Artist</b><p>${t.title}</p>${as.map(n => `<button class="row grow" data-act="tm-artist-go" data-id="${n}">${artistCov(n, 'thumb')}<span class="lbl" style="font-size:1.0625rem">${n}</span><span class="chev">${I.chev}</span></button>`).join('')}<div class="actions"><button data-act="sheet-close">Cancel</button></div>`); break; }
@@ -3950,12 +4019,12 @@ on('onTrackChanged', () => { const v = $('#cvv'); if (v && v.dataset.np === '1' 
   });
   /* v209: double tap on Now Playing opens the album of the song that is playing. The first tap waits 300 ms; a second tap in that time opens the album instead. Settings > Cover shortcuts > Double tap the cover. */
   let npTap = null;
-  const albumNow = () => { const t = Native.current(); if (!t) return; closeNP(); push('album', t.albumId); };
+  const albumNow = () => { const t = Native.current(); if (!t) return; goFromNP('album', t.albumId); };   // v397: a fluid change from Now Playing to the album
   const runGest = (act, art) => {   // v210: what a cover gesture does
     if (act === 'cover') return show(art);
     if (act === 'lyrics') return lyricsAction('lyrics');
     if (act === 'album') return albumNow();
-    if (act === 'artist') { const t = Native.current(); if (!t) return; closeNP(); push('artist', unesc(trackAlbum(t).artist)); return; }
+    if (act === 'artist') { const t = Native.current(); if (!t) return; goFromNP('artist', unesc(trackAlbum(t).artist)); return; }
     if (act === 'queue') return queueSheet();
   };
   const tapCover = art => {   // v210: a single tap waits 300 ms only when a double tap action is set, so a second tap can cancel it
@@ -4253,6 +4322,8 @@ document.addEventListener('click', e => {
     case 'album': push('album', d.id); break;
     case 'playlist': plEdit = false; push('playlist', d.id); ppEnsure(playlists.find(x => x.id === d.id), true); break;
     case 'artist': push('artist', d.id); break;
+    case 'artcheck': push('artcheck', ''); break;   // v399
+    case 'ac-pick': { acTyped = d.n; const qi = $('#acq'); if (qi) { qi.value = acTyped; qi.blur(); } acRun(d.n); break; }
     case 'genre': push('genre', d.id); break;
     case 'folder': push('folder', d.id); break;
     case 'lib': (lib[d.k] || (() => toast('Not available yet')))(); break;
@@ -4270,7 +4341,7 @@ document.addEventListener('click', e => {
     case 'rep': Native.setRepeat({ off: 'all', all: 'one', one: 'off' }[Native.state.repeat] || 'all').catch(playFail); break;
     case 'anim-preset': { set.anim = { ...(PRESETS[d.p] || PRESETS.default) }; applySettings(); for (const i of document.querySelectorAll('input[data-ak]')) { i.value = set.anim[i.dataset.ak]; const em = document.querySelector(`[data-av="${i.dataset.ak}"]`); if (em) em.textContent = Math.round(set.anim[i.dataset.ak]) + '%'; } break; }
     case 'tabtg': { const r = toggleTab(set.tabs, d.k); if (!r.ok) { toast('Keep at least one of Home, Albums, Library or Search'); break; } set.tabs = r.tabs; applySettings(); applyTabs(); if (document.querySelector('.nvbar')) { renderSub(true); break; } b.classList.toggle('on', !!set.tabs[d.k]); b.setAttribute('aria-checked', set.tabs[d.k] ? 'true' : 'false'); break; }   // v224: Settings > Tab bar
-    case 'tg': { const dflt = ['smartPl', 'savedQ', 'tagEdit', 'coverIn', 'lyLand', 'lyTimer', 'autoOn', 'castOn', 'holdPics', 'albCount'].includes(d.k) || d.k === 'lyHead' || d.k === 'lyWordFade' || d.k === 'albumInfo' || d.k === 'smartArtists' || d.k === 'npTapOrig' || d.k === 'coverDouble'; set[d.k] = dflt ? set[d.k] === false : !set[d.k]; applySettings(); if (d.k === 'npImmersive') npApplyTint(Native.current()); b.classList.toggle('on', dflt ? set[d.k] !== false : !!set[d.k]); if (d.k === 'smartArtists') { stack = stack.filter(s => s.t !== 'artist' || artistInfo(s.id).count > 0); stack.forEach(s => { if (s.t === 'artist') s.id = unesc(artistName(E(s.id)) || E(s.id)); }); repaintAll(); toast(set.smartArtists !== false ? 'Smart artist grouping on' : 'Smart artist grouping off'); } syncPage(b); break; }   // v395: rows this switch shows / hides appear at once
+    case 'tg': { const dflt = ['smartPl', 'savedQ', 'tagEdit', 'coverIn', 'lyLand', 'lyTimer', 'autoOn', 'castOn', 'holdPics', 'albCount', 'artCheck'].includes(d.k) || d.k === 'lyHead' || d.k === 'lyWordFade' || d.k === 'albumInfo' || d.k === 'smartArtists' || d.k === 'npTapOrig' || d.k === 'coverDouble'; set[d.k] = dflt ? set[d.k] === false : !set[d.k]; applySettings(); if (d.k === 'npImmersive') npApplyTint(Native.current()); b.classList.toggle('on', dflt ? set[d.k] !== false : !!set[d.k]); if (d.k === 'smartArtists') { stack = stack.filter(s => s.t !== 'artist' || artistInfo(s.id).count > 0); stack.forEach(s => { if (s.t === 'artist') s.id = unesc(artistName(E(s.id)) || E(s.id)); }); repaintAll(); toast(set.smartArtists !== false ? 'Smart artist grouping on' : 'Smart artist grouping off'); } syncPage(b); break; }   // v395: rows this switch shows / hides appear at once
     case 'abloop': abAction(); break;
     case 'apic-edit': apicEdit(d.id); break;
     case 'gp-edit': gpEdit(d.id); break;
@@ -4412,6 +4483,7 @@ document.addEventListener('click', e => {
     case 'spk-out': closeSheet(); Native.outputPicker().catch(() => toast('Could not open the speaker list')); break;
     case 'spk-cast': closeSheet(); Native.castPicker().catch(e => toast(String(e && e.message || e).includes('services') ? 'Casting needs Google Play services' : 'Could not open the cast list')); break;
     case 'spk-stop': closeSheet(); Native.castStop().catch(() => {}); break;
+    case 'npgo': if (NP_GO[d.v]) { set.npGo = d.v; applySettings(); renderSub(true); } break;   // v397: Settings > Going to the album
     case 'gearhide': set.gearHide = cleanGearHide(+b.dataset.v); applySettings(); gearGone = false; gearArm(); { const el = document.querySelector('#gearrow .tx'); if (el) el.innerHTML = gearRows(); } break;   // v304
     case 'bsplit': bsplitSheet(); break;
     case 'bshide': set.barSplit = cleanBarSplit({ ...set.barSplit, hide: +b.dataset.v }); applySettings(); { const el = document.getElementById('bsplit'); if (el) el.innerHTML = bsplitRows(); } miniIdleArm(); break;
@@ -4481,6 +4553,8 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pfname') { nameSave(); return; } if (e.key === 'Enter' && e.target.id === 'hsren') { homeRenSave(); return; } if (e.key === 'Enter' && e.target.id === 'q') { set.recent = addRecent(set.recent, e.target.value); applySettings(); e.target.blur(); } });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'acq') { acTyped = e.target.value; const sg = $('#acsug'); if (sg) sg.innerHTML = acSugHtml(); if (artistName(E(acTyped.trim()))) acRun(acTyped); } });   // v399: an exact artist name checks at once
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'acq') { e.preventDefault(); acTyped = e.target.value; acRun(acTyped); e.target.blur(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'lyedq') { e.preventDefault(); lytFind(); } });   // v327: Enter in the search box finds the next match
 document.addEventListener('focusin', e => { const ta = e.target.closest && e.target.closest('.lyedline'); if (ta && lyt) lytSel(+ta.dataset.lyti); });   // v325: the line you tap is the chosen one (the clock times it)
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.lytt != null && lyt) { lytTypeTime(+e.target.dataset.lytt, e.target); return; } if (e.target.dataset && e.target.dataset.lyseek != null) { Native.seek(+e.target.value); return; } if (e.target.dataset && e.target.dataset.npnum !== undefined) { setNpCover(+e.target.value); return; } if (e.target.dataset && e.target.dataset.tabnum !== undefined) { setTabPct(+e.target.value); e.target.value = set.tabPct; } });

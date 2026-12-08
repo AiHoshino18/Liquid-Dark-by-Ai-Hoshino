@@ -23,7 +23,7 @@ test('v395 names: nothing in the app CSS cuts a name with "…" any more; the pl
   assert.match(M, /class="t\$\{titleLen\(t\.title\) > 40 \? ' xlong' : titleLen\(t\.title\) > 22 \? ' long' : ''\}"/);
   assert.match(blk, /\.np \.titles \.t\.long b\{font-size:1\.375rem\}/);
   assert.match(M, /function marquee\(root\) \{/); assert.match(M, /el\._h = h; keepFocus\(el, \(\) => \{ el\.innerHTML = h; \}\); marqueeSoon\(el\);/);
-  assert.match(blk, /@keyframes lf-mq\{0%,20%\{transform:translate3d\(0,0,0\)\}55%,75%\{transform:translate3d\(var\(--mq,0px\),0,0\)\}100%\{transform:translate3d\(0,0,0\)\}\}/);
+  assert.match(blk, /@keyframes lf-mq\{0%,12%\{transform:translate3d\(0,0,0\)\}100%\{transform:translate3d\(var\(--mq,0px\),0,0\)\}\}/, 'v396: endless, one way, seamless');
 });
 test('v395 share picture: a long name is drawn smaller before anything is cut', async () => {
   const { fitName } = await import('../src/snapshot.js');

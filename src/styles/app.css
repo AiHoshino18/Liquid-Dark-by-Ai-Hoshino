@@ -1402,14 +1402,46 @@ html #sheet .sheetbox .actions.tagacts button.primary{background:var(--accent);c
 .np .titles .t.long b{font-size:1.375rem}       /* a long title: a little smaller, so it fits in two lines */
 .np .titles .t.xlong b{font-size:1.2rem}        /* a very long title: smaller still */
 .np .titles span{line-height:1.3}
-/* the mini player: one line each, a name that does not fit slides slowly to its end and back (GPU transform only), with a soft fade at the right edge */
+/* the mini player: one line each. v396 (owner: "the mini player still shows the dots; a smooth scroll that keeps going, start to end, song and artist / album"):
+   a name that does not fit scrolls endlessly: the text, a gap, the same text again, moving at one steady speed, so the loop never jumps. The scrolling copy is
+   never styled as the artist line any more (.mini .meta span used to match it: grey, one line and cut with "…" = the "Wand…" in the owner's screenshot). */
 .mini .meta b,.mini .meta>span{text-overflow:clip}
-.mini .meta .mqon{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}
-.mini .mq{display:inline-block;will-change:transform;animation:lf-mq var(--mqs,9s) ease-in-out infinite}
-@keyframes lf-mq{0%,20%{transform:translate3d(0,0,0)}55%,75%{transform:translate3d(var(--mq,0px),0,0)}100%{transform:translate3d(0,0,0)}}
-html[data-motion="reduce"] .mini .mq{animation-duration:calc(var(--mqs,9s) * 2.5)}
+.mini .meta .mqon{text-overflow:clip;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 14px),transparent)}
+.mini .meta .mq{display:inline-flex;gap:var(--mqg,44px);white-space:nowrap;overflow:visible;text-overflow:clip;font:inherit;color:inherit;will-change:transform;animation:lf-mq var(--mqs,9s) linear infinite}
+.mini .meta .mq>span{display:inline;flex:none;white-space:nowrap;overflow:visible;text-overflow:clip;font:inherit;color:inherit}
+@keyframes lf-mq{0%,12%{transform:translate3d(0,0,0)}100%{transform:translate3d(var(--mq,0px),0,0)}}
+html[data-motion="reduce"] .mini .meta .mq{animation-duration:calc(var(--mqs,9s) * 2)}
 
 
+/* v397: Now Playing -> the album page (main.js goFromNP). While it runs, the album page skips its slide-in and the player its slide-down. */
+html.npgo .screen.sub{animation:none}
+html.npgo .np{transition:none!important}
+.np.npgo-out.npgo-zoom{animation:lf-npgo-out .24s cubic-bezier(.3,0,.2,1) both}
+.np.npgo-out.npgo-glide{animation:lf-npgo-fade .3s ease-out both}
+.np.npgo-out.npgo-fade{animation:lf-npgo-fade .16s linear both}
+.screen.sub.npgo-in.npgo-zoom{animation:lf-npgo-in .24s cubic-bezier(.2,.8,.2,1) both!important}
+.screen.sub.npgo-in.npgo-glide{animation:lf-npgo-fade-in .32s ease-out both!important}
+.screen.sub.npgo-in.npgo-fade{animation:lf-npgo-fade-in .16s linear both!important}
+@keyframes lf-npgo-out{from{opacity:1;transform:none}to{opacity:0;transform:scale(1.07)}}
+@keyframes lf-npgo-fade{from{opacity:1}to{opacity:0}}
+@keyframes lf-npgo-in{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@keyframes lf-npgo-fade-in{from{opacity:0}to{opacity:1}}
+.npgo-fly{will-change:transform;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+
+
+/* v399 Artist Check: the button under the Search box (Settings > Artist Check button hides it) and its page */
+.accheck{margin:12px 2px 2px;padding:8px 14px;font-size:0.875rem;color:var(--text)}
+.accheck svg{width:17px;height:17px;color:var(--accent);flex:none}
+html[data-artcheck="0"] .accheck{display:none}
+.acintro{margin:10px 4px 6px;color:var(--text-2);font-size:0.9375rem;line-height:1.4}
+.acsug{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.acsug .chip{font-size:0.875rem;padding:7px 13px;color:var(--text)}
+.acsum{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:14px 0 6px;padding:14px 16px;border-radius:22px;background:var(--sheen),var(--glass-fill);box-shadow:var(--spec)}
+.acsum b{font-size:1.25rem;overflow-wrap:anywhere}
+.acsum span{color:var(--text-2);font-size:0.9375rem}
+.acsum em{font-style:normal;font-weight:700;color:var(--accent)}
+.acsum .chip{margin-top:6px;font-size:0.8125rem;padding:7px 13px;color:var(--text)}
+.acwhy{margin:-2px 8px 10px 12px;color:var(--text-2);font-size:0.8125rem;line-height:1.35;overflow-wrap:anywhere}
 /* ===== v222 (third pass): LANDSCAPE for Settings and Listening Stats (Stats, View All, song / artist / album details, the Snapshot sheet).
    Portrait is not touched: .lsw / .lshd / .lsbd / .setcols are display:contents, so in portrait the markup lays out exactly as before. ===== */
 .lsw,.lshd,.lsbd,.setcols{display:contents}

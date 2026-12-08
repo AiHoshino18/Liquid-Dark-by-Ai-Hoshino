@@ -90,6 +90,14 @@ with sync_playwright() as pw:
         p.screenshot(path=str(OUT / f'1_album_{tag}.png'))
         p.click('#sub [data-act="playall"]'); p.wait_for_timeout(800)
         mq = p.evaluate("[...document.querySelectorAll('#mini .mqon')].length")
+        st = p.evaluate("""(() => { const b = document.querySelector('#mini .meta b'), a = document.querySelector('#mini .meta > span'), out = { lines: 0, dots: [], colour: '' };
+          for (const e of [b, a]) { if (!e) continue; const r = e.getBoundingClientRect(); if (r.height > 6) out.lines++; }
+          for (const x of document.querySelectorAll('#mini .mq, #mini .mq > span')) { const cs = getComputedStyle(x); if (cs.textOverflow === 'ellipsis' || (cs.overflow === 'hidden' && x.scrollWidth > x.clientWidth + 1)) out.dots.push(x.textContent.slice(0, 20)); }
+          const m = b && b.querySelector('.mq'); out.colour = m ? [getComputedStyle(m).color, getComputedStyle(b).color] : null; out.copies = m ? m.children.length : 0;
+          out.dist = m ? Math.abs(parseFloat(getComputedStyle(m).getPropertyValue('--mq'))) : 0; out.one = m ? Math.round(m.children[0].getBoundingClientRect().width + parseFloat(getComputedStyle(m).columnGap || getComputedStyle(m).gap)) : 0; return out; })()""")
+        check(st['lines'] == 2 and not st['dots'], f'{tag}: mini player, the title and the artist / album lines are both there and the scrolling text is never cut with "…" {st}')
+        check(st['copies'] == 2 and abs(st['dist'] - st['one']) <= 2, f'{tag}: mini player, the text runs twice with a gap and moves by exactly one text + gap: the endless loop never jumps ({st["dist"]} vs {st["one"]})')
+        check(st['colour'] and st['colour'][0] == st['colour'][1], f'{tag}: mini player, the scrolling title keeps the title colour (not the grey artist line) {st["colour"]}')
         check(mq >= 1 or tag == 'sideways', f'{tag}: the mini player slides the long name across ({mq} sliding), never "…"')
         p.screenshot(path=str(OUT / f'2_mini_{tag}.png'))
         p.evaluate("__lf.openNP()"); p.wait_for_timeout(1200)

@@ -2,7 +2,7 @@
 // "Song (feat. Travis Scott)" belongs to BOTH artists, so Travis Scott's page lists every song he is on, not only his own albums.
 // Pure (no DOM, no escaping): works on RAW strings. data.js escapes the results.
 const STRONG = /\s*;\s*|\s+(?:feat\.?|ft\.?|featuring)\s+/i;   // only these are CERTAIN separators
-const WEAK = /\s*,\s*|\s+&\s+|\s+and\s+|\s+\/\s+|\s+(?:with|vs\.?)\s+|\s+(?:x|×)\s+/i;   // C2: split only when a piece is a known artist (\"Dance with the Dead\", \"AC / DC\", \"Malcolm X Jones\" stay whole)
+const WEAK = /\s*,\s*|\s+&\s+|\s+and\s+|\s*\/\s*|\s+\+\s+|\s+(?:with|vs\.?)\s+|\s+(?:x|×)\s+/i;   // v398: "A/B" without spaces and "A + B" too (still only when a piece is a known artist: "AC/DC" stays whole)   // C2: split only when a piece is a known artist (\"Dance with the Dead\", \"AC / DC\", \"Malcolm X Jones\" stay whole)
 const FEAT_OPEN = /\s*[(\[]\s*(?:feat\.?|ft\.?|featuring)\s+/ig;   // "Drake (feat. Travis)" -> "Drake feat. Travis)"
 const lc = s => String(s).trim().toLowerCase();
 
@@ -21,10 +21,17 @@ export function artistKey(name) {
 const PROTECTED = ['Tyler, The Creator', 'Earth, Wind & Fire', 'Simon & Garfunkel', 'Crosby, Stills, Nash & Young', 'Crosby, Stills & Nash', 'Hall & Oates', 'Florence + The Machine', 'Mumford & Sons', 'Salt-N-Pepa', 'Sly & The Family Stone', 'Kool & The Gang', 'Belle and Sebastian', 'Brooks & Dunn', 'Ike & Tina Turner', 'Years & Years', 'Big & Rich', 'Bone Thugs-N-Harmony', 'Peter, Paul and Mary', 'Emerson, Lake & Palmer', 'Blood, Sweat & Tears', 'Gladys Knight & The Pips', 'Diana Ross & The Supremes', 'Martha and the Vandellas', 'Huey Lewis and the News', 'Marina and the Diamonds', 'Echo & the Bunnymen', 'Iron & Wine', 'Of Monsters and Men', 'Black Eyed Peas', 'AC/DC', 'Tom Petty and the Heartbreakers', 'Bob Marley & The Wailers', 'Prince and The Revolution', 'Katrina and the Waves', 'Axwell /\\ Ingrosso'];
 export const PROTECTED_KEYS = new Set(PROTECTED.map(artistKey));
 
-/** Names after a "feat." marker inside a title: "Song (feat. A & B)" -> ['A', 'B']. */
-export function featFromTitle(title) {
-  const out = [], re = /[(\[]\s*(?:feat\.?|ft\.?|featuring)\s+([^)\]]+)[)\]]/ig;   // C1: \"(with ...)\" is not a feature marker
+/** Names after a "feat." marker inside a title: "Song (feat. A & B)" -> ['A', 'B'].
+ *  v398 (owner: "three songs that include The Weeknd are not listed under The Weeknd"): a "(with A & B)" / "[w/ A]" credit counts too ("Moth To A Flame (with
+ *  The Weeknd)" by Swedish House Mafia, "Creepin' (with The Weeknd & 21 Savage)" by Metro Boomin), but only when one of its names is a known artist of the
+ *  library, so "(with Strings)" or "(Live with the Orchestra)" are not artists. Without `known` (old callers) only "feat." counts, as before. */
+export function featFromTitle(title, known = null, keyOf = lc) {
+  const out = [], re = /[(\[]\s*(?:feat\.?|ft\.?|featuring)\s+([^)\]]+)[)\]]/ig;
   let m; while ((m = re.exec(String(title || '')))) out.push(...String(m[1]).split(WEAK).map(s => s.trim()).filter(Boolean));
+  if (known) {
+    const rw = /[(\[]\s*(?:with|w\/)\s+([^)\]]+)[)\]]/ig;
+    while ((m = rw.exec(String(title || '')))) { const ps = String(m[1]).split(WEAK).map(s => s.trim()).filter(Boolean); if (ps.some(p => known.has(keyOf(p)))) out.push(...ps); }
+  }
   return out;
 }
 
@@ -39,7 +46,9 @@ export function splitArtists(raw, known = new Set(), keyOf = lc, protect = null)
   for (const part of s.split(STRONG).filter(Boolean)) {
     const pieces = part.split(WEAK).map(p => p.trim()).filter(Boolean);
     const kn = pieces.filter(p => known.has(keyOf(p))).length;   // at least half of the pieces must be known artists ("Earth, Wind & Fire" is not 3 artists because "Earth" exists)
-    if (pieces.length > 1 && !known.has(keyOf(part)) && !(protect && protect.has(artistKey(part))) && kn > 0 && kn * 2 >= pieces.length) pieces.forEach(add); else add(part);
+    const list = pieces.length >= 3 && /,/.test(part);   // v398: "Metro Boomin, The Weeknd & 21 Savage" is a credit list: one known artist in it is enough (it used to need half of the names known)
+    const prot = protect || PROTECTED_KEYS;   // v398: the acts that are one name (Earth, Wind & Fire ...) are never split, whoever calls
+    if (pieces.length > 1 && !known.has(keyOf(part)) && !prot.has(artistKey(part)) && kn > 0 && (kn * 2 >= pieces.length || list)) pieces.forEach(add); else add(part);
   }
   return out;
 }
@@ -53,7 +62,7 @@ const VARIOUS = /^(various artists?|various|va|v\.a\.|unknown artist)$/i;
 export function songArtists(trackArtist, title, albumArtist, known = new Set(), smart = null) {
   const out = [], seen = new Set(), keyOf = smart ? smart.keyOf : lc;
   const aa = !albumArtist || lc(albumArtist) === 'unknown artist' ? [] : smart ? (VARIOUS.test(String(albumArtist).trim()) ? [] : splitArtists(albumArtist, known, keyOf, smart.protect)) : [albumArtist];
-  for (const n of [...splitArtists(trackArtist, known, keyOf, smart && smart.protect), ...featFromTitle(title), ...aa]) {
+  for (const n of [...splitArtists(trackArtist, known, keyOf, smart && smart.protect), ...featFromTitle(title, known, keyOf), ...aa]) {   // v398: "(with ...)" credits of known artists
     const k = keyOf(n);
     if (!seen.has(k)) { seen.add(k); out.push(n); }
   }

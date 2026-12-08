@@ -50,7 +50,7 @@ The project also has a one-page website ([`docs/index.html`](docs/index.html)), 
 | **Extras** | Android Auto, casting, smart playlists, saved queues, listening stats, Canvas videos, your own pictures and GIFs |
 | **Safety** | Every file write checks the music stays byte for byte the same, keeps a safety copy, and can be undone |
 | **Download** | Free APK on the Releases page of this repository |
-| **Tested by** | 1,150+ automated tests, plus 29 phone-size browser checks of the real app screens |
+| **Tested by** | 1,150+ automated tests, plus 32 phone-size browser checks of the real app screens |
 
 ## Liquid Dark compared
 
@@ -75,7 +75,7 @@ Apple began bringing a Liquid Glass design to its own Apple Music app for Androi
 - **1–12 seconds** of crossfade, **0.5–2×** speed and pitch, lyrics text from **14 to 48 px**.
 - **Android 5.1 (API 22)** and newer, which covers phones from 2015 onwards.
 - **0** ads, **0** accounts, **0** trackers, **0** subscriptions.
-- **1,150+ automated tests** and **29 browser checks** of the real app screens are part of the project.
+- **1,150+ automated tests** and **32 browser checks** of the real app screens are part of the project.
 
 ## What "Apple Music UI" and "Liquid Glass UI" mean here
 

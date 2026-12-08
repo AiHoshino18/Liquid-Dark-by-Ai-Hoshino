@@ -10,6 +10,20 @@
 
 
 
+## v399 Artist Check
+- New on the Search page: Artist Check. Type an artist and it lists the songs (and their albums) whose tags name that artist but that are not on the artist's page, with where the name was found, for example 446 songs on the page, 3 left out, 449 with them. Tap a song to play it, or ⋯ › Edit tags to fix it; the list updates right away.
+- Don't want it? Settings > Library > Artist Check button hides it.
+
+## v398 Every collaboration under the right artist
+- Songs credited in the title as "(with The Weeknd)" or "[w/ …]", and songs with three or more artists such as "Metro Boomin, The Weeknd & 21 Savage", now appear on every artist's page. "A/B" and "A + B" credits are split too. Band names like Earth, Wind & Fire or AC/DC stay whole. The home-screen Stats widgets count them the same way.
+- Editing an artist tag in the app shows the change right away; the 24 hours is only how long you can Undo the edit.
+
+## v397 Smooth trip from Now Playing to the album
+- Double tapping the cover (or Go to Album) now flows into the album page instead of switching screens. Choose the animation in Settings > Now Playing shortcuts > Going to the album: Fade & zoom (default), Cover glide (the cover flies to its place on the album page) or Slide down (the old way).
+
+## v396 Scrolling names in the mini player
+- In the mini player a long song name, and a long artist / album line, now scroll smoothly and endlessly from start to end instead of ending in "…".
+
 ## v395 Instant switches, full names
 - Settings: turning a switch on or off now shows or hides the options that belong to it at once (for example Header cover under Apple style header), instead of a few seconds later.
 - Long song, artist and album names are shown in full everywhere: they wrap onto more lines instead of ending in "…". On Now Playing a long title gets a little smaller so it fits; in the mini player a long name slides across.
