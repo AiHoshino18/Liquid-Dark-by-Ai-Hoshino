@@ -1,4 +1,4 @@
-# Liquid Dark for Windows (v405b).
+# Liquid Dark for Windows (v405d).
 # On GitHub this file is .github/workflows/windows.yml (the owner keeps it as Windows.yml). The project zip carries the same file as desktop/Windows.yml;
 # tests/desktop-core.test.mjs checks that copy and, once windows.yml is on GitHub, that both are the same.
 # Builds the Windows 10 / 11 app (desktop/, Electron) from the same project and puts the installer on the same "latest" release as the APK:
@@ -36,6 +36,7 @@ jobs:
       branch: ${{ steps.chk.outputs.branch }}
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}   # v405d: gh is also run outside the checkout (the installer folder), so it is told the repository
     steps:
       - uses: actions/checkout@v7
         with: { ref: "${{ github.event.workflow_run.head_branch || github.ref_name }}", fetch-depth: 1 }   # the branch tip: after the build run it holds the unpacked project
@@ -64,6 +65,7 @@ jobs:
     defaults: { run: { shell: bash } }
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}   # v405d: gh is also run outside the checkout (the installer folder), so it is told the repository
     steps:
       - name: Keep the files exactly as committed (no CRLF), so the app code matches the APK's
         run: git config --global core.autocrlf false
