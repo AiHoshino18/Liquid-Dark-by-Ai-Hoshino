@@ -1,4 +1,4 @@
-# Liquid Dark for Windows (v405d).
+# Liquid Dark for Windows (v405e).
 # On GitHub this file is .github/workflows/windows.yml (the owner keeps it as Windows.yml). The project zip carries the same file as desktop/Windows.yml;
 # tests/desktop-core.test.mjs checks that copy and, once windows.yml is on GitHub, that both are the same.
 # Builds the Windows 10 / 11 app (desktop/, Electron) from the same project and puts the installer on the same "latest" release as the APK:
@@ -108,7 +108,7 @@ jobs:
           cd desktop
           npm ci   # also downloads the Windows ffmpeg (ffmpeg-static) that plays every format, ALAC included
           FF=$(node -p "require('ffmpeg-static')"); [ -f "$FF" ] || { echo "::error::ffmpeg was not downloaded ($FF)"; exit 1; }
-          "$FF" -hide_banner -version | head -1
+          "$FF" -hide_banner -version | head -1 || true
           if "$FF" -hide_banner -filters 2>/dev/null | grep -q rubberband; then echo "pitch: rubberband"; else echo "pitch: asetrate + atempo"; fi
           npx electron-builder --win nsis --x64 --publish never
           SRC=$(ls out/Liquid-Dark-Setup*.exe | head -1); [ -n "$SRC" ] || { echo "::error::electron-builder made no .exe"; exit 1; }
@@ -125,7 +125,8 @@ jobs:
           gh release upload latest "$EXE" "$EXE.sha256" --clobber
           gh release upload latest Liquid-Dark-Setup.exe Liquid-Dark-Setup.exe.sha256 windows-build.txt --clobber
           # keep only the newest numbered installer (the APK files are never matched)
-          gh release view latest --json assets --jq '.assets[].name' | grep -E '^Liquid-Dark-Setup-[0-9]{10}\.exe(\.sha256)?$' | grep -vxF -e "$EXE" -e "$EXE.sha256" | while read -r old; do gh release delete-asset latest "$old" --yes || true; done
+          # (|| true: when there is no older one, grep finds nothing, and with pipefail that alone would fail the step)
+          { gh release view latest --json assets --jq '.assets[].name' | grep -E '^Liquid-Dark-Setup-[0-9]{10}\.exe(\.sha256)?$' | grep -vxF -e "$EXE" -e "$EXE.sha256" || true; } | while read -r old; do gh release delete-asset latest "$old" --yes || true; done
           {
             echo "### Liquid Dark for Windows"
             echo "- Download: **Releases > Latest build > Liquid-Dark-Setup.exe**"

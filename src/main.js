@@ -988,7 +988,7 @@ const sub = {
     <div class="sethead">Glass bar</div><div class="setcard">
       <button class="setrow" data-act="navcustom" style="width:100%;text-align:left"><span class="tabico" aria-hidden="true">${I.home}</span><span class="tx"><b>Customize navigation</b><span>Choose the glass bar icons and drag them into any order.</span></span>${I.chev}</button>
       <div class="setrow"><div class="tx"><b>Lens refraction</b><span>The tab bubble bends the picture behind its rim, like thick glass. Turn off if the bar feels slow.</span></div>${tg('refract', set.refract)}</div></div>
-    <div class="sethead">Landscape mini player</div><div class="setcard" id="bsplit">${bsplitRows()}</div>`;
+    ${Native.isDesktop ? '' : `<div class="sethead">Landscape mini player</div><div class="setcard" id="bsplit">${bsplitRows()}</div>`}`;   // v405e: a phone held sideways only (the PC has its own player bar)
   },
   lysize: () => `<div class="top"><button class="gbtn" data-act="back">${I.back}</button><b style="font-size:1.25rem">Lyrics size</b><span style="width:44px"></span></div>
     <div class="setcard"><div class="animrow"><b>Text size<em data-lypxv>${lyName(set.lyricPx)}</em></b><input type="range" data-lypx min="${LY_MIN}" max="${LY_MAX}" step="1" value="${set.lyricPx}" aria-label="Lyrics text size in pixels"><span style="display:block;color:var(--text-2);font-size:0.8125rem;margin-top:2px">Drag to choose your own size (${LY_MIN} to ${LY_MAX} px). Medium, the default, is ${LY_DEF} px.</span></div>
@@ -1101,6 +1101,8 @@ function deskCard(row) {
   return `<div id="lf-desk"><div class="sethead">Windows</div><div class="setcard">
       ${row('Keep playing in the tray', 'Closing the window keeps the music playing; Liquid Dark waits in the tray by the clock. Click it to come back, right-click to quit.', t('trayOnClose', d.trayOnClose))}
       ${row('Start with Windows', 'Opens Liquid Dark (hidden in the tray) when you sign in to Windows.', t('startWithWindows', d.startWithWindows))}
+      ${row('Follow Windows animation effects', 'Off (default): Liquid Dark keeps its liquid glass and animations even when Windows has Animation effects turned off. On: it follows Windows (Settings > Accessibility > Visual effects). Liquid Dark\'s own Reduce Motion switch works either way.', t('followOsMotion', d.followOsMotion))}
+      <button class="setrow" data-act="desk-keys" style="width:100%;text-align:left"><span class="tx"><b>Keyboard shortcuts</b><span>Space, arrows, Ctrl + F and more. Press ? anywhere to see them.</span></span>${I.chev}</button>
       ${row('Desktop widget', 'A small Now Playing card on your desktop: cover, song, time, previous / play / next. Drag it anywhere; right-click it for more.', t('widget', d.widget))}
       ${d.widget ? row('Keep the widget on top', 'The widget stays above other windows. Off = it sits on the desktop behind them.', t('widgetTop', d.widgetTop)) : ''}
       ${row('Check for updates', 'Looks for a new version on GitHub when the app starts and every 6 hours, and asks before installing it.', t('updates', d.updates))}
@@ -1110,26 +1112,28 @@ function deskCard(row) {
 /* v405b: Windows updates in the app's own update card: the same box and the same picture (update-popup-gif-pic/) as on the phone, but with Later,
    because the PC installs over itself (Liquid Dark closes, the installer updates it and opens it again). desktop/main.cjs finds, downloads and checks. */
 let deskU = null;
+/* v405f: like the phone (updSheet): the download starts by itself; "Update ready" + Install; no Later. Install = a silent install, then Liquid Dark opens again. */
 function deskUpdView() {
   if (!deskU) return;
   updView = deskUpdView;
-  const busy = deskU.pct >= 0 && !deskU.err;
-  const title = deskU.err ? 'Update failed' : deskU.installing ? 'Installing…' : busy ? 'Updating…' : 'Update available';
-  const text = deskU.err ? 'Could not update: ' + escH(deskU.err) + '. Tap Update now to try again.'
-    : deskU.installing ? 'Liquid Dark closes now; the installer updates it and opens it again.'
-    : busy ? 'Downloading the new version… ' + deskU.pct + '%. It is checked, then it installs by itself.'
-    : 'A new version of Liquid Dark for Windows is ready. It downloads, checks itself and installs. Your music, playlists, history and settings stay.';
-  updCard(title, text, busy || deskU.installing ? '' : '<button data-act="desk-upd-go">Update now</button><button data-act="desk-upd-later">Later</button>');
+  const title = deskU.err ? 'Download failed' : deskU.installing ? 'Installing…' : deskU.ready ? 'Update ready' : 'Update available';
+  const text = deskU.err ? 'Could not download the update: ' + escH(deskU.err) + '. Tap Retry download.'
+    : deskU.installing ? 'Liquid Dark closes for a moment; the update installs by itself and Liquid Dark opens again.'
+    : deskU.ready ? 'The new version of Liquid Dark is downloaded and verified. Tap Install: it installs by itself and Liquid Dark opens again. Your music library, playlists, history and settings stay.'
+    : 'Downloading in the background' + (deskU.pct >= 0 ? '… ' + deskU.pct + '%.' : '…') + ' Your music library and settings stay.';
+  const actions = deskU.err ? '<button data-act="desk-upd-retry">Retry download</button>' : deskU.ready && !deskU.installing ? '<button data-act="desk-upd-go">Install</button>' : '';
+  updCard(title, text, actions);
 }
 async function deskUpd(e) {
   if (!e) return;
   if (e.found) {
-    deskU = { build: e.build, pct: -1, err: '', installing: false };
+    if (!deskU || deskU.build !== e.build) deskU = { build: e.build, pct: -1, err: '', installing: false, ready: false };
     try { await updPicLoad(true); if (updPic.src) { const im = new Image(); im.src = updPic.src; await im.decode(); } } catch {}
     updDraw.settled = true; deskUpdView();
-  } else if (e.progress != null) { if (deskU) { deskU.pct = e.progress; deskUpdView(); } }
+  } else if (e.progress != null) { if (deskU) { deskU.pct = e.progress; deskU.err = ''; deskUpdView(); } }
+  else if (e.ready) { if (deskU) { deskU.ready = true; deskU.err = ''; deskUpdView(); } }
   else if (e.installing) { if (deskU) { deskU.installing = true; deskUpdView(); } }
-  else if (e.error) { if (deskU) { deskU.err = e.error; deskU.pct = -1; deskUpdView(); } else toast('Could not update: ' + e.error); }
+  else if (e.error) { if (deskU) { deskU.err = e.error; deskU.pct = -1; deskU.ready = false; deskU.installing = false; deskUpdView(); } else toast('Could not update: ' + e.error); }
   else if (e.none) toast('Liquid Dark is up to date');
   else if (e.dev) toast('Updates are checked in the version that GitHub builds');
   else if (e.failed) toast('Could not check for updates');
@@ -1630,7 +1634,7 @@ function renderMini() {
   }
   const a = trackAlbum(t), s = Native.state;
   const h = `<div class="mini"><button class="mini-open" data-act="open-np">${covT(t)}<span class="meta"><b>${t.title}</b><span>${t.trackArtist || a.artist}, ${a.title}</span></span></button>
-    <button class="mb" data-act="prev" aria-label="Previous song">${I.prev}</button><button class="mb" data-act="pp" aria-label="${s.playing ? 'Pause' : 'Play'}">${s.playing ? I.pause : I.play}</button><button class="mb" data-act="next" aria-label="Next song">${I.next}</button></div>`;   // v346 (owner): ⏮ back in the mini player
+    <button class="mb" data-act="prev" aria-label="Previous song">${I.prev}</button><button class="mb" data-act="pp" aria-label="${s.playing ? 'Pause' : 'Play'}">${s.playing ? I.pause : I.play}</button>${deskVolHtml()}<button class="mb" data-act="next" aria-label="Next song">${I.next}</button></div>`;   // v346 (owner): ⏮ back in the mini player
   if (el._h === h) return;   // identical markup (duplicate events) = no rebuild (and a hidden landscape player stays hidden)
   try { if (el.querySelector('.mini.leaving')) lsplitOf().stop(); } catch {}   // music back / a new song during a merge: drop that animation (the new player replaces it)
   el._h = h; keepFocus(el, () => { el.innerHTML = h; }); marqueeSoon(el);   // v395: a name too long for the mini player slides across (never cut with "…")
@@ -1723,7 +1727,7 @@ function renderNP() {
     <div class="transport"><button class="sbtn ${s.shuffle ? 'on' : ''}" data-act="shuf"${ui.shuf ? '' : ' style="visibility:hidden" tabindex="-1" aria-hidden="true"'}>${I.shuffle}</button>
       <div class="cluster"><button data-act="prev">${I.prev}</button><button class="pp" data-act="pp">${s.playing ? I.pause : I.play}</button><button data-act="next">${I.next}</button></div>
       <button class="sbtn ${s.repeat !== 'off' ? 'on' : ''}" data-act="rep"${ui.rep ? '' : ' style="visibility:hidden" tabindex="-1" aria-hidden="true"'}>${s.repeat === 'one' ? I.repeat1 : I.repeat}</button></div>
-    <div class="bottom">${npButtons(ui, set.castOn !== false).map(k => npBtnHtml(k, t)).join('')}</div>`;
+    <div class="bottom">${npButtons(ui, set.castOn !== false).map(k => npBtnHtml(k, t)).join('')}</div>${Native.isDesktop ? `<div class="npvol">${deskVolHtml()}</div>` : ''}`;
   if (np._h === h) return; np._h = h; keepFocus(np, () => { np.innerHTML = h; });
   const fresh = np.querySelector('.cvmedia');
   if (liveMedia && fresh && liveMedia.getAttribute('src') === fresh.getAttribute('src') && liveMedia.tagName === fresh.tagName) fresh.replaceWith(liveMedia);
@@ -1917,7 +1921,8 @@ function setTabPct(v) {
 }
 let popBlob = '';   // v129: object URL of the picture in the open popup; revoked when the sheet closes
 const freePopBlob = () => { if (popBlob) { try { URL.revokeObjectURL(popBlob); } catch {} popBlob = ''; } };
-const closeSheet = () => { if (updPending && updSheetOpen()) return;   // v138: the update screen cannot be closed (back button, Escape, taps outside): only installing the update ends it
+const closeSheet = () => { if ((updPending || deskU) && updSheetOpen()) return;   // v405g: the Windows update card too (like the phone)
+    // v138: the update screen cannot be closed (back button, Escape, taps outside): only installing the update ends it
   try { const pcd = document.querySelector('#sheet .sheetbox.popcard:not([data-upd])'); if (pcd && pcd.querySelector('[data-act="notif-later"]')) localStorage.setItem('lf.notifAsked', '1'); } catch {}   // BUG-38: Back / dismiss counts as an answer, the card does not return on every resume
   const puShown = popUnseen && popUnseen.el && popUnseen.el.isConnected ? popUnseen : null;   // BUG-40: the person saw this popup and closed it before the update check ended: it counts as seen
   $('#sheet').innerHTML = ''; freePopBlob(); try { lsx && lsx.releaseSnap && lsx.releaseSnap(); } catch {}   // BUG-261
@@ -3544,6 +3549,64 @@ function speakerSheet() {
     ${Native.castState && Native.castState().on ? '<button class="row" data-act="spk-stop"><span class="lbl" style="font-size:1.0625rem;color:var(--accent)">Stop casting</span></button>' : ''}
     <div class="actions"><button data-act="sheet-close">Close</button></div>`);
 }
+/* v405g (owner: "make improvements"): Windows extras.
+   - Volume of the app itself (Windows has no hardware buttons on most PCs): a slider in the player bar and on Now Playing, the mouse wheel over them,
+     the Up / Down keys, M = mute. While casting it is the speaker's volume. Kept between starts (desktop/lib/engine.cjs).
+   - Keyboard shortcuts (deskKeys below; the list: Settings > Windows > Keyboard shortcuts, or press ?).
+   - Drop a music folder (or songs from it) from File Explorer onto the window: the folder is added to the library and read; dropped songs play. */
+const VOL_ICONS = { 0: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>',
+  1: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>',
+  2: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>' };
+const deskVol = () => { try { return window.lfDesktop.volume(); } catch { return { v: 1, muted: false }; } };
+const volIcon = o => VOL_ICONS[o.muted || o.v === 0 ? 0 : o.v < 0.5 ? 1 : 2];
+function deskVolHtml() {
+  if (!Native.isDesktop) return '';
+  const o = deskVol(), pct = Math.round(o.v * 100);
+  return `<div class="dvol"><button class="mb dmute" data-act="dmute" aria-label="${o.muted ? 'Unmute' : 'Mute'}" title="${o.muted ? 'Unmute (M)' : 'Mute (M)'}">${volIcon(o)}</button><input type="range" class="dvolr" min="0" max="100" step="1" value="${o.muted ? 0 : pct}" aria-label="Volume" title="Volume ${pct}% (Up / Down)" style="--p:${o.muted ? 0 : pct}%"></div>`;
+}
+function deskVolSync(o, say) {
+  for (const w of document.querySelectorAll('.dvol')) { const r = w.querySelector('.dvolr'), b = w.querySelector('.dmute'), p = o.muted ? 0 : Math.round(o.v * 100); if (r && document.activeElement !== r) r.value = p; if (r) { r.style.setProperty('--p', p + '%'); r.title = 'Volume ' + Math.round(o.v * 100) + '% (Up / Down)'; } if (b) { b.innerHTML = volIcon(o); b.setAttribute('aria-label', o.muted ? 'Unmute' : 'Mute'); } }
+  if (say) toast(o.muted ? 'Muted' : 'Volume ' + Math.round(o.v * 100) + '%', 900);
+}
+const deskVolSet = (v, say) => { const o = window.lfDesktop.setVolume(v); deskVolSync(o, say); };
+if (Native.isDesktop) {
+  document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('dvolr')) deskVolSet(e.target.value / 100); });
+  document.addEventListener('wheel', e => { if (!e.target.closest || !e.target.closest('.dvol, .mini, .npvol')) return; e.preventDefault(); const o = deskVol(); deskVolSet(Math.max(0, Math.min(1, (o.muted ? 0 : o.v) + (e.deltaY < 0 ? 0.05 : -0.05))), true); }, { passive: false });
+  window.lfDesktop.on('onVolume', o => deskVolSync(o, false));
+  window.lfDesktop.on('onDeskDrop', r => {
+    if (!r) return;
+    if (r.added) { toast('Added ' + r.dirs.map(escH).join(', ') + '. Reading your music…', 3000); loadLib(true).then(() => deskPlayUris(r.uris)).catch(() => {}); return; }
+    if (r.uris && r.uris.length) { deskPlayUris(r.uris); return; }
+    if (r.outside && r.outside.length) toast('Drop the song\'s folder to add it to your library first', 3500);
+    else if (r.dirs && r.dirs.length) toast('That folder is already in your library');
+  });
+}
+function deskPlayUris(uris) { const list = (uris || []).map(u => tracks.find(t => t.uri === u)).filter(Boolean); if (list.length) Native.play(list, 0).catch(playFail); }
+/* keyboard shortcuts on the PC (not while typing in a box) */
+const DESK_KEYS = [['Space', 'Play / pause'], ['→ / ←', 'Forward / back 5 seconds (with Shift: 30 seconds)'], ['Ctrl + → / Ctrl + ←', 'Next / previous song'], ['↑ / ↓', 'Volume up / down'], ['M', 'Mute'],
+  ['L', 'Lyrics'], ['N', 'Open / close Now Playing'], ['Ctrl + F or /', 'Search'], ['Ctrl + ,', 'Settings'], ['Esc', 'Close / back'], ['?', 'This list'], ['Media keys', 'Play / pause, next, previous (also from the keyboard\'s media keys)']];
+function deskKeysSheet() {
+  $('#sheet').innerHTML = sheetHtml(`<b>Keyboard shortcuts</b><div style="display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin:14px 0 4px;align-items:baseline">${DESK_KEYS.map(([k, d]) => `<kbd style="font:600 .85rem/1.6 inherit;padding:2px 10px;border-radius:8px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);white-space:nowrap;justify-self:start">${escH(k)}</kbd><span style="opacity:.85">${escH(d)}</span>`).join('')}</div><div class="actions"><button data-act="sheet-close">Close</button></div>`);
+}
+if (Native.isDesktop) document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.altKey || e.metaKey) return;
+  const tg = e.target, typing = tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) && !(tg.type === 'range' && !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) ? false : tg.type === 'range');
+  if (typing) return;
+  if ($('#sheet').innerHTML && e.key !== '?' && !(e.ctrlKey && e.key === 'f')) return;   // a sheet is open: its own keys
+  const k = e.key, ctrl = e.ctrlKey, t = Native.current(), go = f => { e.preventDefault(); f(); };
+  if (k === ' ' || (k === 'k' && !ctrl)) return go(() => { if (!t) return; (Native.state.playing ? Native.pause() : Native.resume()).catch(playFail); });
+  if (k === 'ArrowRight' && ctrl) return go(() => Native.next().catch(playFail));
+  if (k === 'ArrowLeft' && ctrl) return go(() => Native.prev().catch(playFail));
+  if ((k === 'ArrowRight' || k === 'ArrowLeft') && t && tg.id !== 'scrub') return go(() => { const d = (e.shiftKey ? 30 : 5) * (k === 'ArrowRight' ? 1 : -1), dur = t.dur || 0; Native.seek(Math.max(0, Math.min(dur > 0 ? dur - 0.5 : 1e9, Native.pos() + d))); });
+  if (k === 'ArrowUp' || k === 'ArrowDown') { if (tg.closest && tg.closest('.screen') && !tg.closest('.mini, .np')) { /* let the page scroll with the arrows when a list has focus */ } return go(() => { const o = deskVol(); deskVolSet(Math.max(0, Math.min(1, (o.muted ? 0 : o.v) + (k === 'ArrowUp' ? 0.05 : -0.05))), true); }); }
+  if ((k === 'm' || k === 'M') && !ctrl) return go(() => { const o = deskVol(); deskVolSync(window.lfDesktop.setVolume(undefined, !o.muted), true); });
+  if ((k === 'l' || k === 'L') && !ctrl && t) return go(() => lyricsAction('lyrics'));
+  if ((k === 'n' || k === 'N') && !ctrl && t) return go(() => { if ($('#np').classList.contains('open')) closeNP(); else { const b = document.querySelector('#mini [data-act="open-np"]'); if (b) b.click(); } });
+  if ((ctrl && (k === 'f' || k === 'F')) || (k === '/' && !ctrl)) return go(() => { closeSheet(); if ($('#np').classList.contains('open')) closeNP(); { const i = TABS.findIndex(x => x[0] === 'search'); bar.set(i); tab = 'search'; stack = []; renderSub(); renderMain(); } setTimeout(() => { const q = document.querySelector('#main input[type="search"], #main input'); if (q) q.focus(); }, 80); });
+  if (ctrl && k === ',') return go(() => { if ($('#np').classList.contains('open')) closeNP(); document.querySelector('[data-act="settings"]') && document.querySelector('[data-act="settings"]').click(); });
+  if (k === '?') return go(deskKeysSheet);
+});
+
 /* v405b: the Windows app's own "Play on" list: the PC's sound outputs (speakers, headphones, Bluetooth, HDMI, USB) and the cast devices on the network
    (Chromecast, Google / Nest speakers and displays, TVs with Chromecast built in). Android opens its own pickers instead. */
 let deskCastList = null;
@@ -4600,8 +4663,10 @@ document.addEventListener('click', e => {
     case 'hs-card': set.home = cleanHome({ ...set.home, card: d.v }); applySettings(); renderSub(true); break;
     case 'hs-reset': set.home = cleanHome(null); homeEditP = null; homeRen = null; applySettings(); renderSub(true); renderMain(); toast('Home screen reset'); break;
     case 'desk-tg': { const k = d.k, v = !(deskSet && deskSet[k]); b.classList.toggle('on', v); window.lfDesktop.setSettings({ [k]: v }).then(() => deskLoad()).then(() => { if (k === 'widget') { const el = document.getElementById('lf-desk'); if (el) el.outerHTML = deskCard((t, d2, c = '') => `<div class="setrow"><div class="tx"><b>${t}</b>${d2 ? `<span>${d2}</span>` : ''}</div>${c}</div>`); } }).catch(() => { b.classList.toggle('on', !v); toast('Could not save'); }); break; }
-    case 'desk-upd-go': if (deskU) { deskU.pct = 0; deskU.err = ''; deskUpdView(); } window.lfDesktop.installUpdate().catch(() => {}); break;
-    case 'desk-upd-later': deskU = null; closeSheet(); break;
+    case 'desk-upd-go': window.lfDesktop.installUpdate().catch(() => {}); break;
+    case 'dmute': { const o = deskVol(); deskVolSync(window.lfDesktop.setVolume(undefined, !o.muted), false); break; }
+    case 'desk-keys': deskKeysSheet(); break;
+    case 'desk-upd-retry': if (deskU) { deskU.err = ''; deskU.pct = 0; deskUpdView(); } window.lfDesktop.retryUpdate().catch(() => {}); break;
     case 'desk-open': window.lfDesktop.open(d.k); break;
     case 'btopen': Native.requestBluetooth().catch(() => {}).then(() => Native.openBluetooth()).then(() => toast('Opened Bluetooth settings', 2500)).catch(e => toast(String((e && e.message) || e).replace(/^Error: /, '') || 'Could not open Bluetooth', 3500)); break;
     case 'eqopen': Native.openEqualizer().then(r => { if (Native.isDesktop) return; if (r && r.via === 'settings') toast(Native.equalizerHint(r.brand), 4500); }).catch(e => toast(String((e && e.message) || e).replace(/^Error: /, '') || 'Could not open the equalizer', 3500)); break;
@@ -4914,7 +4979,7 @@ if (Native.isNative) import('@capacitor/app').then(({ App }) => { App.addListene
 if (!Native.isNative) { Promise.all([loadPlaylists(), loadFavs(), loadStats()]).then(() => { renderMain(); renderSub(); }); restoreSession(); }   // browser: demo playlists unless saved ones exist
 /* ---------- dialogs (D3/D4): the layer on top is the only one reachable; focus moves in and goes back; Escape closes the top layer ---------- */
 function closeTop() {
-  if (updPending && updSheetOpen()) return true;   // v138: the update screen swallows Back / Escape
+  if ((updPending || deskU) && updSheetOpen()) return true;   // v138: the update screen swallows Back / Escape (v405g: on the PC too)
   if (lsx && lsx.wrapOpen && lsx.wrapOpen()) { lsx.wrapClose(); return true; }   // v385: Back closes the Wrapped story first
   if (assistCardOpen()) return assistBack();   // v214: Back / Escape on an Accessibility card = Not now (this open only), as before it did nothing useful
   if (document.getElementById('lf-bgallow')) return bgAllowClose();   // v214: Escape closes the background card too (= Later)

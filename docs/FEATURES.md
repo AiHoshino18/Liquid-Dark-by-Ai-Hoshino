@@ -189,11 +189,14 @@ Every AI must treat the **You** items as locked. Anything marked Suggested can b
 ## Windows app (v405)
 | # | Feature |
 |---|---|
-| W1 | **Same app on Windows 10 / 11** (desktop/, Electron): every screen and feature of the phone app; the Windows side answers the same native calls as the Android plugin. Built by Windows.yml into Liquid-Dark-Setup.exe on the Latest build release (v405c: the build finishes; electron-builder publishes nothing itself; v405d: the upload knows the repository). |
+| W1 | **Same app on Windows 10 / 11** (desktop/, Electron): every screen and feature of the phone app; the Windows side answers the same native calls as the Android plugin. Built by Windows.yml into Liquid-Dark-Setup.exe on the Latest build release (v405c: the build finishes; electron-builder publishes nothing itself; v405d: the upload knows the repository; v405e: the first upload does not fail on the clean-up). |
 | W2 | **Desktop layout** in a window 900 px or wider: sidebar with the app name, wide pages and more covers per row, player bar along the bottom, Now Playing with cover left and controls right; narrower = phone layout. |
 | W3 | **Player** (v405b: ffmpeg streaming into an AudioWorklet queue): FLAC, MP3, AAC (.m4a / .aac), ALAC, Opus, Ogg Vorbis, WAV; true gapless; crossfade with the same edge detection, ReplayGain / R128 levelling, speed and pitch separately, sample-exact skip silence, sleep timer with fade, play counting and history like the phone. |
 | W4 | **Tags, covers and lyrics** written into the files (backup copy, read-back check), .lrc files, Perfect sync identical to Android's. |
 | W5 | **Windows integration**: media keys and media overlay, taskbar thumbnail buttons, tray (keep playing when closed), start with Windows, Settings > Windows, updates from the GitHub release. |
+| W8 | **v405f**: Windows updates like the phone: found by itself (start, every 6 h, back at the window), downloaded in the background, checked, Update ready + Install, installed silently and reopened. |
+| W9 | **v405g**: Windows volume slider (player bar + Now Playing, mouse wheel, remembered, controls Chromecast), keyboard shortcuts (? lists them), drag and drop of folders / songs from File Explorer, song in the window title. |
+| W7 | **v405e**: the sidebar is the same liquid glass bar standing up (clicks, glide, stretch, magnifier); Glass bar size, Now Playing cover size, Immersive, Lyrics landscape mode, Home card sizes and the animations (even with Windows Animation effects off) work on the PC; clear mini player; quality badge with bits / kHz; Song info shows the LRC encoding (and no longer a Block size, phone too). |
 | W6 | **v405b**: casting (Chromecast, Google / Nest speakers and displays, TVs) and this PC's outputs from the speaker button; the desktop widget (Settings > Windows); the update card with the Update Popup picture. Android Auto stays on the phone (it connects a car to an Android phone). |
 
 ## Not in scope

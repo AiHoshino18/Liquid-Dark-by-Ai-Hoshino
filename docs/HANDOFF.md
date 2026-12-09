@@ -5,6 +5,18 @@
 # Liquid Dark: HANDOFF [v148]  (lives at `docs/HANDOFF.md` since v45; read this first; old long notes: docs/archive/HISTORY_v25.md, incl. the full v27 / v28 / v29 / v30 notes at the end)
 
 
+## Session: v405e Windows upload step - version stays 0.210.0
+Windows.yml: the clean-up of older installers no longer fails the step when there is none (|| true inside the pipeline; the job shell uses pipefail).
+
+## Session: v405g Windows app improvements - version stays 0.210.0
+Volume control (engine volNode, desktop.json, cast volume), keyboard shortcuts (DESK_KEYS + Settings > Windows row), File Explorer drag and drop (desktop/lib/drop.cjs), song in the window title, update card not dismissable on the PC. See HANDOFF_STATUS.md v405g. npm test: fail 0, skipped 0.
+
+## Session: v405f Windows auto updates like the phone - version stays 0.210.0
+main.cjs downloadUpdate (starts by itself) / installUpdate (--updated /S --force-run); the card says Downloading in the background / Update ready + Install / Download failed + Retry download, no Later. Checks: start, 6 h, window focus (30 min).
+
+## Session: v405e Windows app follows the customization options - version stays 0.210.0
+glidebar.js vertical mode (sidebar clicks went to Home; lens now glides up and down); desktop.css scaled by Glass bar size (--dk), scoped to #tabs, clear mini player, cover size, Immersive, Lyrics landscape, Home card sizes; main.cjs overrides prefers-reduced-motion (Windows Animation effects off) unless Settings > Windows > Follow Windows animation effects; library bits / kHz restored (CACHE_V 3); Song info: no Block size (phone + PC), LRC encoding on the PC (desktop/lib/lrctext.cjs = the phone's detection). Details: HANDOFF_STATUS.md v405e.
+
 ## Session: v405d Windows release upload fix - version stays 0.210.0
 Windows.yml: GH_REPO set in both jobs (the upload step runs gh outside the checkout). The GitHub windows.yml is no longer required to equal desktop/Windows.yml (only to be the Liquid Dark Windows recipe), so the order of pasting and uploading does not matter.
 

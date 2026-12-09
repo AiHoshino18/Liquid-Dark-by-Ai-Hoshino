@@ -22,7 +22,7 @@ const lines = [];
 const log = s => { const l = new Date().toISOString() + ' ' + s; lines.push(l); if (lines.length > 400) lines.shift(); try { fs.appendFileSync(path.join(dataDir(), 'log.txt'), l + '\n'); } catch { } };
 let win = null, tray = null, widget = null, quitting = false, np = { title: '', artist: '', playing: false, has: false }, backend = null, pendingUpd = null;
 const deskFile = () => path.join(dataDir(), 'desktop.json');
-const DESK_DEF = { trayOnClose: false, startWithWindows: false, startHidden: false, updates: true, widget: false, widgetTop: true, widgetBounds: null };
+const DESK_DEF = { followOsMotion: false, trayOnClose: false, startWithWindows: false, startHidden: false, updates: true, widget: false, widgetTop: true, widgetBounds: null };
 const desk = () => { try { return { ...DESK_DEF, ...JSON.parse(fs.readFileSync(deskFile(), 'utf8')) }; } catch { return { ...DESK_DEF }; } };
 const deskSave = o => { const d = { ...desk(), ...o }; try { fs.writeFileSync(deskFile(), JSON.stringify(d)); } catch { } return d; };
 const icon = n => nativeImage.createFromPath(path.join(__dirname, 'build', n));
@@ -67,6 +67,21 @@ function setupProtocol() {
 }
 
 /* ---------- the window ---------- */
+/* v405e: Windows' "Animation effects" switch (Settings > Accessibility > Visual effects) is off on many PCs (performance mode, remote desktop, some laptops);
+   Chromium then tells the page "prefers reduced motion" and Liquid Dark turned nearly every animation into a plain fade (the liquid glass lens jumped, pages did
+   not slide, the album transitions were gone). The app has its own Reduce Motion switch (Settings), so by default the PC's switch is not followed:
+   the page is told "no preference". Settings > Windows > Follow Windows animation effects (followOsMotion) gives Windows the say again. */
+function motionFix(wc) {
+  const want = process.env.LF_TEST === '1' && process.env.LF_TEST_MOTION ? process.env.LF_TEST_MOTION : desk().followOsMotion ? '' : 'no-preference';
+  const apply = () => {
+    try {
+      if (!wc.debugger.isAttached()) wc.debugger.attach('1.3');
+      wc.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: want }] }).catch(e => log('motion: ' + e.message));
+    } catch (e) { log('motion: ' + e.message); }
+  };
+  apply(); wc.on('did-navigate', apply);
+  if (process.env.LF_TEST === '1') wc.on('did-finish-load', () => setTimeout(() => wc.executeJavaScript("matchMedia('(prefers-reduced-motion: reduce)').matches + ' ' + document.documentElement.dataset.motion").then(r => log('motion check: ' + r)).catch(() => {}), 2500));
+}
 function createWindow() {
   let b = {}; try { b = JSON.parse(fs.readFileSync(path.join(dataDir(), 'window.json'), 'utf8')); } catch { }
   win = new BrowserWindow({
@@ -76,6 +91,7 @@ function createWindow() {
   });
   win.setMenuBarVisibility(false);
   if (b.max) win.maximize();
+  motionFix(win.webContents);
   win.once('ready-to-show', () => { if (!(process.argv.includes('--hidden') && desk().startHidden)) win.show(); thumbar(); });
   const save = () => { if (!win || win.isMinimized()) return; const r = win.getNormalBounds(); try { fs.writeFileSync(path.join(dataDir(), 'window.json'), JSON.stringify({ ...r, max: win.isMaximized() })); } catch { } };
   win.on('resize', save); win.on('move', save);
@@ -153,32 +169,47 @@ async function checkUpdate(manual) {
     const j = await r.json(), assets = j.assets || [];
     let best = null; for (const a of assets) { const m = /^Liquid-Dark-Setup-(\d{10})\.exe$/.exec(a.name); if (m && Number(m[1]) > mine && (!best || Number(m[1]) > best.build)) best = { build: Number(m[1]), a }; }
     if (!best) { if (manual) toPage('onDeskUpdate', { none: true }); return { state: 'none' }; }
-    pendingUpd = { ...best, sha: assets.find(a => a.name === best.a.name + '.sha256') || null };
+    if (!pendingUpd || pendingUpd.build !== best.build) pendingUpd = { ...best, sha: assets.find(a => a.name === best.a.name + '.sha256') || null };
     toPage('onDeskUpdate', { found: true, build: best.build, size: best.a.size || 0, manual: !!manual });
+    downloadUpdate();   // like the phone: the download starts by itself
     return { state: 'found', build: best.build };
   } catch (e) { log('update: ' + e.message); if (manual) toPage('onDeskUpdate', { failed: true, message: e.message }); return { state: 'error', message: e.message }; }
 }
-let installing = false;
-async function installUpdate() {
-  if (installing) return { busy: true };
-  const best = pendingUpd; if (!best) throw new Error('no update');
-  installing = true;
+/* v405f (owner: "make sure windows one gets auto updates like the phone one too"): the same flow as the phone. Found -> the update downloads by itself in
+   the background (progress in the card and on the taskbar button), its SHA-256 is checked -> "Update ready" with Install (no Later, like the phone;
+   Retry download if it failed). Install runs the installer SILENTLY (/S: no wizard, same folder) with --force-run, so Liquid Dark opens again by itself. */
+let dl = null;   // { build, file, done, busy }
+async function downloadUpdate() {
+  const best = pendingUpd; if (!best) return;
+  if (dl && dl.build === best.build && (dl.busy || dl.done)) { if (dl.done) toPage('onDeskUpdate', { ready: true, build: best.build }); return; }
+  dl = { build: best.build, file: path.join(app.getPath('temp'), best.a.name), done: false, busy: true };
   try {
-    const out = path.join(app.getPath('temp'), best.a.name), res = await net.fetch(best.a.browser_download_url);
+    const res = await net.fetch(best.a.browser_download_url);
     if (!res.ok) throw new Error('download failed: ' + res.status);
-    const total = Number(res.headers.get('content-length')) || best.a.size || 0, h = crypto.createHash('sha256'), f = fs.createWriteStream(out); let got = 0, lastPct = -1;
+    const total = Number(res.headers.get('content-length')) || best.a.size || 0, h = crypto.createHash('sha256'), f = fs.createWriteStream(dl.file); let got = 0, lastPct = -1;
     for await (const chunk of res.body) {
       const b = Buffer.from(chunk); h.update(b); if (!f.write(b)) await new Promise(r2 => f.once('drain', r2)); got += b.length;
       const pct = total ? Math.floor(100 * got / total) : 0; if (pct !== lastPct) { lastPct = pct; toPage('onDeskUpdate', { progress: pct }); if (win) win.setProgressBar(got / (total || got)); }
     }
     await new Promise(r2 => f.end(r2)); if (win) win.setProgressBar(-1);
     if (best.sha) { const want = (await (await net.fetch(best.sha.browser_download_url)).text()).trim().split(/\s+/)[0].toLowerCase(); if (want && want !== h.digest('hex')) throw new Error('the download is damaged (checksum)'); }
+    dl.done = true; dl.busy = false;
+    toPage('onDeskUpdate', { ready: true, build: best.build });
+  } catch (e) { log('update: ' + e.message); if (win) win.setProgressBar(-1); dl = null; toPage('onDeskUpdate', { error: e.message }); }
+}
+let installing = false;
+async function installUpdate() {
+  if (installing) return { busy: true };
+  if (!dl || !dl.done) { downloadUpdate(); return { downloading: true }; }
+  installing = true;
+  try {
     toPage('onDeskUpdate', { installing: true });
-    if (process.env.LF_TEST === '1' && process.env.LF_TEST_NO_INSTALL === '1') { log('update: test, not installing ' + out); return { ok: true, test: out }; }
-    await new Promise((res, rej) => { const c = require('node:child_process').spawn(out, [], { detached: true, stdio: 'ignore' }); c.once('error', rej); c.once('spawn', () => { c.unref(); res(); }); });
+    const args = ['--updated', '/S', '--force-run'];   // what electron-updater itself passes: update mode, NSIS silent install into the same folder, then start Liquid Dark again
+    if (process.env.LF_TEST === '1' && process.env.LF_TEST_NO_INSTALL === '1') { log('update: test, not installing ' + dl.file + ' ' + args.join(' ')); return { ok: true, test: dl.file, args }; }
+    await new Promise((res, rej) => { const c = require('node:child_process').spawn(dl.file, args, { detached: true, stdio: 'ignore' }); c.once('error', rej); c.once('spawn', () => { c.unref(); res(); }); });
     setTimeout(() => { quitting = true; app.quit(); }, 600);
     return { ok: true };
-  } catch (e) { log('update: ' + e.message); if (win) win.setProgressBar(-1); toPage('onDeskUpdate', { error: e.message }); throw e; }
+  } catch (e) { log('update: ' + e.message); toPage('onDeskUpdate', { error: e.message }); throw e; }
   finally { installing = false; }
 }
 
@@ -223,7 +254,7 @@ app.whenReady().then(() => {
   ipcMain.on('pcm-close', (e, a) => pcm.close(a || {}));
   ipcMain.on('pcm-close-all', () => pcm.closeAll());
   app.on('before-quit', () => pcm.closeAll());
-  ipcMain.on('np', (e, s) => { const was = np.title + '|' + np.playing + '|' + np.has; np = { ...np, ...s }; if (was !== np.title + '|' + np.playing + '|' + np.has) { thumbar(); if (tray || desk().trayOnClose) trayUpdate(); } widgetSend(); });
+  ipcMain.on('np', (e, s) => { const was = np.title + '|' + np.playing + '|' + np.has; np = { ...np, ...s }; if (was !== np.title + '|' + np.playing + '|' + np.has) { thumbar(); if (tray || desk().trayOnClose) trayUpdate(); if (win && !win.isDestroyed()) win.setTitle(np.has && np.title ? `${np.title}${np.artist ? ' · ' + np.artist : ''} — Liquid Dark` : 'Liquid Dark'); } widgetSend(); });   // v405g: the song in the window title (taskbar, Alt+Tab)
   ipcMain.on('w-ready', widgetSend);
   ipcMain.on('w-cmd', (e, c) => { if (['toggle', 'next', 'prev'].includes(c)) cmd(c); });
   ipcMain.on('w-open', showWin);
@@ -233,10 +264,16 @@ app.whenReady().then(() => {
   ipcMain.handle('desk-set', (e, o) => {
     const d = deskSave(o || {}); applyLogin(); if (d.trayOnClose) trayUpdate(); else if (tray) { tray.destroy(); tray = null; }
     if (d.widget) widgetOpen(); else widgetClose(); if (widget) widget.setAlwaysOnTop(!!d.widgetTop);
+    if (o && 'followOsMotion' in o && win) motionFix(win.webContents);
     return d;
   });
   ipcMain.handle('desk-update', () => checkUpdate(true));
   ipcMain.handle('desk-install', () => installUpdate());
+  ipcMain.on('desk-vol-get', e => { e.returnValue = desk().volume || { v: 1, muted: false }; });   // v405g: the app's volume, kept between starts
+  let volT = 0, volLast = null; ipcMain.on('desk-vol', (e, o) => { volLast = { v: Math.max(0, Math.min(1, +o.v || 0)), muted: !!o.muted }; clearTimeout(volT); volT = setTimeout(() => deskSave({ volume: volLast }), 150); });
+  /* v405g: files / folders dropped on the window (preload.cjs): folders join the music folders; songs inside them are answered with their uri so the page can play them */
+  ipcMain.handle('desk-drop', (e, { paths = [] } = {}) => require('./lib/drop.cjs').dropPaths(paths, library));
+  ipcMain.handle('desk-retry', () => { dl = null; downloadUpdate(); return {}; });
   ipcMain.handle('desk-open', (e, what) => { if (what === 'data') shell.openPath(dataDir()); if (what === 'log') shell.openPath(path.join(dataDir(), 'log.txt')); return true; });
   setupProtocol();
   try { electron.session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' || perm === 'speaker-selection' || perm === 'clipboard-sanitized-write'); } catch { }   // the names of the speakers (Settings > the speaker button)
@@ -245,5 +282,7 @@ app.whenReady().then(() => {
   if (desk().widget) widgetOpen();
   applyLogin();
   setTimeout(() => checkUpdate(false), 15000); setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
+  let lastFocusCheck = Date.now();   // like the phone when it comes back to the front: coming back to the window checks again (at most every 30 minutes)
+  win.on('focus', () => { if (Date.now() - lastFocusCheck > 30 * 60000) { lastFocusCheck = Date.now(); checkUpdate(false); } });
   log('started ' + app.getVersion() + ' build ' + (BUILD.build || 'dev'));
 });

@@ -77,7 +77,7 @@ export function buildSongInfo(raw, track) {
   const trk = first('TRACKNUMBER', 'TRACK'), dsc = first('DISCNUMBER', 'DISC', 'DISK');
   const title = first('TITLE') || stem;
   const bits = tech.bits || 0, rate = tech.rate || 0, samples = tech.samples || 0;
-  const lossy = !!tech.format && tech.format !== 'FLAC';   // MP3 / AAC: no bit depth, block size or MD5
+  const lossy = !!tech.format && tech.format !== 'FLAC';   // MP3 / AAC: no bit depth or MD5
   const dur = tech.dur || (samples && rate ? samples / rate : 0);
 
   // ---- TAGS
@@ -142,7 +142,7 @@ export function buildSongInfo(raw, track) {
     tile('Length', dur ? fmtDur(dur) : '', !dur),
     tile('Bitrate', kbps ? `${kbps} kbps` : '', !kbps),
     tile('File size', tech.size ? fmtSize(tech.size) : '', !tech.size),
-    tile('Block size', tech.minBlock || tech.maxBlock ? `${tech.minBlock}–${tech.maxBlock}` : '', !tech.maxBlock),
+    // v405e (owner: "we dont need block size category in song info from both phone and pc"): the Block size tile is gone (phone and PC)
   ];
 
   // ---- PATH

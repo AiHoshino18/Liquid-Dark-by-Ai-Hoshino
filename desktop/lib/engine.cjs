@@ -62,7 +62,9 @@ registerProcessor('lf-tap', LfTap);`;
 function createEngine({ invoke, send, emit, fileUrl, ipc, test = false }) {
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
   const RATE = ctx.sampleRate, HIGH = RATE * 8, LOW = RATE * 4;   // frames held ahead per song: ffmpeg waits above 8 s, goes on below 4 s
-  const master = ctx.createGain(); master.connect(ctx.destination);
+  const master = ctx.createGain(), volNode = ctx.createGain(); master.connect(volNode); volNode.connect(ctx.destination);   // master = sleep fade; volNode = v405g: the app's own volume (Windows)
+  const vol = { v: 1, muted: false }; try { const o = ipc.volGet ? ipc.volGet() : {}; if (o && o.v >= 0 && o.v <= 1) vol.v = o.v; vol.muted = !!(o && o.muted); } catch { }   // kept in the Windows app's desktop.json (written at once; a page's localStorage can be lost when Windows stops the app)
+  const volApply = () => { const g = vol.muted ? 0 : vol.v * vol.v; volNode.gain.setTargetAtTime(g, ctx.currentTime, 0.03); try { ipc.send('desk-vol', { v: vol.v, muted: vol.muted }); } catch { } if (remote && remote.active()) ipc.invoke('cast-volume', { level: vol.muted ? 0 : vol.v }).catch(() => {}); };   // squared = sounds even (ears hear loudness roughly that way)
   const ready = ctx.audioWorklet.addModule('app://local/__lf/stream-worklet.js');   // served by main.cjs from WORKLET below (a blob: address is refused for worklets here)
   const decks = [0, 1].map(k => ({ k, node: null, gain: ctx.createGain(), segs: [] }));
   decks.forEach(d => d.gain.connect(master));
@@ -323,7 +325,7 @@ function createEngine({ invoke, send, emit, fileUrl, ipc, test = false }) {
   let tap = null; const tapBufs = [];
   async function testTap(cmd) {
     if (!test) throw new Error('tests only');
-    if (!tap) { await ready; tap = new AudioWorkletNode(ctx, 'lf-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); master.connect(tap); const z = ctx.createGain(); z.gain.value = 0; tap.connect(z); z.connect(ctx.destination); tap.port.onmessage = e => tapBufs.push(e.data); }
+    if (!tap) { await ready; tap = new AudioWorkletNode(ctx, 'lf-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); volNode.connect(tap); const z = ctx.createGain(); z.gain.value = 0; tap.connect(z); z.connect(ctx.destination); tap.port.onmessage = e => tapBufs.push(e.data); }
     if (cmd === 'start') { tapBufs.length = 0; tap.port.postMessage({ on: true }); return { rate: RATE }; }
     tap.port.postMessage({ on: false });
     const n = tapBufs.reduce((a, b) => a + b[0].length, 0), L = new Float32Array(n); let o = 0; for (const b of tapBufs) { L.set(b[0], o); o += b[0].length; }
@@ -411,6 +413,9 @@ function createEngine({ invoke, send, emit, fileUrl, ipc, test = false }) {
       const sink = typeof ctx.sinkId === 'string' ? ctx.sinkId : '';
       return { current: sink || 'default', devices: list.map(d => ({ id: d.deviceId, name: d.label || (d.deviceId === 'default' ? 'Default speaker' : 'Speaker') })) };
     },
+    /** v405g: the app's own volume (0..1) and mute; while casting it is the cast device's volume */
+    getVolume: () => ({ v: vol.v, muted: vol.muted }),
+    setVolume({ v, muted } = {}) { if (typeof v === 'number' && isFinite(v)) { vol.v = Math.max(0, Math.min(1, v)); if (vol.v > 0) vol.muted = false; } if (typeof muted === 'boolean') vol.muted = muted; volApply(); emit('onVolume', { v: vol.v, muted: vol.muted }); return { v: vol.v, muted: vol.muted }; },
     async setOutput({ id = '' } = {}) { if (!('setSinkId' in ctx)) throw new Error('not supported'); await ctx.setSinkId(id === 'default' ? '' : id); return { ok: true }; },
     testTap,
     state: () => ({ ...S, seg: undefined, next: undefined, blend: undefined, pos: tPos() / 1000, gapless: !!S.next, decks: decks.map(d => d.segs.map(s => s.it.title)) }),
@@ -440,6 +445,7 @@ function createEngine({ invoke, send, emit, fileUrl, ipc, test = false }) {
     ms.setActionHandler('seekto', d => { if (d && d.seekTime != null) api.seek({ sec: d.seekTime }); });
   } catch { }
   window.addEventListener('beforeunload', () => { try { tStop(); ipc.send('pcm-close-all', {}); } catch { } });
+  volNode.gain.value = vol.muted ? 0 : vol.v * vol.v;
   return api;
 }
 module.exports = { createEngine, WORKLET };

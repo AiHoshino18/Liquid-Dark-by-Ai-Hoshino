@@ -144,7 +144,7 @@ Open the **Releases** page of this repository on your phone, download `liquid-da
 
 ### Is there a Windows version?
 
-Yes. Liquid Dark also runs on Windows 10 and 11, with a desktop layout (a sidebar, wide pages and a player bar), every format including ALAC, true gapless playback, separate speed and pitch, casting to Chromecast and Google / Nest speakers, a desktop widget, media keys, taskbar buttons, the tray and automatic updates. Download `Liquid-Dark-Setup.exe` from the same **Releases** page. The PC keeps its own library and history.
+Yes. Liquid Dark also runs on Windows 10 and 11, with a desktop layout (the liquid glass bar as a sidebar, wide pages and a player bar) that follows your settings, every format including ALAC, true gapless playback, separate speed and pitch, casting to Chromecast and Google / Nest speakers, a desktop widget, media keys, keyboard shortcuts (press ? to see them), a volume slider, drag and drop from File Explorer, taskbar buttons, the tray and automatic updates that download and install by themselves, like on the phone. Download `Liquid-Dark-Setup.exe` from the same **Releases** page. The PC keeps its own library and history.
 
 ### Is it free and open source?
 

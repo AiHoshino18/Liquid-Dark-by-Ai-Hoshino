@@ -10,6 +10,28 @@
 
 
 
+## v405e Windows upload step no longer fails at the end
+- The last step said "exit code 1" even though the installer had been uploaded: it only failed because there was no older installer to clean up. Fixed in the new Windows.yml.
+
+## v405g Windows app: volume, keyboard shortcuts, drag and drop
+- A volume slider in the player bar and in Now Playing (scroll over it with the mouse wheel too). The volume is remembered and also controls your Chromecast.
+- Keyboard shortcuts: Space play/pause, arrows to jump, Ctrl + arrows for next/previous, Up/Down volume, M mute, N Now Playing, L lyrics, Ctrl + F search. Press ? to see them all.
+- Drag a music folder or songs from File Explorer onto the window to add or play them.
+- The song playing now shows in the window title and the taskbar.
+
+## v405f Windows updates itself like the phone
+- When a new version is on GitHub, the PC app finds it by itself (when it starts, every few hours, and when you come back to it), downloads it in the background and shows the same update card as the phone, with your update picture.
+- Tap Install: it installs by itself, without the setup wizard, and Liquid Dark opens again. Your library, playlists, history and settings stay.
+
+## v405e Windows: your settings work on the PC too
+- The glass bar on the PC works properly: clicking Albums, Library or Search opens that page, and the liquid glass lens glides, stretches and magnifies up and down the sidebar.
+- Glass bar size changes the sidebar and the player bar on the PC.
+- Animations play on the PC even when Windows has Animation effects switched off (Settings > Windows > Follow Windows animation effects, if you want Windows to decide).
+- The mini player is clear glass on the PC, like on the phone.
+- Now Playing cover size, the full-screen cover, Lyrics landscape mode and Home card sizes work on the PC.
+- The quality under the cover shows bit depth and kHz on the PC, like on the phone.
+- Song info: the Block size row is gone (phone and PC), and the LRC encoding shows on the PC.
+
 ## v405d Windows installer upload fixed
 - The Windows installer was built but could not be put on Latest build ("not a git repository"). Fixed in the new Windows.yml.
 

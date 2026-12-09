@@ -26,7 +26,8 @@ function kindOf(file, format) {
   return '';
 }
 const join = v => (Array.isArray(v) ? v.filter(x => x != null && String(x).trim()).map(String).join('; ') : v != null ? String(v) : '');
-const readText = f => { const b = fs.readFileSync(f); const t = b.toString('utf8'); return (t.includes('�') ? b.toString('latin1') : t).replace(/^﻿/, ''); };
+const { readLrc, readLrcText } = require('./lrctext.cjs');   // v405e: .lrc encodings found like the phone (UTF-8 BOM / UTF-16 / UTF-8 / GBK / Latin-1)
+const readText = readLrcText;
 
 function create({ dataDir, library, log = () => {} }) {
   const undoDir = path.join(dataDir, 'cover-undo'); fs.mkdirSync(undoDir, { recursive: true });
@@ -116,7 +117,7 @@ function create({ dataDir, library, log = () => {} }) {
       kbps: fm.bitrate ? Math.round(fm.bitrate / 1000) : 0, size, codec: fm.codec || '', container: fm.container || '', lossless: !!fm.lossless, minBlock: 0, maxBlock: 0, md5: '' };
     const pics = ((r.common && r.common.picture) || []).map(p => ({ type: p.type || 'Other', mime: p.format || '', size: p.data ? p.data.length : 0, desc: p.description || '' }));
     let lrcInfo = null; const lp = lrc && (fileOf(lrc) || lrc);
-    if (lp && fs.existsSync(lp)) { const st = fs.statSync(lp); lrcInfo = { path: lp, name: path.basename(lp), size: st.size, text: readText(lp).slice(0, 200000) }; }
+    if (lp && fs.existsSync(lp)) { const st = fs.statSync(lp), r = readLrc(lp); lrcInfo = { path: lp, name: path.basename(lp), size: st.size, encoding: r.encoding, text: r.text.slice(0, 200000) }; }   // v405e: + encoding (Song info > LRC encoding), as on the phone
     return { tags, tech, pics, lrc: lrcInfo };
   }
 

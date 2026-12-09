@@ -125,7 +125,7 @@ test('Windows app wiring: desktop layout, Settings > Windows, updates, popups, E
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '').split('}').map(s => s.trim()).filter(s => s.includes('{'));
   assert.ok(rules.length > 20);
   for (const r of rules) for (const sel of r.split('{')[0].split(',')) assert.match(sel.trim(), /^html\[data-desk="1"\]/, 'unscoped: ' + sel);
-  assert.match(css, /\.tabbar>\.lens\{display:none\}/); assert.match(css, /\.mini\{[^}]*width:auto/);
+  assert.match(css, /\.mini\{[^}]*width:auto/);   // v405e: the lens is no longer hidden on the sidebar (see the v405e tests)
   assert.match(main, /function deskCard\(row\)/); assert.match(main, /data-k="trayOnClose"|t\('trayOnClose'/); assert.match(main, /startWithWindows/);
   assert.match(main, /Native\.isDesktop \? '' : row\('Android Auto'/);
   assert.match(main, /Native\.isDesktop \? row\('Casting & speakers', 'Adds a speaker button to Now Playing: choose this PC/, 'v405b: casting works on Windows, the switch is back');
@@ -147,6 +147,8 @@ test('Windows workflow (Windows.yml = .github/workflows/windows.yml): builds aft
   assert.match(w, /require\('ffmpeg-static'\)/, 'checks that the Windows ffmpeg arrived');
   // v405d: the copy on GitHub may be one version older while the owner pastes the new one (pasting it starts a run before the zip arrives), so it is only checked for being this recipe
   for (const n of ['windows.yml', 'Windows.yml']) { const f = path.join(ROOT, '.github', 'workflows', n); if (fs.existsSync(f)) assert.match(fs.readFileSync(f, 'utf8'), /^name: Liquid Dark Windows$/m, n + ' on GitHub is not the Liquid Dark Windows recipe'); }
+  assert.match(w, /\{ gh release view latest --json assets --jq '\.assets\[\]\.name' \| grep -E [^\n]*\|\| true; \} \| while read -r old/, 'v405e: no older installer to delete must not fail the step (bash -e -o pipefail: an empty grep exits 1)');
+  assert.match(w, /grep -vxF -e "\$EXE" -e "\$EXE\.sha256" \|\| true; \} \| while read -r old/, 'nothing to clean up must not fail the step (bash -e -o pipefail)');
   assert.equal((w.match(/GH_REPO: \$\{\{ github\.repository \}\}/g) || []).length, 2, 'both jobs tell gh the repository (the release upload runs outside the checkout: "fatal: not a git repository")');
   assert.match(w, /^name: Liquid Dark Windows$/m);
   assert.match(w, /workflow_run:\s*\n\s*workflows: \["Liquid Dark build"\]\s*\n\s*types: \[completed\]/);
@@ -233,7 +235,7 @@ test('casting: Chromecast / Google speakers found from mDNS answers; this PC\'s 
 
 test('v405b wiring: ALAC plays, gapless engine, casting, speakers, desktop widget, update card with the Update Popup picture', () => {
   const lib = rd('desktop/lib/library.cjs'), eng = rd('desktop/lib/engine.cjs'), pre = rd('desktop/preload.cjs'), m = rd('desktop/main.cjs'), main = rd('src/main.js'), css = rd('src/styles/desktop.css');
-  assert.match(lib, /const PLAYS = new Set\(\['FLAC', 'MP3', 'AAC', 'ALAC', 'Opus', 'Vorbis', 'WAV'\]\)/); assert.match(lib, /const CACHE_V = 2;/, 'songs skipped before are read again');
+  assert.match(lib, /const PLAYS = new Set\(\['FLAC', 'MP3', 'AAC', 'ALAC', 'Opus', 'Vorbis', 'WAV'\]\)/); assert.match(lib, /const CACHE_V = [3-9];/, 'songs skipped before are read again');
   assert.match(lib, /durMs: Math\.round\(\(f\.duration \|\| 0\) \* 1000\)/);
   assert.match(eng, /addModule\('app:\/\/local\/__lf\/stream-worklet\.js'\)/); assert.match(m, /'\/__lf\/stream-worklet\.js'\) return new Response\(require\('\.\/lib\/engine\.cjs'\)\.WORKLET/);
   assert.doesNotMatch(eng, /new Audio\(\)|decodeAudioData/, 'no <audio> element and no whole-song decoding in the page any more');
@@ -250,4 +252,94 @@ test('v405b wiring: ALAC plays, gapless engine, casting, speakers, desktop widge
   assert.ok(pkg.build.asarUnpack.includes('node_modules/ffmpeg-static/**') && pkg.build.asarUnpack.includes('lib/pcmwork.cjs'), 'ffmpeg and the listening worker run from outside app.asar');
   for (const f of ['widget.html', 'widget-preload.cjs']) { assert.ok(pkg.build.files.includes(f), f); assert.ok(fs.existsSync(path.join(ROOT, 'desktop', f)), f); }
   assert.match(rd('desktop/lib/pcm.cjs'), /replace\('app\.asar' \+ path\.sep, 'app\.asar\.unpacked' \+ path\.sep\)/);
+});
+
+/* ---------------- v405e: the PC layout follows the customization options ---------------- */
+test('v405e: the glass lens runs on the standing sidebar too (clicks land on the tab under the pointer, up and down)', () => {
+  const g = rd('src/glidebar.js');
+  assert.match(g, /const isVert = \(\) => \{ try \{ return getComputedStyle\(root\)\.flexDirection === 'column'/);
+  assert.match(g, /const ptr = e => \(V \? e\.clientY : e\.clientX\);/);
+  assert.doesNotMatch(g.replace(/const ptr = [^\n]*/, ''), /e\.clientX/, 'every pointer position goes through ptr() (a sidebar click picked Home every time)');
+  assert.match(g, /lens\.style\.width = \(V \? H : W\) \+ 'px'; lens\.style\.height = \(V \? W : H\) \+ 'px';/, 'the pill is drawn turned');
+  assert.match(g, /const along = \(\) =>/, 'a standing bar measures the length its tabs use');
+});
+test('v405e: desktop.css follows Glass bar size, Now Playing cover size, Immersive, Lyrics landscape mode, Home card size; clear mini player; only the real sidebar', () => {
+  const css = rd('src/styles/desktop.css'), app = rd('src/styles/app.css');
+  assert.doesNotMatch(css, /html\[data-desk="1"\] \.tabbar/, 'the sidebar rules hit only #tabs (not the Animation page test bar)');
+  assert.doesNotMatch(css, /#tabs>\.lens\{display:none\}/, 'the liquid lens is back on the sidebar');
+  assert.match(css, /--dk:clamp\(\.7,var\(--tabk,1\),1\.6\)/); assert.match(css, /--side:calc\(248px \* var\(--dk\)\)/); assert.match(css, /\.mini\{[^}]*height:calc\(74px \* var\(--dk\)\)/);
+  assert.match(css, /#tabs \.lens-mag\{flex-direction:column/, 'the magnified copy is laid out like the sidebar');
+  assert.doesNotMatch(css, /#app \.mini\{background:[^}]*rgba\(16,16,18,\.9\)/, 'no solid mini player on the PC');
+  assert.match(css, /calc\(min\(100cqw,100cqh,720px\) \* var\(--npk,1\)\)/, 'Now Playing cover size');
+  assert.match(css, /\[data-immersive="1"\] \.np \.art \.cover\{width:100%;height:100%/, 'Immersive on the PC');
+  assert.match(css, /data-homecard="small"\] \.hscroll \.card/); assert.match(css, /data-homecard="large"\] \.hscroll \.card/);
+  assert.match(css, /\.np \.grabbtn\{[^}]*width:180px!important/, 'the handle is not a line across the window');
+  // Lyrics > Landscape mode: the phone's sideways rules, copied for the PC (same properties, the cover may be bigger)
+  const phone = app.split('\n').filter(l => /^\s+html\[data-lyland="1"\]/.test(l)).map(l => l.trim().replaceAll('html[data-lyland="1"]', '').replace('280px)', '420px)'));
+  const pc = css.split('\n').filter(l => /^\s+html\[data-desk="1"\]\[data-lyland="1"\]/.test(l)).map(l => l.trim().replaceAll('html[data-desk="1"][data-lyland="1"]', ''));
+  assert.ok(phone.length >= 14); for (const l of phone) assert.ok(pc.includes(l), 'missing on the PC: ' + l.slice(0, 80));
+});
+test('v405e: Windows "Animation effects" off no longer switches the app\'s animations off; quality badge has bits / kHz again', () => {
+  const m = rd('desktop/main.cjs'), main = rd('src/main.js'), lib = rd('desktop/lib/library.cjs');
+  assert.match(m, /Emulation\.setEmulatedMedia', \{ features: \[\{ name: 'prefers-reduced-motion', value: want \}\] \}/);
+  assert.match(m, /desk\(\)\.followOsMotion \? '' : 'no-preference'/); assert.match(m, /followOsMotion: false/);
+  assert.match(main, /'Follow Windows animation effects'/);
+  assert.match(main, /\$\{Native\.isDesktop \? '' : `<div class="sethead">Landscape mini player<\/div>/, 'the phone-sideways-only section is not shown on the PC');
+  assert.match(lib, /\n\s+bits: fmt === 'FLAC' \|\| fmt === 'WAV' \? f\.bitsPerSample \|\| 0 : 0, khz: f\.sampleRate/, 'bits and kHz are real code, not inside a comment');
+  assert.match(lib, /const CACHE_V = 3;/, 'songs read without them are read again');
+});
+test('v405e: Song info: LRC encoding found on the PC like on the phone (UTF-8 BOM / UTF-16 / UTF-8 / GBK / Latin-1); no Block size on either', async () => {
+  const L = require('../desktop/lib/lrctext.cjs'), line = '[00:01.00]你好 world é\n';
+  assert.equal(L.encOf(Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from(line)])), 'UTF-8 BOM');
+  const u16 = Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from(line, 'utf16le')]); assert.equal(L.encOf(u16), 'UTF-16'); assert.equal(L.decode(u16, 'UTF-16'), line);
+  assert.equal(L.encOf(Buffer.from(line)), 'UTF-8');
+  const gbk = Buffer.from([0x5b, 0x30, 0x30, 0x3a, 0x30, 0x31, 0x2e, 0x30, 0x30, 0x5d, 0xC4, 0xE3, 0xBA, 0xC3, 0x0a]); assert.equal(L.encOf(gbk), 'GBK'); assert.equal(L.decode(gbk, 'GBK'), '[00:01.00]你好\n');
+  const lat = Buffer.from([0x5b, 0x5d, 0x63, 0x61, 0x66, 0xe9, 0x0a]); assert.equal(L.encOf(lat), 'Latin-1'); assert.equal(L.decode(lat, 'Latin-1'), '[]café\n');
+  const java = rd('native-android/LiquidNative.java'); for (const e of ['UTF-8 BOM', 'UTF-16', 'UTF-8', 'GBK', 'Latin-1']) assert.ok(java.includes(`"${e}"`), 'same names as the phone: ' + e);
+  assert.match(rd('desktop/lib/tags.cjs'), /lrcInfo = \{ path: lp, name: path\.basename\(lp\), size: st\.size, encoding: r\.encoding,/);
+  const { buildSongInfo } = await import('../src/songinfo.js');
+  const s = JSON.stringify(buildSongInfo({ tags: { TITLE: 'x' }, tech: { format: 'FLAC', bits: 24, rate: 96000, channels: 2, samples: 96000 * 10, dur: 10, size: 1000, minBlock: 4096, maxBlock: 4096 }, pics: [], lrc: { name: 'x.lrc', size: 10, encoding: 'GBK', text: '[00:01.00]a' } }, { title: 'x' }));
+  assert.ok(!s.includes('Block size'), 'no Block size tile'); assert.ok(s.includes('LRC encoding') && s.includes('GBK'), 'the LRC encoding tile shows');
+});
+test('v405f: Windows updates like the phone: checked at start / every 6 h / back at the window, downloaded by themselves, Update ready + Install (no Later), silent install that reopens the app', () => {
+  const m = rd('desktop/main.cjs'), main = rd('src/main.js');
+  assert.match(m, /toPage\('onDeskUpdate', \{ found: true[^\n]*\n\s+downloadUpdate\(\);/, 'the download starts by itself');
+  assert.match(m, /setTimeout\(\(\) => checkUpdate\(false\), 15000\); setInterval\(\(\) => checkUpdate\(false\), 6 \* 3600 \* 1000\);/);
+  assert.match(m, /win\.on\('focus', \(\) => \{ if \(Date\.now\(\) - lastFocusCheck > 30 \* 60000\)/);
+  assert.match(m, /const args = \['--updated', '\/S', '--force-run'\];/, 'silent NSIS install, the app opens again');
+  assert.match(m, /want !== h\.digest\('hex'\)\) throw new Error\('the download is damaged \(checksum\)'\)/);
+  assert.match(main, /'Downloading in the background'/); assert.match(main, /'<button data-act="desk-upd-go">Install<\/button>'/); assert.match(main, /desk-upd-retry">Retry download/);
+  const card = main.slice(main.indexOf('function deskUpdView()'), main.indexOf('async function deskUpd(e)'));
+  assert.ok(card.length > 100 && !/Later/.test(card), 'no Later on the PC either');
+});
+test('v405g: Windows volume (player bar + Now Playing, even loudness curve, kept in desktop.json, follows to a cast device)', () => {
+  const e = rd('desktop/lib/engine.cjs'), pre = rd('desktop/preload.cjs'), m = rd('desktop/main.cjs'), main = rd('src/main.js'), css = rd('src/styles/desktop.css');
+  assert.match(e, /master\.connect\(volNode\); volNode\.connect\(ctx\.destination\);/, 'the volume is the last step before the speakers');
+  assert.match(e, /const g = vol\.muted \? 0 : vol\.v \* vol\.v;/, 'squared: half way sounds half as loud');
+  assert.match(e, /ipc\.send\('desk-vol', \{ v: vol\.v, muted: vol\.muted \}\)/); assert.match(e, /ipc\.invoke\('cast-volume'/);
+  assert.match(e, /volNode\.connect\(tap\)/, 'the test tap hears what the speakers hear');
+  assert.match(pre, /volGet: \(\) => ipcRenderer\.sendSync\('desk-vol-get'\)/); assert.match(pre, /setVolume: \(v, muted\) => eng\(\)\.setVolume\(\{ v, muted \}\)/);
+  assert.match(m, /ipcMain\.on\('desk-vol-get', e => \{ e\.returnValue = desk\(\)\.volume/); assert.match(m, /deskSave\(\{ volume: volLast \}\)/);
+  assert.match(main, /\$\{deskVolHtml\(\)\}<button class="mb" data-act="next"/, 'in the mini player'); assert.match(main, /<div class="npvol">\$\{deskVolHtml\(\)\}<\/div>/, 'in Now Playing');
+  assert.match(css, /html\[data-desk="1"\] \.dvol\{display:none\}/); assert.match(main, /function deskVolHtml\(\) \{\n  if \(!Native\.isDesktop\) return '';/, "never on the phone");
+});
+test('v405g: Windows keyboard shortcuts (Space, arrows, Ctrl+arrows, M, N, L, Ctrl+F, ?) are listed in a sheet and in Settings > Windows', () => {
+  const main = rd('src/main.js');
+  for (const k of ['Space', 'Ctrl + → / Ctrl + ←', '↑ / ↓', 'M', 'Ctrl + F or /', '?']) assert.ok(main.includes(`['${k}'`), 'listed: ' + k);
+  assert.match(main, /case 'desk-keys': deskKeysSheet\(\); break;/); assert.match(main, /data-act="desk-keys"/);
+  assert.match(main, /const closeSheet = \(\) => \{ if \(\(updPending \|\| deskU\) && updSheetOpen\(\)\) return;/, 'the PC update card is not closed by Escape / outside clicks, like the phone');
+});
+test('v405g: drag songs or folders from File Explorer onto the window; the song is in the window title', () => {
+  const os = require('node:os'), D = require('../desktop/lib/drop.cjs');
+  const t = fs.mkdtempSync(path.join(os.tmpdir(), 'lfdrop-')), a = path.join(t, 'Music'), b = path.join(t, 'More'), out = path.join(t, 'Loose');
+  for (const d of [a, b, out, path.join(a, 'Album')]) fs.mkdirSync(d, { recursive: true });
+  for (const f of [path.join(a, 'Album', 'one.flac'), path.join(out, 'two.mp3'), path.join(t, 'notes.txt')]) fs.writeFileSync(f, 'x');
+  let folders = [a]; const lib = { folders: () => folders, setFolders: f => { folders = f; } };
+  const r = D.dropPaths([b, b, a, path.join(a, 'Album', 'one.flac'), path.join(out, 'two.mp3'), path.join(t, 'notes.txt'), path.join(t, 'gone.flac')], lib);
+  assert.deepEqual(folders, [a, b], 'a new folder joins once; a known one is not added again');
+  assert.equal(r.added, 1); assert.deepEqual(r.uris, [P.uriOf(a, path.join(a, 'Album', 'one.flac'))], 'a song inside a music folder is played');
+  assert.deepEqual(r.outside, ['two.mp3'], 'a song outside asks for its folder'); 
+  fs.rmSync(t, { recursive: true, force: true });
+  assert.match(rd('desktop/preload.cjs'), /webUtils\.getPathForFile/); assert.match(rd('src/main.js'), /lfDesktop\.on\('onDeskDrop'/);
+  assert.match(rd('desktop/main.cjs'), /win\.setTitle\(np\.has && np\.title \? `\$\{np\.title\}\$\{np\.artist \? ' · ' \+ np\.artist : ''\} — Liquid Dark` : 'Liquid Dark'\)/);
 });

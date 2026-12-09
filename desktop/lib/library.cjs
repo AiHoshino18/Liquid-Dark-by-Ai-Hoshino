@@ -10,7 +10,7 @@ const AUDIO = new Set(['.flac', '.mp3', '.m4a', '.mp4', '.aac', '.ogg', '.oga', 
 const PICS = ['cover', 'folder', 'front', 'album', 'albumart', 'albumartsmall', 'thumb'];
 const PIC_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp']);
 const SKIP_DIR = /^(\$recycle\.bin|system volume information|\.|node_modules$)/i;
-const CACHE_V = 2;   // v405b: 2 = ALAC plays now (ffmpeg); songs skipped by version 1 are read again
+const CACHE_V = 3;   // v405b: 2 = ALAC plays now (ffmpeg); v405e: 3 = bit depth / kHz / format read again (v405b lost them from the record)
 let mm = null;   // music-metadata is an ES module
 const meta = async () => mm || (mm = await import('music-metadata'));
 
@@ -88,7 +88,7 @@ function create({ dataDir, emit, log = () => {} }) {
     if (!hit && title) { const want = [normName(artist + title), normName(title)]; hit = lrcs.find(n => want.includes(normName(stripExt(n).replace(/\s+-\s+/, '')))) || ''; }
     return hit ? path.join(dir, hit) : '';
   }
-  const readText = f => { try { const b = fs.readFileSync(f); const t = b.toString('utf8'); return (t.includes('�') ? b.toString('latin1') : t).replace(/^﻿/, ''); } catch { return ''; } };
+  const readText = require('./lrctext.cjs').readLrcText;   // v405e: the phone's encoding detection
 
   async function readTrack(file, root, dirFiles) {
     const { parseFile } = await meta();
@@ -103,7 +103,8 @@ function create({ dataDir, emit, log = () => {} }) {
       uri: uriOf(root, file), title, artist, albumArtist: tagAA || (c.compilation ? 'Various Artists' : ''), aaTag: !!tagAA,
       album: c.album && String(c.album).trim() ? String(c.album) : 'Unknown Album', genre: join(c.genre), label: join(c.label), composer: join(c.composer),
       year: c.year || num(c.date || c.originaldate), track: (c.track && c.track.no) || 0, disc: (c.disk && c.disk.no) || 0,
-      dur: Math.round(f.duration || 0), durMs: Math.round((f.duration || 0) * 1000),   // v405b: durMs = the exact length, for the player (skip silence ends the song where its sound ends) bits: fmt === 'FLAC' || fmt === 'WAV' ? f.bitsPerSample || 0 : 0, khz: f.sampleRate ? Math.round(f.sampleRate / 100) / 10 : 0, fmt,
+      dur: Math.round(f.duration || 0), durMs: Math.round((f.duration || 0) * 1000),   // v405b: durMs = the exact length, for the player (skip silence ends the song where its sound ends)
+      bits: fmt === 'FLAC' || fmt === 'WAV' ? f.bitsPerSample || 0 : 0, khz: f.sampleRate ? Math.round(f.sampleRate / 100) / 10 : 0, fmt,
       kbps: f.bitrate ? Math.round(f.bitrate / 1000) : 0,
     };
     if (!t.kbps && t.dur > 0) { try { t.kbps = Math.round(fs.statSync(file).size * 8 / t.dur / 1000); } catch { } }
