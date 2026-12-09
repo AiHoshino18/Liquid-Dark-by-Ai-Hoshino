@@ -189,7 +189,7 @@ Every AI must treat the **You** items as locked. Anything marked Suggested can b
 ## Windows app (v405)
 | # | Feature |
 |---|---|
-| W1 | **Same app on Windows 10 / 11** (desktop/, Electron): every screen and feature of the phone app; the Windows side answers the same native calls as the Android plugin. |
+| W1 | **Same app on Windows 10 / 11** (desktop/, Electron): every screen and feature of the phone app; the Windows side answers the same native calls as the Android plugin. Built by Windows.yml into Liquid-Dark-Setup.exe on the Latest build release (v405c: the build finishes; electron-builder publishes nothing itself). |
 | W2 | **Desktop layout** in a window 900 px or wider: sidebar with the app name, wide pages and more covers per row, player bar along the bottom, Now Playing with cover left and controls right; narrower = phone layout. |
 | W3 | **Player** (v405b: ffmpeg streaming into an AudioWorklet queue): FLAC, MP3, AAC (.m4a / .aac), ALAC, Opus, Ogg Vorbis, WAV; true gapless; crossfade with the same edge detection, ReplayGain / R128 levelling, speed and pitch separately, sample-exact skip silence, sleep timer with fade, play counting and history like the phone. |
 | W4 | **Tags, covers and lyrics** written into the files (backup copy, read-back check), .lrc files, Perfect sync identical to Android's. |

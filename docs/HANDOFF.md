@@ -5,6 +5,9 @@
 # Liquid Dark: HANDOFF [v148]  (lives at `docs/HANDOFF.md` since v45; read this first; old long notes: docs/archive/HISTORY_v25.md, incl. the full v27 / v28 / v29 / v30 notes at the end)
 
 
+## Session: v405c Windows build fix - version stays 0.210.0
+desktop/package.json build.publish = null: with GH_TOKEN set (release upload), electron-builder tried to publish to GitHub, could not find the repository and crashed after building the installer. The app's own updater does not need latest.yml.
+
 ## Session: v405b Windows app without limits - version stays 0.210.0
 Player rewritten on ffmpeg streaming (desktop/lib/pcm.cjs main process, pcmwork.cjs worker, engine.cjs AudioWorklet queue "lf-stream"): true gapless, ALAC, separate pitch (rubberband or asetrate + atempo), sample-exact skip silence. Casting (cast.cjs + castctl.cjs: mDNS + castv2 Default Media Receiver + local http server), speakers (setSinkId), desktop widget (widget.html, sandboxed), update card with the Update Popup picture (deskUpd in main.js). Android Auto stays phone-only. Windows.yml: ubuntu check job + windows job, on the default branch. Details: HANDOFF_STATUS.md v405b.
 

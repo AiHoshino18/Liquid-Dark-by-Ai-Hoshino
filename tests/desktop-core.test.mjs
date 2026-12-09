@@ -243,6 +243,7 @@ test('v405b wiring: ALAC plays, gapless engine, casting, speakers, desktop widge
   assert.match(main, /'Desktop widget'/);
   assert.doesNotMatch(css, /\.spkbtn\{display:none\}/, 'the speaker button is back on Windows');
   const pkg = JSON.parse(rd('desktop/package.json'));
+  assert.ok('publish' in pkg.build && pkg.build.publish === null, 'v405c: electron-builder never publishes or writes update info (with GH_TOKEN set it tried GitHub, could not find the repo and crashed: "Cannot read properties of null (reading \'channel\')"); the app updates itself');
   assert.equal(pkg.dependencies['ffmpeg-static'], '5.3.0'); assert.equal(pkg.dependencies['castv2-client'], '1.2.0'); assert.equal(pkg.dependencies['multicast-dns'], '7.2.5');
   assert.ok(pkg.build.asarUnpack.includes('node_modules/ffmpeg-static/**') && pkg.build.asarUnpack.includes('lib/pcmwork.cjs'), 'ffmpeg and the listening worker run from outside app.asar');
   for (const f of ['widget.html', 'widget-preload.cjs']) { assert.ok(pkg.build.files.includes(f), f); assert.ok(fs.existsSync(path.join(ROOT, 'desktop', f)), f); }

@@ -10,6 +10,9 @@
 
 
 
+## v405c Windows installer build fixed
+- The Windows build on GitHub stopped at the very end with "Cannot read properties of null (reading 'channel')". Fixed: the installer is now finished and put on Latest build. Nothing else changes.
+
 ## v405b Windows: everything the phone does
 - Apple Lossless (ALAC) songs play on Windows now, and so does every other format, through a new player built on ffmpeg.
 - True gapless: albums that flow from one track into the next play without the tiniest gap, like on the phone.

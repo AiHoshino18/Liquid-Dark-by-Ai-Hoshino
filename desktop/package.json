@@ -70,6 +70,7 @@
       "lib/pcmwork.cjs",
       "lib/audioedges.cjs",
       "lib/vocalonsets.cjs"
-    ]
+    ],
+    "publish": null
   }
 }
