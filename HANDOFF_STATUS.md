@@ -7,6 +7,9 @@
 
 
 
+## v405d Windows release upload fix (owner's Actions log, step "Put the installer on the latest release": "failed to run git: fatal: not a git repository") - version stays 0.210.0
+CAUSE: that step cd's into $RUNNER_TEMP/rel (the installer folder, not the checkout); gh then can not work out the repository from git. FIX (Windows.yml, so the owner pastes it again): GH_REPO: ${{ github.repository }} in both jobs' env. Checked here: outside a repo gh gives the same error without GH_REPO and gets past it with GH_REPO. The test no longer requires the GitHub windows.yml to be identical to desktop/Windows.yml (pasting the yml starts an Android run before the zip arrives, which would have failed); it checks the GitHub copy is the Liquid Dark Windows recipe and that the zip copy has GH_REPO in both jobs. actionlint clean. npm test: 1256 pass, 0 fail, 0 skipped.
+
 ## v405c Windows build fix (owner's Actions log: "Cannot read properties of null (reading 'channel')" at updateInfoBuilder computeChannelNames, after the NSIS installer was built) - version stays 0.210.0
 CAUSE: the windows job has GH_TOKEN in its env (for gh release upload); electron-builder then defaults its publish target to GitHub even with --publish never, tries to write update info (latest.yml), cannot detect the repository (no "repository" in desktop/package.json) and dereferences null. FIX: desktop/package.json build.publish = null (the app's own updater in main.cjs reads the release; no latest.yml needed). Reproduced here with GH_TOKEN=dummy electron-builder --linux AppImage (same crash), fixed with publish null (builds). Windows.yml unchanged: only the zip is needed. The log also showed the Windows ffmpeg is gyan.dev 6.1.1 essentials WITH rubberband (best pitch / speed quality). Test: desktop-core asserts publish === null. npm test: 1256 pass, 0 fail, 0 skipped.
 

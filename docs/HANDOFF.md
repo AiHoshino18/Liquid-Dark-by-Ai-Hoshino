@@ -5,6 +5,9 @@
 # Liquid Dark: HANDOFF [v148]  (lives at `docs/HANDOFF.md` since v45; read this first; old long notes: docs/archive/HISTORY_v25.md, incl. the full v27 / v28 / v29 / v30 notes at the end)
 
 
+## Session: v405d Windows release upload fix - version stays 0.210.0
+Windows.yml: GH_REPO set in both jobs (the upload step runs gh outside the checkout). The GitHub windows.yml is no longer required to equal desktop/Windows.yml (only to be the Liquid Dark Windows recipe), so the order of pasting and uploading does not matter.
+
 ## Session: v405c Windows build fix - version stays 0.210.0
 desktop/package.json build.publish = null: with GH_TOKEN set (release upload), electron-builder tried to publish to GitHub, could not find the repository and crashed after building the installer. The app's own updater does not need latest.yml.
 

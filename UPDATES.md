@@ -10,6 +10,9 @@
 
 
 
+## v405d Windows installer upload fixed
+- The Windows installer was built but could not be put on Latest build ("not a git repository"). Fixed in the new Windows.yml.
+
 ## v405c Windows installer build fixed
 - The Windows build on GitHub stopped at the very end with "Cannot read properties of null (reading 'channel')". Fixed: the installer is now finished and put on Latest build. Nothing else changes.
 

@@ -145,7 +145,9 @@ test('Windows workflow (Windows.yml = .github/workflows/windows.yml): builds aft
   assert.match(w, /\n\s+windows:\n\s+needs: check\n\s+if: needs\.check\.outputs\.go == 'yes'\n\s+runs-on: windows-latest/, 'the Windows machine only when there is something new');
   assert.match(w, /default branch \(main\)/, 'says the file must be on the default branch');
   assert.match(w, /require\('ffmpeg-static'\)/, 'checks that the Windows ffmpeg arrived');
-  for (const n of ['windows.yml', 'Windows.yml']) { const f = path.join(ROOT, '.github', 'workflows', n); if (fs.existsSync(f)) assert.equal(fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'), w.replace(/\r\n/g, '\n'), n + ' on GitHub differs from desktop/Windows.yml: paste the new Windows.yml'); }
+  // v405d: the copy on GitHub may be one version older while the owner pastes the new one (pasting it starts a run before the zip arrives), so it is only checked for being this recipe
+  for (const n of ['windows.yml', 'Windows.yml']) { const f = path.join(ROOT, '.github', 'workflows', n); if (fs.existsSync(f)) assert.match(fs.readFileSync(f, 'utf8'), /^name: Liquid Dark Windows$/m, n + ' on GitHub is not the Liquid Dark Windows recipe'); }
+  assert.equal((w.match(/GH_REPO: \$\{\{ github\.repository \}\}/g) || []).length, 2, 'both jobs tell gh the repository (the release upload runs outside the checkout: "fatal: not a git repository")');
   assert.match(w, /^name: Liquid Dark Windows$/m);
   assert.match(w, /workflow_run:\s*\n\s*workflows: \["Liquid Dark build"\]\s*\n\s*types: \[completed\]/);
   assert.match(w, /core\.autocrlf false/);
