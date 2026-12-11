@@ -40,6 +40,7 @@ import { emptyLoop, tapLoop, jumpTo, loopState, markPct } from './abloop.js';
 import { SORT_OPTS, cleanSort, cleanSortSet, sortLabel, isLettered, sortTracks, sortAlbums, sortArtists, groupLetters, letterOf } from './sortlist.js';
 import pkg from '../package.json';
 import { addRecent, cleanRecent } from './recent.js';
+import { recommendAlbums } from './albumreco.js';   // v405h: Recommended Albums on Home
 import { greetingFor, pickK } from './greeting.js';
 import { SECTIONS, COUNTS, PERIODS, QUICK, MAX_PINS, findPlaylist, findAlbum, findItem, withNames, cleanHome, moveSection, periodOf, pinKey, hiddenFor, isHiddenFor, setTod, toggleSectionFor, addPin, removePin, renameSection, renameQuick, toggleQuick, moveQuick, addCustom, addCustomItem, removeCustomItem, moveCustomItem } from './homecfg.js';
 import { initLens } from './lens.js';
@@ -666,6 +667,7 @@ const screens = {
     const played = new Set(Object.keys(stats));
     const fresh = dayShuffle(albums.filter(a => { const ts = albumTracks(a.id); return ts.length && !ts.some(t => played.has(t.id)); }), 3).slice(0, 30);
     snap.fresh = fresh.map(a => a.id); snap.added = recentAlbums(30).map(a => a.id);
+    const recAl = recommendAlbums({ albums, tracksOf: albumTracks, stats, isFav: id => isFav(favs, id), artistsOf: trackArtists, rng: dayRng(6) }); snap.dailyalb = recAl.map(a => a.id);   // v405h
     /* v119: Apple Music style rows made from your own library: Heavy Rotation (albums played in the last 2 weeks), Favorites Mix, New Music Mix */
     const cut14 = Date.now() - 14 * 864e5, heavyList = []; for (const al of albums) { let n = 0; for (const t of albumTracks(al.id)) { const st = stats[t.id]; if (st && st.last >= cut14) n += st.plays; } if (n) heavyList.push([al, n]); }
     snap.favmix = dayShuffle(fv, 4).slice(0, 25); snap.newmix = dayShuffle(recentAlbums(12).flatMap(al => albumTracks(al.id)), 5).slice(0, 25);
@@ -679,6 +681,7 @@ const screens = {
       playlists: plRow,
       lstats: banHtml() + (lsx ? lsx.homeSection() : ''),
       daily: sec(T('daily', 'Recommended Today'), sc(dy, 'daily'), 'mix:daily'),
+      dailyalb: sec(T('dailyalb', 'Recommended Albums'), recAl.slice(0, N).map(a => albumCard(a)).join(''), 'alb:dailyalb'),
       heavy: heavyList.length ? sec(T('heavy', 'Heavy Rotation'), (snap.heavy = heavyList.sort((x, y) => y[1] - x[1]).map(x => x[0].id), heavyList).slice(0, N).map(x => albumCard(x[0])).join(''), 'alb:heavy') : '',
       favmix: snap.favmix.length ? sec(T('favmix', 'Favorites Mix'), sc(snap.favmix, 'favmix'), 'mix:favmix') : '',
       newmix: snap.newmix.length ? sec(T('newmix', 'New Music Mix'), sc(snap.newmix, 'newmix'), 'mix:newmix') : '',
@@ -832,8 +835,8 @@ const sub = {
     const title = { daily: T('daily', 'Recommended Today'), favmix: T('favmix', 'Favorites Mix'), newmix: T('newmix', 'New Music Mix'), because: T('because', 'Because You Listen To ' + (a1 || '')), forgot: T('forgot', 'Forgotten Favorites') }[k] || 'Songs';   // v119: See All for every song row on Home
     return `${header({ back: 1 })}<h1 class="large">${title}</h1><div class="detail-t" style="text-align:left"><div class="m">${pl(ts.length, 'song')}</div></div>
     ${ts.length ? actions(k) + ts.map((t, i) => songRow(t, k, i)).join('') : '<div class="empty">Nothing here yet.</div>'}`; },
-  albHome: k => { const T = (key, d) => set.home.names[key] ? escH(set.home.names[key]) : d, ids = (k === 'heavy' ? snap.heavy : k === 'discover' ? snap.fresh : snap.added) || [], as = ids.map(id => albums.find(a => a.id === id)).filter(Boolean);
-    const title = { heavy: T('heavy', 'Heavy Rotation'), discover: T('discover', 'Discover Albums'), added: T('added', 'Recently Added') }[k] || 'Albums';
+  albHome: k => { const T = (key, d) => set.home.names[key] ? escH(set.home.names[key]) : d, ids = (k === 'heavy' ? snap.heavy : k === 'discover' ? snap.fresh : k === 'dailyalb' ? snap.dailyalb : snap.added) || [], as = ids.map(id => albums.find(a => a.id === id)).filter(Boolean);
+    const title = { heavy: T('heavy', 'Heavy Rotation'), discover: T('discover', 'Discover Albums'), dailyalb: T('dailyalb', 'Recommended Albums'), added: T('added', 'Recently Added') }[k] || 'Albums';
     return `${header({ back: 1 })}<h1 class="large">${title}</h1><div class="detail-t" style="text-align:left"><div class="m">${pl(as.length, 'album')}</div></div>${as.length ? albumList(as) : '<div class="empty">Nothing here yet.</div>'}`; },
   songs: () => `${header({ back: 1 })}<h1 class="large">Songs</h1>${sortBar('songs')}${songsBody()}`,
   artists: () => `${header({ back: 1 })}<h1 class="large">Artists</h1>${sortBar('artists')}${artistsBody()}`,
@@ -1055,8 +1058,8 @@ const sub = {
       ${Native.isDesktop ? row('Casting & speakers', 'Adds a speaker button to Now Playing: choose this PC\'s speakers, headphones or Bluetooth, or cast to a Chromecast, Google / Nest speaker or TV on your network.', tg('castOn', set.castOn !== false)) : row('Casting & speakers', 'Adds a speaker button to Now Playing: send music to a Chromecast or Google speaker, or switch between the phone, Bluetooth and wired headphones.', tg('castOn', set.castOn !== false))}
       
       ${Native.isDesktop ? `<button class="setrow" data-act="eqopen" style="width:100%;text-align:left"><span class="tx"><b>Sound settings</b><span>Opens Windows sound settings: choose the speakers or headphones, and turn on sound effects such as spatial sound.</span></span>${I.chev}</button>` : `<button class="setrow" data-act="eqopen" style="width:100%;text-align:left"><span class="tx"><b>Equalizer</b><span>Opens your phone's own equalizer: Dirac Audio Tuner on OnePlus, Real Sound Technology on OPPO and Realme, and the phone's own sound effects page on other phones (Samsung, Vivo...). Any sound effect changes the sound, so it is no longer bit-perfect.</span></span>${I.chev}</button>`}
-      ${Native.isDesktop ? `<button class="setrow" data-act="btopen" style="width:100%;text-align:left"><span class="tx"><b>Bluetooth devices</b><span>Opens Windows Bluetooth settings.</span></span>${I.chev}</button>` : `<button class="setrow" data-act="btopen" style="width:100%;text-align:left"><span class="tx"><b>Bluetooth devices</b><span>Opens Bluetooth settings. A device that connects shows up here.</span></span>\${I.chev}</button>
-      \${bt.length ? bt.map(d => row(escH(d.name), 'Connected' + (typeof d.battery === 'number' ? ' · Battery ' + d.battery + '%' : ''))).join('') : row('No device connected', '')}`}</div>
+      ${Native.isDesktop ? `<button class="setrow" data-act="btopen" style="width:100%;text-align:left"><span class="tx"><b>Bluetooth devices</b><span>Opens Windows Bluetooth settings.</span></span>${I.chev}</button>` : `<button class="setrow" data-act="btopen" style="width:100%;text-align:left"><span class="tx"><b>Bluetooth devices</b><span>Opens Bluetooth settings. A device that connects shows up here.</span></span>${I.chev}</button>
+      ${bt.length ? bt.map(d => row(escH(d.name), 'Connected' + (typeof d.battery === 'number' ? ' · Battery ' + d.battery + '%' : ''))).join('') : row('No device connected', '')}`}</div>
     <div class="sethead">Accessibility</div><div class="setcard">
       ${row('Motion', 'Reduce Motion turns glide and jelly into plain fades.', tg('motion', set.motion))}
       ${row('Increase Contrast', 'Increase color contrast between app foreground and background colors.', tg('contrast', set.contrast))}</div>
@@ -4567,7 +4570,7 @@ document.addEventListener('pointerdown', e => {
 lsx = initLStats({ Native, escH, pl, I, unesc, snapshotArtists, learnArtists, tracks: () => tracks, trackAlbum, trackArtists, byAlbum, artistCov, ownCover: snapOwnCover, artistArt: wrapArtistArt, openStats: () => openStatsPage(), header, push: (t, id) => push(t, id), rerender: () => { const top = stack[stack.length - 1]; if (top && ['lstats', 'lall', 'ldetail', 'lwrap'].includes(top.t)) renderSub(true); }, refreshHome: () => refreshHome(true), toast, tokenColour, sheet: h => { $('#sheet').innerHTML = sheetHtml(h); }, closeSheet, stack: () => stack, tab: () => tab });
 Object.assign(sub, lsx.screens);
 for (const ev of ['onTrackChanged', 'onState']) on(ev, () => lsx.dirty());
-const lib = { 'mix:daily': () => push('mixAll', 'daily'), 'mix:favmix': () => push('mixAll', 'favmix'), 'mix:newmix': () => push('mixAll', 'newmix'), 'mix:because': () => push('mixAll', 'because'), 'mix:forgot': () => push('mixAll', 'forgot'), 'alb:heavy': () => push('albHome', 'heavy'), 'alb:discover': () => push('albHome', 'discover'), 'alb:added': () => push('albHome', 'added'), playlists: () => push('playlists'), favorites: () => push('favorites'), recentPlayed: () => push('recentPlayed'), topPlayed: () => push('topPlayed'), artists: () => push('artists'), albums: () => push('albumsAll'), songs: () => push('songs'), genres: () => push('genres'), folders: () => push('folder', '') };
+const lib = { 'mix:daily': () => push('mixAll', 'daily'), 'mix:favmix': () => push('mixAll', 'favmix'), 'mix:newmix': () => push('mixAll', 'newmix'), 'mix:because': () => push('mixAll', 'because'), 'mix:forgot': () => push('mixAll', 'forgot'), 'alb:heavy': () => push('albHome', 'heavy'), 'alb:discover': () => push('albHome', 'discover'), 'alb:dailyalb': () => push('albHome', 'dailyalb'), 'alb:added': () => push('albHome', 'added'), playlists: () => push('playlists'), favorites: () => push('favorites'), recentPlayed: () => push('recentPlayed'), topPlayed: () => push('topPlayed'), artists: () => push('artists'), albums: () => push('albumsAll'), songs: () => push('songs'), genres: () => push('genres'), folders: () => push('folder', '') };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.closest('.tabbar')) return;
   const d = b.dataset;

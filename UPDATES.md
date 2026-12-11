@@ -13,6 +13,10 @@
 ## v405e Windows upload step no longer fails at the end
 - The last step said "exit code 1" even though the installer had been uploaded: it only failed because there was no older installer to clean up. Fixed in the new Windows.yml.
 
+## v405h Recommended Albums on Home
+- Home now recommends whole albums too, right under Recommended Today: albums by the artists and genres you play and love, ones you have not played lately, and a new pick every day. See All shows the full list. Rename, move or hide it in Settings > Home screen.
+- Fixed: Settings > Bluetooth devices showed bits of code under it on the phone. It now shows the arrow and your connected devices properly.
+
 ## v405g Windows app: volume, keyboard shortcuts, drag and drop
 - A volume slider in the player bar and in Now Playing (scroll over it with the mouse wheel too). The volume is remembered and also controls your Chromecast.
 - Keyboard shortcuts: Space play/pause, arrows to jump, Ctrl + arrows for next/previous, Up/Down volume, M mute, N Now Playing, L lyrics, Ctrl + F search. Press ? to see them all.

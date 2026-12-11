@@ -8,6 +8,9 @@
 ## Session: v405e Windows upload step - version stays 0.210.0
 Windows.yml: the clean-up of older installers no longer fails the step when there is none (|| true inside the pipeline; the job shell uses pipefail).
 
+## Session: v405h Recommended Albums + Bluetooth row fix - version stays 0.210.0
+New Home row "Recommended Albums" (src/albumreco.js, homecfg 'dailyalb'); the phone's Settings > Bluetooth devices row no longer shows raw template code. See HANDOFF_STATUS.md v405h. npm test: fail 0, skipped 0.
+
 ## Session: v405g Windows app improvements - version stays 0.210.0
 Volume control (engine volNode, desktop.json, cast volume), keyboard shortcuts (DESK_KEYS + Settings > Windows row), File Explorer drag and drop (desktop/lib/drop.cjs), song in the window title, update card not dismissable on the PC. See HANDOFF_STATUS.md v405g. npm test: fail 0, skipped 0.
 

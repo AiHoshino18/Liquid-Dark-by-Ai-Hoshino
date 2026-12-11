@@ -197,7 +197,7 @@ It plays the music you already own. Lossless **FLAC** is the star (16-bit, 24-bi
 ### Your library
 
 - **Four tabs** in a floating glass bar: **Home**, **Albums**, **Library** and **Search**.
-- **Home** is your start page. It has no big "Home" title: the greeting is the first thing under the top bar. It has a greeting for the time of day, quick buttons and rows such as Playlists, Recommended Today, Recently Played, Your Top Artists, Recently Added and Browse by Genre. Every row has **See All**. Settings > Home screen decides what shows, in what order and in which part of the day, and you can pin your own playlists, artists and albums to it.
+- **Home** is your start page. It has no big "Home" title: the greeting is the first thing under the top bar. It has a greeting for the time of day, quick buttons and rows such as Playlists, Recommended Today, Recommended Albums, Recently Played, Your Top Artists, Recently Added and Browse by Genre. Every row has **See All**. Settings > Home screen decides what shows, in what order and in which part of the day, and you can pin your own playlists, artists and albums to it.
 - **Albums** shows a list with small covers. Each album page has a large cover, Play and Shuffle, and the song list, with disc headers for multi-disc albums.
 - **Library** holds Playlists, Favorites, Recently Played, Most Played, Artists, Albums, Songs, Genres and Folders.
 - **Artists** are split sensibly. Separators such as `feat.`, `ft.`, `;`, ` / ` and ` x ` are recognised, and `,` or `&` only split names that are known artists, so "Tyler, The Creator" stays whole. Various Artists albums are handled, and **Go to Artist** is available from any song menu. Press and hold an artist card on Home or in Library to change its photo.
@@ -216,7 +216,7 @@ It plays the music you already own. Lossless **FLAC** is the star (16-bit, 24-bi
 Home is the first thing you see, so I made it yours and tried to keep it out of your way. Like a good backup dancer.
 
 - **A greeting for every hour.** Each hour of the day has its own set of 210 messages, 5,040 in all, and a new one each time Home is built. Add your name in Settings > Profile, next to your picture, and it appears in the greeting. (I wrote a lot of them. I may have gotten carried away. 5,040 small hellos, and I'm very good at hellos.)
-- **Calm by default.** Eight rows are on at first: Jump back in, Playlists, Recommended Today, Recently Played, Your Top Artists, Recently Added, Browse by Genre and Your Listening Stats. Everything else is one switch away.
+- **Calm by default.** Nine rows are on at first: Jump back in, Playlists, Recommended Today, Recommended Albums, Recently Played, Your Top Artists, Recently Added, Browse by Genre and Your Listening Stats. Everything else is one switch away.
 - **Heavy Rotation, Favorites Mix and New Music Mix** are made from your own listening and shuffled fresh. Tap **See All** on any row to see the whole list, with Play and Shuffle.
 - **Your own sections.** Create a section, name it, and fill it with any mix of albums, artists and songs, in the order you choose.
 - **Pins.** Pin up to 12 playlists, artists or albums to Home.

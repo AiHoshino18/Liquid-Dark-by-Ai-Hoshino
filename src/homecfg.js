@@ -4,6 +4,7 @@ export const SECTIONS = [
   ['resume', 'Jump back in', 'The last song you played, one tap to continue'],
   ['playlists', 'Playlists', 'Your playlists'],
   ['daily', 'Recommended Today', 'A fresh mix every day'],
+  ['dailyalb', 'Recommended Albums', 'Whole albums picked for you every day'],   // v405h (owner): album recommendations too, not only songs
   ['lstats', 'Your Listening Stats', 'Listening time, top artist, streak and weekly activity'],
   ['recent', 'Recently Played', 'Songs you played lately'],
   ['artists', 'Your Top Artists', 'Artists you play most'],
@@ -59,6 +60,7 @@ export function cleanHome(h) {
   }
   const ALL = KEYS.concat(pins.map(pinKey)), seen = new Set(), order = [];
   for (const k of Array.isArray(h.order) ? h.order : []) if (ALL.includes(k) && !seen.has(k)) { seen.add(k); order.push(k); }
+  if (order.length && !seen.has('dailyalb') && seen.has('daily')) { order.splice(order.indexOf('daily') + 1, 0, 'dailyalb'); seen.add('dailyalb'); }   // v405h: Recommended Albums goes right under Recommended Today in a Home you already arranged
   for (const k of ALL) if (!seen.has(k)) order.push(k);   // sections added in a later version, and new pins, appear at the end
   const hid = a => uniq((Array.isArray(a) ? a : []).filter(k => ALL.includes(k)));
   const hidden = Array.isArray(h.hidden) ? hid(h.hidden) : DEFAULT_HIDDEN.slice();
