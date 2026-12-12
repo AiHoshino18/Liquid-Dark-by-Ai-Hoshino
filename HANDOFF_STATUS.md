@@ -7,6 +7,15 @@
 
 
 
+## v406 The "No music yet" box and Settings › Music folder name every format (owner, screenshot of Home: "Mention all the other formats we support here") - version stays 0.210.0
+WHAT:
+- src/main.js: emptyBox ("No music yet. Pick the folder that holds your music (…)") and the Settings "Music folder" row said only "FLAC, MP3, AAC". Both now say "FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV": the 7 formats the folder scan accepts (LiquidNative: .flac .mp3 .m4a .aac .opus .ogg .oga .wav; desktop/lib/library.cjs AUDIO the same plus .mp4 / .wave) and the README lists.
+- tests/formats-text-v406.test.mjs (4 tests): both texts, the old 3-format text gone, the Android scan and the Windows scan still accept every named format.
+- tests/desktop-core.test.mjs (found while checking): the Windows workflow test read `.github/workflows/android.yml` by that exact name, so on the owner's GitHub (the file is andriod.yml, v357) it failed with ENOENT and stopped the Android build. It now uses wfFile() from tests/workflow-file.mjs (any of andriod.yml / android.yml / Andriod.yml / Android.yml), checks the name only when the file is there, and also checks that Windows.yml waits for "Liquid Dark build".
+WHICH: src/main.js, tests/formats-text-v406.test.mjs, tests/desktop-core.test.mjs, HANDOFF_STATUS.md, UPDATES.md.
+CHECKED: npm test without .github: 1272 tests, pass 1268, fail 0, skipped 4 (the workflow tests that need .github); with .github/workflows/andriod.yml + windows.yml: 1272 pass, fail 0, skipped 0.
+DO NOT REDO: do not shorten the list back to 3 formats; if a format is added to or removed from a scan, change both texts and this test. Never read the Android workflow by one fixed name in a test: use wfFile / wfRel.
+
 ## v405e Windows upload step: no false failure (owner's log: the "Put the installer on the latest release" step ended with exit code 1 and no message) - version stays 0.210.0
 CAUSE: the step runs under bash -e -o pipefail; the clean-up line greps for OLDER numbered installers, and on the first upload there are none, so grep exits 1 and pipefail fails the step (after both uploads had already worked). FIX (Windows.yml): { ... | grep ... || true; } | while read ...; also "$FF" -version | head -1 || true. Checked: the old line exits 1 and the new one 0 under the same shell options; the real step text from Windows.yml run with a stand-in gh: exit 0 with no older installer (nothing deleted) and with one (both its files deleted). actionlint clean. npm test: 1256 pass, 0 fail, 0 skipped.
 

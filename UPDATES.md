@@ -10,6 +10,9 @@
 
 
 
+## v406 Every music format named on Home and in Settings
+- The "No music yet" box on Home and Settings › Music folder now list every format Liquid Dark plays: FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV (they used to say only FLAC, MP3 and AAC).
+
 ## v405e Windows upload step no longer fails at the end
 - The last step said "exit code 1" even though the installer had been uploaded: it only failed because there was no older installer to clean up. Fixed in the new Windows.yml.
 

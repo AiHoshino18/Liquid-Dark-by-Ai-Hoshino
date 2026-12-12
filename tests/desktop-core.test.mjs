@@ -5,7 +5,7 @@
 // - song addresses (desktop/lib/paths.cjs) give src/data.js the same path inside the music folder, so song ids match;
 // - src/native.js uses the Windows bridge when it is there; the desktop layout, Settings > Windows and the Windows workflow are wired up.
 // Only Node's own modules are needed (node:sqlite comes with Node 22.13+ / 24), so this runs in the Android build's npm test too.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { wfFile } from './workflow-file.mjs';
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -157,7 +157,10 @@ test('Windows workflow (Windows.yml = .github/workflows/windows.yml): builds aft
   assert.match(w, /build-info\.json/); assert.match(w, /Liquid-Dark-Setup-\$BUILD\.exe/); assert.match(w, /sha256sum/);
   assert.match(w, /\^Liquid-Dark-Setup-\[0-9\]\{10\}\\\.exe\(\\\.sha256\)\?\$/, 'old installers are cleaned up by an exact pattern');
   assert.doesNotMatch(w.replace(/^\s*#.*$/gm, ''), /\.apk|release edit|KEYSTORE|secrets\./i, 'never touches the APK, the notes or the signing key');
-  assert.equal(rd('.github/workflows/android.yml').match(/^name: (.+)$/m)[1].trim(), 'Liquid Dark build', 'the workflow_run name matches the Android workflow');
+  // v406: the Android recipe is andriod.yml on the owner's GitHub (any of WF_NAMES), never only android.yml: reading android.yml by name failed the build there
+  const AWF = wfFile(ROOT);
+  if (fs.existsSync(AWF)) assert.equal(fs.readFileSync(AWF, 'utf8').match(/^name: (.+)$/m)[1].trim(), 'Liquid Dark build', 'the workflow_run name matches the Android workflow');
+  assert.match(w, /workflows: \[\s*["']?Liquid Dark build["']?\s*\]/, 'Windows.yml waits for the Android workflow by its name');
   // the release names the Windows app's own update check looks for
   const pkg = JSON.parse(rd('desktop/package.json'));
   assert.ok(pkg.build.files.includes('build-info.json') && pkg.build.files.includes('build/*.png'));
