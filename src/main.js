@@ -5,14 +5,11 @@ import { applyA11y, rowLabel } from './a11y.js';
 import { logLine, buildReport, copyText } from './log.js';
 import './styles/tokens.css';
 import './styles/app.css';
-import './styles/wrapped.css';   // v385: Liquid Dark Wrapped
-import './styles/desktop.css';   // Windows app (desktop/): the desktop layout, only under html[data-desk="1"] in a wide window
 import { TIME_STYLES, cleanTimeStyle, timeTexts } from './timestyle.js';
 import { setTagEdits, rebuildLibrary, rawOf } from './data.js';
 import { fxFor, cleanXfSec, cleanRgMode, cleanRgPre, cleanRate, SMART, smartList, monthCounts, favArtists, cleanQueues, saveQueue, autoQueueName, cleanTagEdits, cleanTagEdit, TAG_KEYS, rowsFrom, buildLrc, nudge, lrcStamp, cleanMyLyrics, splitLrc, joinLrc, shiftWords, plainOf, parseClock, NP_BTNS, NP_FLAGS, cleanNpUi, npButtons, npMove, npToggle, SPEEDS } from './extras.js';
 import { albums, tracks, artists, widgetArtists, artistInfo, snapshotArtists, learnArtists, trackArtists, genres, playlists, byAlbum, albumTracks, mmss, quality, setLibrary, genreTracks, genreAlbums, artistTracks, folderEntries, recentAlbums, setPlaylists, plTracks, plPositions, savablePlaylists, unesc, setSmartArtists, smartArtists, artistVariants, artistName } from './data.js';
 import { Native, on, store } from './native.js';
-if (Native.isDesktop) document.documentElement.dataset.desk = '1';   // the Windows app: desktop layout (src/styles/desktop.css) + Settings > Windows
 import { restoreSession } from './session.js';
 import { I } from './icons.js';
 import { glide } from './glidebar.js';
@@ -23,8 +20,8 @@ import * as MB from './mediabackup.js';   // v325: pictures & videos backup
 import { keyOfName } from './picmirror.js';
 import { useMirror, mirrorPut, mirrorGet, mirrorHas, mirrorDel, mirrorKeys, mirrorUrlSync, mirrorSyncKeys, mirrorForget, mirrorSync, mirrorPathSync, mirrorTombed, mirrorUntomb } from './picmirror.js';
 import { isPicFile, picType, describe as picDescribe, newPicId, isGif, fmtSize, idbBackend } from './plpics.js';
-import { parseLrc, currentIndex, fillWords, voiceLine, voiceEnv } from './lrc.js';
-import { isPicFile as isBgFile, cleanDim, cleanFit, bgVars, bgSizeFor, idbBackend as bgBackend, BG_DIM_MIN, BG_DIM_MAX } from './bgmedia.js';   // v134: your own picture / GIF as the app background
+import { parseLrc, currentIndex, fillWords } from './lrc.js';
+import { isPicFile as isBgFile, cleanDim, cleanFit, bgVars, idbBackend as bgBackend, BG_DIM_MIN, BG_DIM_MAX } from './bgmedia.js';   // v134: your own picture / GIF as the app background
 import { buildSongInfo } from './songinfo.js';
 import { buildExport, exportText, freeName, norm, nameKey } from './plexport.js';
 import * as PX from './plforeign.js';   // playlists from / to other apps (M3U8, XSPF, CSV, Spotify ...)
@@ -40,7 +37,6 @@ import { emptyLoop, tapLoop, jumpTo, loopState, markPct } from './abloop.js';
 import { SORT_OPTS, cleanSort, cleanSortSet, sortLabel, isLettered, sortTracks, sortAlbums, sortArtists, groupLetters, letterOf } from './sortlist.js';
 import pkg from '../package.json';
 import { addRecent, cleanRecent } from './recent.js';
-import { recommendAlbums } from './albumreco.js';   // v405h: Recommended Albums on Home
 import { greetingFor, pickK } from './greeting.js';
 import { SECTIONS, COUNTS, PERIODS, QUICK, MAX_PINS, findPlaylist, findAlbum, findItem, withNames, cleanHome, moveSection, periodOf, pinKey, hiddenFor, isHiddenFor, setTod, toggleSectionFor, addPin, removePin, renameSection, renameQuick, toggleQuick, moveQuick, addCustom, addCustomItem, removeCustomItem, moveCustomItem } from './homecfg.js';
 import { initLens } from './lens.js';
@@ -145,13 +141,12 @@ import { artistKey } from './artistnames.js';
 import { morphHtml } from './morph.js';
 import { STATS_FILE, cleanStats, bump, mergePlays, recentList, topList, makeCounter } from './stats.js';
 import { IDKEYS_FILE, cleanKeys, relinkIds } from './idrelink.js';
-import { findMissing, missingAlbums, acSuggest, whyText } from './artistcheck.js';
 
 const APP_VERSION = pkg.version;
 const APP_BUILD = String(pkg.version).split('.')[1] || pkg.version;   // 0.210.0 -> 210, the number the README, UPDATES and the workflow use
 /* ---------- settings (persisted) ---------- */
 const TAB_MIN = 40, TAB_MAX = 220, NPC_MIN = 40, NPC_MAX = 100;
-const DEF = { contrast: false, motion: false, refract: true, albumInfo: true, bigCovers: false, redHover: true, anim: {}, tabs: { home: true, albums: true, library: true, search: true, settings: false }, tabOrder: ['home', 'albums', 'library', 'search', 'settings'], barSplit: { style: 'cell', stretch: 100, speed: 100, hide: 8, playHide: 0 }, lyWordFade: true, lyWordSpeed: 100, gearHide: 0, lyHead: true, lyHeadArt: 'custom', artShow: 'all', scanShow: 'all', xfOn: false, xfSec: 6, rgMode: 'off', rgPre: 0, spdOn: false, speed: 1, pitch: 1, skipSil: false, smartPl: true, savedQ: true, tagEdit: true, lyTimer: true, autoOn: true, castOn: true, npUi: null, holdPics: true, albNum: 'tag', albCount: true, lyQuick: 'ask', lyricApple: false, lyricSize: 'Medium', userName: '', npCover: 0, npImmersive: false, npTapOrig: true, home: null, tabSize: 'Medium', lyricStyle: 'classic', lyricBlur: false, lyricPal: false, timeStyle: 'left', bgDim: 40, bgFit: 'fill', lyAnim: {}, coverLyrics: true, autoplay: true, autoCheck: true, smartArtists: true, artCheck: true, lyPerfect: true, sort: {}, recent: [] };
+const DEF = { contrast: false, motion: false, refract: true, albumInfo: true, bigCovers: false, redHover: true, anim: {}, tabs: { home: true, albums: true, library: true, search: true, settings: false }, tabOrder: ['home', 'albums', 'library', 'search', 'settings'], barSplit: { style: 'cell', stretch: 100, speed: 100, hide: 8, playHide: 0 }, lyWordFade: true, lyWordSpeed: 100, gearHide: 0, lyHead: true, lyHeadArt: 'custom', artShow: 'all', scanShow: 'all', xfOn: false, xfSec: 6, rgMode: 'off', rgPre: 0, spdOn: false, speed: 1, pitch: 1, skipSil: false, smartPl: true, savedQ: true, tagEdit: true, lyTimer: true, autoOn: true, castOn: true, npUi: null, holdPics: true, albNum: 'tag', albCount: true, lyQuick: 'ask', lyricApple: false, lyricSize: 'Medium', userName: '', npCover: 0, npImmersive: false, npTapOrig: true, home: null, tabSize: 'Medium', lyricStyle: 'classic', lyricBlur: false, lyricPal: false, timeStyle: 'left', bgDim: 40, bgFit: 'fill', lyAnim: {}, coverLyrics: true, autoplay: true, autoCheck: true, smartArtists: true, sort: {}, recent: [] };
 const SHOW_OPTS = ['all', 'original', 'custom'];   // v309 (owner): Rescan art / Rescan library show all pictures, only the original covers, or only your own pictures / GIFs
 let set = { ...DEF };
 try { set = { ...DEF, ...JSON.parse(localStorage.getItem('lf.settings') || '{}') }; } catch {}
@@ -175,12 +170,9 @@ function gearArm() {
 /* v324 (owner): the extra features. Listening switches start OFF (they change the sound), the rest start ON; every one can be turned off in Settings. */
 function cleanExtras() {
   set.xfSec = cleanXfSec(set.xfSec); set.rgMode = cleanRgMode(set.rgMode); set.rgPre = cleanRgPre(set.rgPre); set.speed = cleanRate(set.speed); set.pitch = cleanRate(set.pitch);
-  ['xfOn', 'spdOn', 'skipSil', 'coverWrite'].forEach(k => { set[k] = set[k] === true; });   /* v347: coverWrite off unless turned on (v379: no longer used: "Cover inside the file" is always offered, with its own confirmation) */
-  ['smartPl', 'savedQ', 'tagEdit', 'lyTimer', 'autoOn', 'castOn', 'coverIn', 'lyLand'].forEach(k => { set[k] = set[k] !== false; });
-  set.artCheck = set.artCheck !== false;   // v399: Artist Check button, on by default
-  set.lyPerfect = set.lyPerfect !== false;   // v402: Perfect sync for the word fade-in, on by default (Custom speed turns it off)   // v392: this used to sit inside the comment above (it never ran; everything reads these as on unless turned off, so nothing changes). coverIn = Settings > Library > Cover inside the files, lyLand = Settings > Lyrics > Landscape mode
+  ['xfOn', 'spdOn', 'skipSil', 'coverWrite'].forEach(k => { set[k] = set[k] === true; });   // v347: coverWrite off unless turned on ['smartPl', 'savedQ', 'tagEdit', 'lyTimer', 'autoOn', 'castOn'].forEach(k => { set[k] = set[k] !== false; });
   set.npUi = cleanNpUi(set.npUi);   // v325: Player screen buttons
-  set.holdPics = set.holdPics !== false; set.albCount = set.albCount !== false; set.lyQuick = set.lyQuick === 'lrc' || set.lyQuick === 'embed' ? 'file' : ['ask', 'file'].includes(set.lyQuick) ? set.lyQuick : 'ask';   /* v379: "Always in the app" is gone (no lyrics in the app): it becomes Ask every time */   /* v339: one choice for both kinds of lyrics */ set.albNum = ['tag', 'pos', 'off'].includes(set.albNum) ? set.albNum : 'tag';   // v332
+  set.holdPics = set.holdPics !== false; set.albCount = set.albCount !== false; set.lyQuick = set.lyQuick === 'lrc' || set.lyQuick === 'embed' ? 'file' : ['ask', 'file', 'app'].includes(set.lyQuick) ? set.lyQuick : 'ask';   /* v339: one choice for both kinds of lyrics */ set.albNum = ['tag', 'pos', 'off'].includes(set.albNum) ? set.albNum : 'tag';   // v332
 }
 let fxSent = '';
 function pushFx() {   // the phone's player gets the audio settings only when they changed
@@ -192,19 +184,18 @@ function applySettings(lazy) {
   if (set.home && hwnReady) { const nh = homeWithNames(set.home); if (nh !== set.home) set.home = nh; }   // v162: readable names for pins / custom songs (returns the same object when nothing is missing)
   setSmartArtists(set.smartArtists !== false);   // Settings > Smart artist grouping (rebuilds the artist index only when the switch changed)
   const h = document.documentElement;
-  h.dataset.contrast = set.contrast ? '1' : '0'; h.dataset.motion = (set.motion || osReduce()) ? 'reduce' : ''; h.dataset.refract = set.refract ? '1' : '0'; h.dataset.albuminfo = set.albumInfo === false ? '0' : '1'; h.dataset.bigcovers = set.bigCovers ? '1' : '0'; h.dataset.redhover = set.redHover === false ? '0' : '1'; h.dataset.artcheck = set.artCheck === false ? '0' : '1'; set.anim = setAnim(set.anim); { const gv = glassVars(set.anim); for (const k in gv) h.style.setProperty(k, gv[k]); }   // v208: every liquid-glass CSS value comes from glassVars (capped, see animcfg.js)   // v157: every CSS spring (sheets, pages, toast, Now Playing, rows, buttons) follows Bounciness + Spring speed too   // v148 fix: CSS wobble follows Button squash / Bounciness / Spring speed
+  h.dataset.contrast = set.contrast ? '1' : '0'; h.dataset.motion = (set.motion || osReduce()) ? 'reduce' : ''; h.dataset.refract = set.refract ? '1' : '0'; h.dataset.albuminfo = set.albumInfo === false ? '0' : '1'; h.dataset.bigcovers = set.bigCovers ? '1' : '0'; h.dataset.redhover = set.redHover === false ? '0' : '1'; set.anim = setAnim(set.anim); { const gv = glassVars(set.anim); for (const k in gv) h.style.setProperty(k, gv[k]); }   // v208: every liquid-glass CSS value comes from glassVars (capped, see animcfg.js)   // v157: every CSS spring (sheets, pages, toast, Now Playing, rows, buttons) follows Bounciness + Spring speed too   // v148 fix: CSS wobble follows Button squash / Bounciness / Spring speed
   { const k = set.tabPct / 100; h.style.setProperty('--tabk', k.toFixed(3)); h.style.setProperty('--tabbar-h', Math.round(78 * k) + 'px'); }   // v108: glass bar size (older name: tab bar) is a free slider (40% to 220%, or type any number; 100% = the old Medium)
   h.dataset.homecard = set.home.card;
   h.dataset.immersive = set.npImmersive ? '1' : '0';   // v148+: Now Playing with the album cover filling the whole screen
   h.dataset.npcover = set.npCover > 0 ? '1' : '0'; h.style.setProperty('--npk', ((set.npCover > 0 ? set.npCover : 100) / 100).toFixed(2));   // v119: Now Playing cover size
   { const lv = lyaVars(set.lyAnim); for (const k in lv) h.style.setProperty(k, lv[k]); h.dataset.lyblur = cleanLya(set.lyAnim).blur > 0 ? '1' : '0'; }   // v119: Lyrics animation
-  { const bv = bgVars(set.bgDim, set.bgFit); for (const k in bv) h.style.setProperty(k, bv[k]); h.dataset.bgfit = cleanFit(set.bgFit); bgFitApply(); }   // v134: background picture dim + fit (v404: Smart fit)
+  { const bv = bgVars(set.bgDim, set.bgFit); for (const k in bv) h.style.setProperty(k, bv[k]); h.dataset.bgfit = cleanFit(set.bgFit); }   // v134: background picture dim + fit
   h.dataset.lyblur = set.lyricStyle === 'cover' && set.lyricBlur === true ? '1' : '0';   // Cover blur = style 'cover' + this flag (data-lyrstyle keeps only classic / cover)
   h.dataset.lyapple = set.lyricStyle === 'cover' && set.lyricApple === true && set.lyricBlur !== true && !set.lyricBg ? '1' : '0';   // v294: Apple gradient
   h.dataset.lypal = set.lyricStyle === 'cover' && set.lyricApple !== true && set.lyricPal === true && set.lyricBlur !== true && !set.lyricBg ? '1' : '0';
   h.dataset.lyink = ['white', 'black'].includes(set.lyricInk) ? set.lyricInk : 'auto';   // v278: lyrics text colour, any background style
-  h.dataset.lywf = set.lyWordFade === false ? '0' : '1';
-  h.dataset.lyland = set.lyLand === false ? '0' : '1';   // v392: Settings > Lyrics > Landscape mode (on by default): sideways = cover, song and buttons on the left, the lyrics on the right   // v286: Apple Music style word fade-in (Settings > Lyrics animation), on by default
+  h.dataset.lywf = set.lyWordFade === false ? '0' : '1';   // v286: Apple Music style word fade-in (Settings > Lyrics animation), on by default
   h.dataset.lybg = set.lyricStyle === 'cover' && set.lyricBlur !== true && set.lyricBg ? set.lyricBg : '';   // v277: 'home' = the Home background picture / GIF (or black); a Canvas shows instead when the song has one (v285: the 'custom' style was removed)   // Cover colour palette = style 'cover' + this flag
   h.dataset.lyrstyle = set.lyricStyle;   // v92: 'cover' = white lyrics on the album's colour
   h.style.setProperty('--lyric-size', cleanLyPx(set.lyricPx, set.lyricSize) + 'px');   // v148: free size in px (default Medium = 23)
@@ -212,7 +203,6 @@ function applySettings(lazy) {
 }
 set.lyAnim = cleanLya(set.lyAnim);
 set.bgDim = cleanDim(set.bgDim); set.bgFit = cleanFit(set.bgFit);
-try { if (localStorage.getItem('lf-bgfit-v404') !== '1') { if (set.bgFit === 'fill') set.bgFit = 'smart'; localStorage.setItem('lf-bgfit-v404', '1'); } } catch { }   // v404: the old default (Fill screen) becomes Smart fit once
 if (!['classic', 'cover'].includes(set.lyricStyle)) set.lyricStyle = DEF.lyricStyle;
 delete set.lyricMix; set.lyricBlur = set.lyricStyle === 'cover' && set.lyricBlur === true; set.lyricPal = set.lyricStyle === 'cover' && !set.lyricBlur; set.lyricBg = set.lyricStyle === 'cover' && !set.lyricBlur && ['home', 'pic'].includes(set.lyricBg) ? set.lyricBg : ''; if (set.lyricBg) set.lyricPal = false; set.lyricInk = ['white', 'black'].includes(set.lyricInk) ? set.lyricInk : 'auto';   /* v278: lyrics text colour (auto = the style's own: red on classic, white on the others) */ /* v277 + v285: styles = classic, palette, blur, Home screen background (style 'cover' + lyricBg 'home') */   // 3 styles: classic, Cover colour palette, Cover blur. A saved plain 'cover' or the removed Cover colour mix becomes the palette
 set.lyWordSpeed = Math.max(50, Math.min(200, Math.round(+set.lyWordSpeed) || 100));   // v299
@@ -341,115 +331,6 @@ let gpFor = '';
 const trackAlbum = t => byAlbum(t.albumId) || NOALBUM;
 const snap = {};   // B2: the list a Recently / Most Played screen was BUILT from (data-i points into it)
 const closeNP = () => $('#np').classList.remove('open');
-/* v401 (owner picked 1, 2, 3 and 6 in the Album Transition Picker: "remove the annoying snapping and opening to the right side, and the double showing,
-   double animation"). Settings > Now Playing > Going to the album:
-   - cover (default) Shared cover: the big cover shrinks and flies to its place on the album page while the player fades and the page fades in (0.38 s).
-   - fold  Fold into cover: the whole player shrinks into the album cover (scaled and clipped to the cover), the page appears around it (0.40 s).
-   - blur  Soft blur: the player blurs and fades out while the album page sharpens in (0.30 s).
-   - depth Depth zoom: the player sinks back and fades while the album page comes forward (0.32 s).
-   Why v397 slid in from the right AFTER its animation (the "double animation"): the page's own slide-in was only switched off WHILE the animation ran
-   (html.npgo); taking the switch away afterwards restarted it. Now the page is drawn "still" from its first frame (the same flag as an in-place redraw),
-   so its slide-in never starts, and nothing is put back that could start it. The player is hidden at once at the end (no slide-down), and every animation
-   ends exactly where the real page and cover are, so nothing jumps when it is cleaned up (no snapping).
-   Web Animations on transform / opacity (plus filter for Soft blur, clip-path for Fold), cancelled at the end. Reduce Motion: a 0.16 s fade.
-   Shared cover and Fold need the album cover on the page (an artist page, or a video cover for Shared cover, use Depth zoom).
-   v403 (owner's round-2 picks: 1, 3, 4, 5) adds:
-   - spring  Spring cover: Shared cover with a real spring (settles with a soft overshoot), then the page's parts flow in under it (about 0.5 s).
-   - cascade Cascade: the player fades; the album page builds itself top to bottom: cover, title, buttons, then each song (about 0.5 s).
-   - ripple  Liquid ripple: the album page spreads out of the cover like liquid, with a soft feathered edge (0.52 s).
-   - through Through the cover: you dive into the cover; the album page opens out of its own cover (0.42 s).
-   Every animation ends exactly at the page's real place, and the cleanup waits for the last one (cascade rows included). */
-const NP_GO = { cover: 'Shared cover', fold: 'Fold into cover', blur: 'Soft blur', depth: 'Depth zoom', spring: 'Spring cover', cascade: 'Cascade', ripple: 'Liquid ripple', through: 'Through the cover' };
-/* a real spring (mass 1), sampled into a CSS linear() easing; older WebViews get a cubic-bezier with a small overshoot */
-const npSpring = (z, w, fb) => { try { const wd = w * Math.sqrt(1 - z * z), pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * .55, x = 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t)); pts.push(+x.toFixed(4)); } pts[40] = 1; const e = `linear(${pts.join(',')})`; return window.CSS && CSS.supports('transition-timing-function', e) ? e : fb; } catch { return fb; } };
-let NP_SPR = null, NP_SPR_SOFT = null;
-const npSprings = () => { if (!NP_SPR) { NP_SPR = npSpring(.68, 13, 'cubic-bezier(.2,.9,.25,1.08)'); NP_SPR_SOFT = npSpring(.82, 12, 'cubic-bezier(.2,.8,.2,1)'); } };
-const NP_GO_OLD = { zoom: 'depth', glide: 'cover', slide: 'cover' };   // choices saved by v397
-const npGoMode = () => NP_GO[set.npGo] ? set.npGo : NP_GO_OLD[set.npGo] || 'cover';
-let npGoEnd = null;
-function goFromNP(page, id) {
-  if (npGoEnd) npGoEnd();   // a second tap while one runs: finish that one first
-  const np = $('#np'), html = document.documentElement;
-  if (!np || !np.classList.contains('open')) { closeNP(); push(page, id); return; }
-  const reduced = html.dataset.motion === 'reduce' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  let mode = reduced ? 'fade' : npGoMode();
-  const from = np.querySelector('.art .cover'), r0 = from && from.getBoundingClientRect();
-  html.classList.add('npgo');   // the player must not slide down meanwhile
-  push(page, id);
-  const scr = $('#sub .screen'); if (scr) scr.classList.add('still');   // never its own slide-in: no second animation, nothing from the right
-  let target = null, r1 = null;
-  if (mode === 'cover' || mode === 'fold' || mode === 'spring') {
-    target = scr && (scr.querySelector('.detail-art .cover') || scr.querySelector('.detail-art')); r1 = target && target.getBoundingClientRect();
-    if (page !== 'album' || !r0 || !r0.width || !r1 || !r1.width || (mode !== 'fold' && from.querySelector('video, canvas'))) { mode = mode === 'spring' ? 'cascade' : 'depth'; target = null; }
-  }
-  npSprings();
-  const anims = [], EZ = 'cubic-bezier(.2,.8,.2,1)'; let last = 160;   // last = when the last animation ends (ms)
-  const A = (el, kf, ms, delay = 0, easing = EZ) => { if (!el || !el.animate) return; try { anims.push(el.animate(kf, { duration: ms, delay, easing, fill: 'both' })); last = Math.max(last, delay + ms); } catch { } };
-  let fly = null, tm = 0, done = false, raf = 0;
-  const pageArt = scr && scr.querySelector('.detail-art');
-  const flowIn = (from0, step, dy, ms) => { if (!scr) return; let k = 0; scr.querySelectorAll('.detail-t, .actions > *, .songwrap, .row, h2.sec').forEach(el => { if (k >= 14 || (pageArt && pageArt.contains(el))) return; const r = el.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; A(el, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'translateY(0)' }], ms, from0 + k * step, NP_SPR_SOFT); k++; }); };
-  if (mode === 'cover') {
-    fly = from.cloneNode(true); fly.classList.add('npgo-fly'); fly.removeAttribute('id');
-    Object.assign(fly.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', height: r0.height + 'px', margin: '0', zIndex: 80, transformOrigin: '0 0', pointerEvents: 'none' });
-    document.body.appendChild(fly); target.style.opacity = '0'; from.style.visibility = 'hidden';
-    const k = r1.width / r0.width;
-    A(fly, [{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: `translate3d(${r1.left - r0.left}px,${r1.top - r0.top}px,0) scale(${k})` }], 380, 0, 'cubic-bezier(.25,.85,.25,1)');
-    A(np, [{ opacity: 1 }, { opacity: 0 }], 190, 0, 'ease-out');
-    A(scr, [{ opacity: 0 }, { opacity: 1 }], 240, 110, 'ease-out');
-  } else if (mode === 'fold') {
-    const rn = np.getBoundingClientRect(), k = r1.width / r0.width, x0 = r0.left - rn.left, y0 = r0.top - rn.top;
-    const tx = r1.left - rn.left - x0 * k, ty = r1.top - rn.top - y0 * k, rad = (parseFloat(getComputedStyle(target).borderTopLeftRadius) || 12) / k;
-    const clip = `inset(${y0}px ${rn.width - x0 - r0.width}px ${rn.height - y0 - r0.height}px ${x0}px round ${rad}px)`, to = `translate3d(${tx}px,${ty}px,0) scale(${k})`;
-    np.style.transformOrigin = '0 0';
-    A(np, [{ transform: 'translate3d(0,0,0) scale(1)', clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }, { transform: to, clipPath: clip, opacity: 1, offset: .9 }, { transform: to, clipPath: clip, opacity: 0 }], 400, 0, 'cubic-bezier(.3,.75,.25,1)');
-    A(scr, [{ opacity: 0 }, { opacity: 1 }], 260, 120, 'ease-out');
-  } else if (mode === 'blur') {
-    A(np, [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(12px)' }], 300, 0, 'ease-out');
-    A(scr, [{ opacity: 0, filter: 'blur(12px)' }, { opacity: 1, filter: 'blur(0px)' }], 300, 0, 'ease-out');
-  } else if (mode === 'depth') {
-    A(np, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.88)' }], 300, 0, 'ease-out');
-    A(scr, [{ opacity: 0, transform: 'scale(1.08)' }, { opacity: 1, transform: 'scale(1)' }], 320, 20);
-  } else if (mode === 'spring') {
-    fly = from.cloneNode(true); fly.classList.add('npgo-fly'); fly.removeAttribute('id');
-    Object.assign(fly.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', height: r0.height + 'px', margin: '0', zIndex: 80, transformOrigin: '0 0', pointerEvents: 'none' });
-    document.body.appendChild(fly); target.style.opacity = '0'; from.style.visibility = 'hidden';
-    const k = r1.width / r0.width;
-    A(fly, [{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: `translate3d(${r1.left - r0.left}px,${r1.top - r0.top}px,0) scale(${k})` }], 520, 0, NP_SPR);
-    A(np, [{ opacity: 1 }, { opacity: 0 }], 200, 0, 'ease-out');
-    A(scr, [{ opacity: 0 }, { opacity: 1 }], 160, 60, 'ease-out'); flowIn(140, 30, 18, 440);
-  } else if (mode === 'cascade') {
-    A(np, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.97)' }], 200, 0, 'ease-out');
-    if (pageArt) A(pageArt, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)' }], 420, 0, NP_SPR_SOFT);
-    flowIn(30, 34, 18, 420);
-  } else if (mode === 'ripple') {
-    // the player opens up from its cover like liquid spreading: a growing hole with a soft edge, the album page underneath
-    const cx = r0 && r0.width ? r0.left + r0.width / 2 : innerWidth / 2, cy = r0 && r0.width ? r0.top + r0.height / 2 : innerHeight / 3, D = 520, t0 = performance.now();
-    const far = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 120;
-    const paint = R => { const F = 70 + 40 * (1 - R / far), m = `radial-gradient(circle at ${cx}px ${cy}px, transparent ${Math.max(0, R - F)}px, #000 ${R}px)`; np.style.webkitMaskImage = m; np.style.maskImage = m; };
-    paint(0); last = Math.max(last, D);
-    const step = now => { const t = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - t, 3); paint(e * far); if (t < 1 && !done) raf = requestAnimationFrame(step); };
-    raf = requestAnimationFrame(step);
-  } else if (mode === 'through') {
-    const cx = r0 && r0.width ? r0.left + r0.width / 2 : innerWidth / 2, cy = r0 && r0.width ? r0.top + r0.height / 2 : innerHeight / 3;
-    const pr = pageArt ? pageArt.getBoundingClientRect() : null, sr = scr ? scr.getBoundingClientRect() : { left: 0, top: 0 };
-    np.style.transformOrigin = `${cx}px ${cy}px`;
-    if (scr) scr.style.transformOrigin = pr && pr.width ? `${pr.left - sr.left + pr.width / 2}px ${pr.top - sr.top + pr.height / 2}px` : '50% 30%';
-    A(np, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], 360, 0, 'cubic-bezier(.5,0,.75,.4)');
-    A(scr, [{ transform: 'scale(.55)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 380, 110, NP_SPR_SOFT);
-  } else {
-    A(np, [{ opacity: 1 }, { opacity: 0 }], 160, 0, 'linear');
-    A(scr, [{ opacity: 0 }, { opacity: 1 }], 160, 0, 'linear');
-  }
-  const end = () => {
-    if (done) return; done = true; npGoEnd = null; clearTimeout(tm);
-    np.classList.remove('open'); void np.offsetWidth;   // gone at once: no slide-down after it
-    anims.forEach(a => { try { a.cancel(); } catch { } });   // every animation ended where the real page is: nothing moves when they go
-    cancelAnimationFrame(raf); np.style.transformOrigin = ''; np.style.webkitMaskImage = ''; np.style.maskImage = ''; if (scr) scr.style.transformOrigin = '';
-    if (from) from.style.visibility = ''; if (target) target.style.opacity = ''; if (fly) fly.remove();
-    requestAnimationFrame(() => html.classList.remove('npgo'));
-  };
-  npGoEnd = end; tm = setTimeout(end, last + 40);
-}
 const scroller = () => $('#sub .screen');
 const E = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));   // dataset values arrive decoded: escape again to match the stored (escaped) names
 const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -478,7 +359,6 @@ const listOf = key => {
   if (key === 'newmix') return snap.newmix || [];
   if (key === 'recent') return snap.recent || recentList(stats, tracks);
   if (key === 'top') return snap.top || topList(stats, tracks);
-  if (key === 'acheck') return snap.acheck || [];   // v399: Artist Check's left-out songs
   if (key.startsWith('smart:')) { const [, k, arg] = key.split(':'); if (k === 'month') monthLoad(); return smartList(k, tracks.map(t => Object.assign(t, { artistKey: artistKeyOf(t) })), stats, favs, Date.now(), arg, monthMap); }   // v324
   if (key.startsWith('sq:')) { const q = savedQueues().find(x => x.id === key.slice(3)); return q ? q.ids.map(id => tracks.find(t => t.id === id)).filter(Boolean) : []; }
   const c = key.indexOf(':'), k = key.slice(0, c), id = key.slice(c + 1);   // split on the FIRST colon only (names can contain ':')
@@ -576,7 +456,7 @@ function ppOpen(pid, i) {
 const ppClose = () => { ppView = null; const v = $('#ppv'); if (v) v.remove(); };
 
 const loadingBox = () => '<div class="libload" role="status" aria-live="polite"><span class="libdots" aria-hidden="true"><i></i><i></i><i></i></span><span>Loading your music…</span></div>';
-const emptyBox = () => Native.isNative && !tracks.length && libLoading ? loadingBox() : Native.isNative && !tracks.length ? `<div class="empty">No music yet. Pick the folder that holds your music (FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV).</div><div class="actions"><button data-act="pickfolder">${I.folder}Choose music folder</button></div>` : '';
+const emptyBox = () => Native.isNative && !tracks.length && libLoading ? loadingBox() : Native.isNative && !tracks.length ? `<div class="empty">No music yet. Pick the folder that holds your music (FLAC, MP3, AAC).</div><div class="actions"><button data-act="pickfolder">${I.folder}Choose music folder</button></div>` : '';
 
 /* ---------- T23: sorting + A-Z index (rules in src/sortlist.js) ---------- */
 const sortedSongs = () => sortTracks(tracks, set.sort.songs, trackAlbum);
@@ -667,7 +547,6 @@ const screens = {
     const played = new Set(Object.keys(stats));
     const fresh = dayShuffle(albums.filter(a => { const ts = albumTracks(a.id); return ts.length && !ts.some(t => played.has(t.id)); }), 3).slice(0, 30);
     snap.fresh = fresh.map(a => a.id); snap.added = recentAlbums(30).map(a => a.id);
-    const recAl = recommendAlbums({ albums, tracksOf: albumTracks, stats, isFav: id => isFav(favs, id), artistsOf: trackArtists, rng: dayRng(6) }); snap.dailyalb = recAl.map(a => a.id);   // v405h
     /* v119: Apple Music style rows made from your own library: Heavy Rotation (albums played in the last 2 weeks), Favorites Mix, New Music Mix */
     const cut14 = Date.now() - 14 * 864e5, heavyList = []; for (const al of albums) { let n = 0; for (const t of albumTracks(al.id)) { const st = stats[t.id]; if (st && st.last >= cut14) n += st.plays; } if (n) heavyList.push([al, n]); }
     snap.favmix = dayShuffle(fv, 4).slice(0, 25); snap.newmix = dayShuffle(recentAlbums(12).flatMap(al => albumTracks(al.id)), 5).slice(0, 25);
@@ -681,7 +560,6 @@ const screens = {
       playlists: plRow,
       lstats: banHtml() + (lsx ? lsx.homeSection() : ''),
       daily: sec(T('daily', 'Recommended Today'), sc(dy, 'daily'), 'mix:daily'),
-      dailyalb: sec(T('dailyalb', 'Recommended Albums'), recAl.slice(0, N).map(a => albumCard(a)).join(''), 'alb:dailyalb'),
       heavy: heavyList.length ? sec(T('heavy', 'Heavy Rotation'), (snap.heavy = heavyList.sort((x, y) => y[1] - x[1]).map(x => x[0].id), heavyList).slice(0, N).map(x => albumCard(x[0])).join(''), 'alb:heavy') : '',
       favmix: snap.favmix.length ? sec(T('favmix', 'Favorites Mix'), sc(snap.favmix, 'favmix'), 'mix:favmix') : '',
       newmix: snap.newmix.length ? sec(T('newmix', 'New Music Mix'), sc(snap.newmix, 'newmix'), 'mix:newmix') : '',
@@ -728,17 +606,13 @@ const screens = {
     <h2 class="sec">Recently Added</h2><div class="hscroll">${recentAlbums(10).map(a => albumCard(a)).join('')}</div>`,
   search: () => `${header()}<h1 class="large">Search</h1>
     <label class="searchpill">${I.search}<input id="q" aria-label="Search" placeholder="Artists, Songs, Lyrics and more" autocomplete="off"></label>
-    <button class="chip accheck" data-act="artcheck" aria-label="Artist Check: find songs missing from an artist's page">${I.artist}<span>Artist Check</span></button>
     <div id="results"></div>`,
 };
 /* Lyrics can be very long now (no limit), so the decoded + lower-cased copy is made ONCE per song (not on every keystroke) and kept in a WeakMap
    (the track objects themselves stay clean, they are saved to disk). Re-made automatically if the song's lyric text changes. */
 const lyCache = new WeakMap();
-/* v381 (owner: "some songs are not found though I typed the right lyrics"): lyrics are matched loosely: case, accents, curly / straight quotes, apostrophes
-   ("dont" finds "don't"), punctuation and line breaks do not matter. norm = the lyrics in that form; the query is put in the same form (lyNorm). */
-const lyNorm = x => String(x || '').toLowerCase().normalize('NFD').replace(/\p{M}+/gu, '').replace(/['’‘`´ʼ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const lyOf = t => { const s = t.lyric || ''; let c = lyCache.get(t); if (!c || c.s !== s) { const dec = unesc(s); c = { s, dec, low: dec.toLowerCase(), norm: ' ' + lyNorm(dec) + ' ' }; lyCache.set(t, c); } return c; };
-function snip(t, q) { const { dec: s, low } = lyOf(t); let i = low.indexOf(q); if (i < 0) { const w = lyNorm(q).split(' ').find(x => x.length > 1) || ''; i = w ? low.search(new RegExp(w.split('').map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join("['’‘`´ʼ]?"))) : 0; } i = Math.max(0, i); if (i > 0 && low.length !== s.length) { let n = 0, k = 0; for (; k < s.length && n < i; k++) n += s[k].toLowerCase().length; i = k; } const a = Math.max(0, i - 30); return E((a ? '…' : '') + s.slice(a, a + 120) + (a + 120 < s.length ? '…' : '')); }   // B5: cut the DECODED text, escape afterwards; BUG #8: toLowerCase can change the length (U+0130), so the index found in `low` is mapped back into the decoded text
+const lyOf = t => { const s = t.lyric || ''; let c = lyCache.get(t); if (!c || c.s !== s) { const dec = unesc(s); c = { s, dec, low: dec.toLowerCase() }; lyCache.set(t, c); } return c; };
+function snip(t, q) { const { dec: s, low } = lyOf(t); let i = Math.max(0, low.indexOf(q)); if (i > 0 && low.length !== s.length) { let n = 0, k = 0; for (; k < s.length && n < i; k++) n += s[k].toLowerCase().length; i = k; } const a = Math.max(0, i - 30); return E((a ? '…' : '') + s.slice(a, a + 120) + (a + 120 < s.length ? '…' : '')); }   // B5: cut the DECODED text, escape afterwards; BUG #8: toLowerCase can change the length (U+0130), so the index found in `low` is mapped back into the decoded text
 /* Search shows EVERY match. A long list is drawn in slices (one per frame) so a one-letter search never freezes the screen; a newer search cancels the old slices. */
 let resTok = 0;
 const RES_SLICE = 120;
@@ -748,7 +622,7 @@ function results() {
   const tok = ++resTok;   // a newer search cancels the slices of an older one
   if (!q) { const rc = set.recent; el.innerHTML = (rc.length ? `<div class="sechead"><h2 class="sec">Recent Searches</h2><button class="chip" data-act="recent-clear">Clear</button></div>${rc.map(x => `<button class="row" data-act="recent-q" data-q="${E(x)}"><span class="ic">${I.search}</span><span class="lbl" style="font-size:1.0625rem">${E(x)}</span></button>`).join('')}` : '') + `<h2 class="sec">Browse Library</h2><div class="genre-grid">${genres.map(g => `<button class="gtile${gpUrls[g.n] ? ' hasp' : ''}" style="--gc:var(${g.c})${gpUrls[g.n] ? `;--gpic:url('${gpUrls[g.n]}')` : ''}" data-act="genre" data-id="${g.n}">${g.n}<small>${pl(g.count, 'song')}</small></button>`).join('')}</div>`; return; }
   const A = artists.filter(a => has(a, q)), L = albums.filter(a => has(a.title + ' ' + a.artist, q)), PL = playlists.filter(p => has(p.name, q)), GN = genres.filter(g => has(g.n, q));
-  const nq = lyNorm(q), S = [], Ly = []; tracks.forEach((t, i) => { if (has(t.title, q)) S.push([t, i]); if (t.lyric && (lyOf(t).low.includes(q) || (nq && lyOf(t).norm.includes(' ' + nq)))) Ly.push([t, i]); });   // v381: exact text, or the loose form (see lyNorm)   // B4: remember the index, no indexOf per result
+  const S = [], Ly = []; tracks.forEach((t, i) => { if (has(t.title, q)) S.push([t, i]); if (t.lyric && lyOf(t).low.includes(q)) Ly.push([t, i]); });   // B4: remember the index, no indexOf per result
   const secs = [];
   if (A.length) secs.push({ t: 'Artists', n: A.length, row: i => `<button class="row grow" data-act="artist" data-id="${A[i]}">${artistCov(A[i], 'thumb')}<span class="lbl" style="font-size:1.0625rem">${A[i]}</span><span class="chev">${I.chev}</span></button>` });
   if (L.length) secs.push({ t: 'Albums', n: L.length, wrap: true, row: i => albumRow(L[i]) });
@@ -774,30 +648,12 @@ function results() {
   };
   step();
 }
-/* v399 Artist Check (Search > Artist Check; Settings > Artist Check button). acTyped = the text in the box, acName = the artist being checked (raw text). */
-let acTyped = '', acName = '';
-const acSugHtml = () => { const sg = acSuggest(acTyped, artists, unesc).filter(n => unesc(n) !== acName); return sg.map(n => `<button class="chip" data-act="ac-pick" data-n="${n}">${n}</button>`).join(''); };
-const acGet = t => ({ artist: unesc(t.trackArtist || '') });   // v400: only the Artist tag is looked at
-function acResHtml() {
-  if (!acName) { snap.acheck = []; return ''; }
-  const shown = artistName(E(acName)), n = shown || E(acName), on = shown ? artistTracks(n) : [], ids = new Set(on.map(t => t.id));
-  const miss = findMissing([acName, ...(shown ? artistVariants(n).map(unesc) : [])], tracks, acGet, ids);
-  snap.acheck = miss.map(m => m.t);
-  const head = `<div class="acsum"><b>${n}</b><span>${shown ? `${pl(on.length, 'song')} on their page` : 'Not an artist in your library yet'}${miss.length ? ` · <em>${miss.length} left out</em>` : ''}</span>${miss.length && shown ? `<span>With them it would be ${pl(on.length + miss.length, 'song')}.</span>` : ''}${shown ? `<button class="chip" data-act="artist" data-id="${n}">Open artist page</button>` : ''}</div>`;
-  if (!miss.length) return head + `<div class="empty">${shown ? `Nothing left out: every song that names ${n} is on their page.` : `No song names ${n}.`}</div>`;
-  const as = missingAlbums(miss).map(x => [byAlbum(x.albumId), x.n]).filter(x => x[0]);
-  return head + (smartArtists() ? '' : '<p class="acintro">Smart artist grouping is off, so songs credited to several artists are not split. Turn it on in Settings to count them.</p>')
-    + `<p class="acintro">To count a song, tap ⋯ › Edit tags and put the artist in the Artist tag, separated with “;” (for example “${n}; Other Artist”).</p>`
-    + (as.length ? `<h2 class="sec">Albums</h2>${albumList(as, ([a, k]) => albumRow(a, '', `${k} left out`))}` : '')
-    + `<h2 class="sec">Songs</h2>${miss.map((m, i) => `<div class="acitem">${songRow(m.t, 'acheck', i)}<p class="acwhy">${E(whyText(m.where))}</p></div>`).join('')}`;
-}
-const acRun = name => { acName = String(name || '').trim(); const r = $('#acres'), sg = $('#acsug'); if (r) r.innerHTML = acResHtml(); if (sg) sg.innerHTML = acSugHtml(); };
 const sub = {
   album: id => { const a = byAlbum(id) || NOALBUM, ts = albumTracks(id);
     return `${header({ back: 1 })}<div class="dwrap"><div class="dhero"><div class="detail-art">${cov(a)}</div>
     <div class="detail-t"><b>${a.title}</b><div class="a">${a.artist}</div><div class="m">${[a.genre, a.year, ts[0] ? quality(ts[0]) : ''].filter(Boolean).join(' · ')}</div></div>
     <div class="actions"><button data-act="playall" data-list="album:${id}">${I.play}Play</button><button data-act="shuffleall" data-list="album:${id}">${I.shuffle}Shuffle</button></div>
-    <div class="actions"><button data-act="alp-edit" data-id="${id}">Album picture or GIF</button>${coverOn() && ts.some(canEmbed) ? `<button data-act="alc-cover" data-id="${id}">Cover inside the files</button>` : ''}</div></div>
+    <div class="actions"><button data-act="alp-edit" data-id="${id}">Album picture or GIF</button>${set.coverWrite && ts.some(canEmbed) ? `<button data-act="alc-cover" data-id="${id}">Cover inside the files</button>` : ''}</div></div>
     <div class="dbody">${albumRows(ts, id)}</div></div>`; },   // v221: .dwrap / .dhero / .dbody are display:contents in portrait (nothing changes); sideways the picture, title and buttons sit in a left column and the songs scroll on the right
   playlists: () => `${header({ back: 1, right: 'plus' })}<h1 class="large">Playlists</h1>${playlists.length ? `<div class="grid">${playlists.map(p => { const ts = plTracks(p); return `<button class="card" data-act="playlist" data-id="${p.id}">${plArt(p, ts)}<span class="t blk">${p.name}</span><span class="s blk">${pl(ts.length, 'song')}</span></button>`; }).join('')}</div>` : '<div class="empty">No playlists yet. Tap + to create one.</div>'}${smartSection()}${savedQSection()}`,
   playlist: id => { const p = playlists.find(x => x.id === id); if (!p) return `${header({ back: 1 })}<div class="empty">Playlist not found.</div>`;
@@ -820,7 +676,7 @@ const sub = {
     ${lytBanner(t)}<div class="lyedundo"><button class="chip" data-act="lyt-undo" ${lytU.past.length ? '' : 'disabled'} aria-label="Undo the last change">↶ Undo</button><button class="chip" data-act="lyt-redo" ${lytU.future.length ? '' : 'disabled'} aria-label="Redo">↷ Redo</button></div>
     ${simple ? `<label class="lyedbox"><span>${escH(lyt.src)}</span><textarea id="lyedtext" data-lyted spellcheck="false" autocomplete="off" aria-label="Lyrics text">${E(lyt.text)}</textarea></label><div class="lyedtools2"><span class="lyedfind"><input id="lyedq" type="search" enterkeyhint="search" placeholder="Search" aria-label="Find in the lyrics" autocomplete="off"><button class="chip" data-act="lyt-find">Find</button></span><button class="chip" data-act="lyt-selall">Select all</button><button class="chip" data-act="lyt-copy">Copy</button><button class="chip" data-act="lyt-paste">Paste</button></div><p class="lyednote">Type, paste, add or delete anything. Lines that start with [mm:ss.xx] are timed; switch to <b>Synced</b> to time them while the song plays.</p>`
       : `<p class="lyednote">Tap ⏱ on a line the moment it starts (or the clock below for the chosen line). ▶ plays from that line.</p><div id="lytlist" class="lyedlist">${lyt.rows.map(lytRow).join('')}</div><button class="chip lyedaddend" data-act="lyt-addend">＋ Add line</button>`}
-    <div class="lyedmore"><button class="chip" data-act="lyt-discard">Undo all changes</button>${simple ? '' : '<button class="chip" data-act="lyt-restart">Clear all times</button>'}</div>${lytVersions(id)}
+    <div class="lyedmore"><button class="chip" data-act="lyt-discard">Undo all changes</button>${simple ? '' : '<button class="chip" data-act="lyt-restart">Clear all times</button>'}${myLy[id] ? '<button class="chip" data-act="lyt-remove">Use the song\'s own lyrics</button>' : ''}</div>${lytVersions(id)}
     <div class="lyedplay"><input type="range" id="lyedseek" data-lyseek min="0" max="${Math.max(1, dur)}" step="0.01" value="${Math.min(dur || 1, lytNow())}" aria-label="Song position"><div class="lyedctl"><button class="gbtn" data-act="lyt-pp" aria-label="Play or pause">${Native.state.playing ? I.pause : I.play}</button><button class="gbtn" data-act="lyt-seek" data-d="-5" aria-label="5 seconds back">−5</button><button class="gbtn" data-act="lyt-seek" data-d="5" aria-label="5 seconds forward">+5</button><button class="lyedclock" data-act="lyt-tap" aria-label="Time the chosen line now">⏱ <b id="lyedclock">${clockOf(lytNow())}</b></button></div></div>`; },
   favorites: () => { const ts = favSorted();
     return `${header({ back: 1 })}<h1 class="large">Favorites</h1><div class="detail-t" style="text-align:left"><div class="m">${pl(ts.length, 'song')}</div></div>
@@ -835,8 +691,8 @@ const sub = {
     const title = { daily: T('daily', 'Recommended Today'), favmix: T('favmix', 'Favorites Mix'), newmix: T('newmix', 'New Music Mix'), because: T('because', 'Because You Listen To ' + (a1 || '')), forgot: T('forgot', 'Forgotten Favorites') }[k] || 'Songs';   // v119: See All for every song row on Home
     return `${header({ back: 1 })}<h1 class="large">${title}</h1><div class="detail-t" style="text-align:left"><div class="m">${pl(ts.length, 'song')}</div></div>
     ${ts.length ? actions(k) + ts.map((t, i) => songRow(t, k, i)).join('') : '<div class="empty">Nothing here yet.</div>'}`; },
-  albHome: k => { const T = (key, d) => set.home.names[key] ? escH(set.home.names[key]) : d, ids = (k === 'heavy' ? snap.heavy : k === 'discover' ? snap.fresh : k === 'dailyalb' ? snap.dailyalb : snap.added) || [], as = ids.map(id => albums.find(a => a.id === id)).filter(Boolean);
-    const title = { heavy: T('heavy', 'Heavy Rotation'), discover: T('discover', 'Discover Albums'), dailyalb: T('dailyalb', 'Recommended Albums'), added: T('added', 'Recently Added') }[k] || 'Albums';
+  albHome: k => { const T = (key, d) => set.home.names[key] ? escH(set.home.names[key]) : d, ids = (k === 'heavy' ? snap.heavy : k === 'discover' ? snap.fresh : snap.added) || [], as = ids.map(id => albums.find(a => a.id === id)).filter(Boolean);
+    const title = { heavy: T('heavy', 'Heavy Rotation'), discover: T('discover', 'Discover Albums'), added: T('added', 'Recently Added') }[k] || 'Albums';
     return `${header({ back: 1 })}<h1 class="large">${title}</h1><div class="detail-t" style="text-align:left"><div class="m">${pl(as.length, 'album')}</div></div>${as.length ? albumList(as) : '<div class="empty">Nothing here yet.</div>'}`; },
   songs: () => `${header({ back: 1 })}<h1 class="large">Songs</h1>${sortBar('songs')}${songsBody()}`,
   artists: () => `${header({ back: 1 })}<h1 class="large">Artists</h1>${sortBar('artists')}${artistsBody()}`,
@@ -857,10 +713,6 @@ const sub = {
     <div class="actions"><button data-act="apic-edit" data-id="${n}">Artist photo or GIF</button></div>
     ${ts.length ? actions('artist:' + n) : ''}</div><div class="dbody">${as.length ? `<h2 class="sec">Albums</h2>${albumList(as)}` : ''}
     ${ts.length ? `<h2 class="sec">Songs</h2>${ts.map((t, i) => songRow(t, 'artist:' + n, i)).join('')}` : ''}</div></div>`; },
-  artcheck: () => `${header({ back: 1 })}<h1 class="large">Artist Check</h1>
-    <p class="acintro">Type an artist. Songs whose Artist tag names them but that are not on their page are listed here, with their albums.</p>
-    <label class="searchpill">${I.search}<input id="acq" aria-label="Artist name" placeholder="Artist name" value="${E(acTyped)}" autocomplete="off" enterkeyhint="search"></label>
-    <div class="acsug" id="acsug">${acSugHtml()}</div><div id="acres">${acResHtml()}</div>`,   // v399
   homecustom: id => {   // v119: edit one of your own Home sections: name, items (order, remove) and a search to add albums, artists and songs
     const pn = set.home.pins.find(x => x.id === id && x.type === 'custom'), top = t => `<div class="top"><button class="gbtn" data-act="back">${I.back}</button><b style="font-size:1.25rem">${t}</b><span style="width:44px"></span></div>`;
     if (!pn) return top('Your section') + '<div class="empty">This section was removed.</div>';
@@ -924,7 +776,7 @@ const sub = {
       <button class="setrow" data-act="bgpick" style="width:100%;text-align:left"><span class="tx"><b>${on ? 'Choose another picture or GIF' : 'Choose a picture or GIF'}</b></span>${I.chev}</button>
       ${on ? `<button class="setrow" data-act="bgrm" style="width:100%;text-align:left"><span class="tx"><b>Back to default</b><span>Plain black. The picture file is deleted.</span></span></button>` : ''}</div>
     ${on ? `<div class="sethead">Look</div><div class="setcard">
-      <div class="setrow" style="flex-direction:column;align-items:stretch;gap:8px">${seg('bgfit', [['smart', 'Smart fit'], ['fill', 'Fill screen'], ['fit', 'Fit whole picture']], cleanFit(set.bgFit))}<span class="bgfithint">${{ smart: 'Fills the screen when the picture has about the same shape; otherwise shows the whole picture with a soft blurred copy of it around it. Works for any size.', fill: 'Always fills the screen: the edges of a picture with another shape are cut off.', fit: 'Always shows the whole picture, with black around it.' }[cleanFit(set.bgFit)]}</span></div>
+      <div class="setrow">${seg('bgfit', [['fill', 'Fill screen'], ['fit', 'Fit whole picture']], cleanFit(set.bgFit))}</div>
       <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Darken<span style="float:right;color:var(--text-2)" data-bgdimv>${set.bgDim}%</span></b><span>Makes text and buttons easier to read on a bright picture.</span><input type="range" data-bgdim min="${BG_DIM_MIN}" max="${BG_DIM_MAX}" step="1" value="${set.bgDim}" aria-label="Darken the background" style="width:100%;margin:10px 0 2px;accent-color:var(--accent);touch-action:pan-y"></div></div></div>` : ''}`;
   },
   npui: () => {   // v325: Settings > Now Playing > Player screen. A live preview on top; rows are dragged by ☰ (hidden arrow buttons stay for TalkBack only)
@@ -977,7 +829,7 @@ const sub = {
     <div class="nvbar tabbar-look" role="list" aria-label="Glass bar preview: hold an icon and drag it left or right">${shown.map((k, i) => `<button class="nvi" role="listitem" data-k="${k}" data-i="${i}" aria-label="${lab[k]}, position ${i + 1} of ${shown.length}. Arrow keys move it">${I[k]}<span>${lab[k]}</span></button>`).join('')}</div>
     <div class="setcard"><div class="setrow"><span class="tabico" aria-hidden="true">ⓘ</span><div class="tx"><span>Hold an icon until it lifts, slide it left or right, then let go. It saves by itself.</span></div></div></div>
     <div class="sethead">Icons</div><div class="setcard">
-      ${order.map(k => `<div class="setrow"><span class="tabico" aria-hidden="true">${I[k]}</span><div class="tx"><b>${lab[k]}</b>${k === 'settings' ? '<span>The Settings button on each page stays either way. Even when this is off, opening Settings with the Settings button on Home shows the Settings icon in the glass bar (lit) until you leave Settings.</span>' : k === 'stats' ? '<span>Listening Stats. Even when this is off, View All Stats on Home opens it and shows the Stats icon in the glass bar (lit) until you leave Listening Stats.</span>' : ''}</div><button class="toggle ${c[k] ? 'on' : ''}" data-act="tabtg" data-k="${k}" aria-label="Show ${lab[k]} in the glass bar"></button></div>`).join('')}</div>
+      ${order.map(k => `<div class="setrow"><span class="tabico" aria-hidden="true">${I[k]}</span><div class="tx"><b>${lab[k]}</b>${k === 'settings' ? '<span>The Settings button on each page stays either way.</span>' : ''}</div><button class="toggle ${c[k] ? 'on' : ''}" data-act="tabtg" data-k="${k}" aria-label="Show ${lab[k]} in the glass bar"></button></div>`).join('')}</div>
     <button class="setrow nvreset" data-act="navreset" style="width:100%;justify-content:center;margin-top:16px"><b>Reset to default</b></button>`;
   },
   animation: () => {
@@ -991,7 +843,7 @@ const sub = {
     <div class="sethead">Glass bar</div><div class="setcard">
       <button class="setrow" data-act="navcustom" style="width:100%;text-align:left"><span class="tabico" aria-hidden="true">${I.home}</span><span class="tx"><b>Customize navigation</b><span>Choose the glass bar icons and drag them into any order.</span></span>${I.chev}</button>
       <div class="setrow"><div class="tx"><b>Lens refraction</b><span>The tab bubble bends the picture behind its rim, like thick glass. Turn off if the bar feels slow.</span></div>${tg('refract', set.refract)}</div></div>
-    ${Native.isDesktop ? '' : `<div class="sethead">Landscape mini player</div><div class="setcard" id="bsplit">${bsplitRows()}</div>`}`;   // v405e: a phone held sideways only (the PC has its own player bar)
+    <div class="sethead">Landscape mini player</div><div class="setcard" id="bsplit">${bsplitRows()}</div>`;
   },
   lysize: () => `<div class="top"><button class="gbtn" data-act="back">${I.back}</button><b style="font-size:1.25rem">Lyrics size</b><span style="width:44px"></span></div>
     <div class="setcard"><div class="animrow"><b>Text size<em data-lypxv>${lyName(set.lyricPx)}</em></b><input type="range" data-lypx min="${LY_MIN}" max="${LY_MAX}" step="1" value="${set.lyricPx}" aria-label="Lyrics text size in pixels"><span style="display:block;color:var(--text-2);font-size:0.8125rem;margin-top:2px">Drag to choose your own size (${LY_MIN} to ${LY_MAX} px). Medium, the default, is ${LY_DEF} px.</span></div>
@@ -1003,7 +855,7 @@ const sub = {
     <div class="animdock"><div class="lyr lyprev"><div class="lyprevbody" aria-hidden="true">${sample.map((t, i) => `<p class="ln tap${i === 0 ? ' cur' : ''}" data-li="${i}" style="--d:${Math.min(5, i)}">${lyPrevWords(t)}</p>`).join('')}</div></div>
       <div class="animdock-r"><span>Live preview: it uses your Background style and moves like the real lyrics.</span></div>
       <div class="animchips"><button class="chip" data-act="lya-preset" data-p="default">Default</button><button class="chip" data-act="lya-preset" data-p="smooth">Smooth</button><button class="chip" data-act="lya-preset" data-p="snappy">Snappy</button><button class="chip" data-act="lya-preset" data-p="blurry">Blurry</button><button class="chip" data-act="lya-preset" data-p="still">Minimal</button></div></div>
-    <div class="setcard"><div class="setrow"><div class="tx"><b>Word fade-in</b><span>Each word lights up as it is sung, smoothly from left to right (Apple Music style). Off = normal lyrics: the whole playing line lights up at once. Works with every text colour and background.</span></div><button class="toggle ${set.lyWordFade !== false ? 'on' : ''}" data-act="tg" data-k="lyWordFade" aria-label="Word fade-in"></button></div>${set.lyWordFade !== false ? `<div class="setrow"><div class="tx"><b>Perfect sync</b><span>Listens to the song and lights each word up the moment the voice sings it. The first time takes a few seconds for each song; until then the usual timing is used. Lyrics that come with their own word times always use those.</span></div><button class="toggle ${set.lyPerfect !== false ? 'on' : ''}" data-act="tg" data-k="lyPerfect" aria-label="Perfect sync"></button></div><div class="animrow${set.lyPerfect !== false ? ' lwoff' : ''}" data-lwrow><b>Fade-in speed<em data-lwsv>${set.lyPerfect !== false ? 'Perfect sync' : (set.lyWordSpeed || 100) + '%'}</em></b><input type="range" data-lwspeed min="50" max="200" step="5" value="${set.lyWordSpeed || 100}" aria-label="Word fade-in speed"><span data-lwnote style="color:var(--text-2);font-size:.85rem">${set.lyPerfect !== false ? LW_NOTE_SYNC : LW_NOTE}</span></div>` : ''}</div>
+    <div class="setcard"><div class="setrow"><div class="tx"><b>Word fade-in</b><span>Each word lights up as it is sung, smoothly from left to right (Apple Music style). Off = normal lyrics: the whole playing line lights up at once. Works with every text colour and background.</span></div><button class="toggle ${set.lyWordFade !== false ? 'on' : ''}" data-act="tg" data-k="lyWordFade" aria-label="Word fade-in"></button></div>${set.lyWordFade !== false ? `<div class="animrow"><b>Fade-in speed<em data-lwsv>${set.lyWordSpeed || 100}%</em></b><input type="range" data-lwspeed min="50" max="200" step="5" value="${set.lyWordSpeed || 100}" aria-label="Word fade-in speed"><span style="color:var(--text-2);font-size:.85rem">Higher = the words light up faster. For lyrics timed per word, their own timing is kept.</span></div>` : ''}</div>
     <div class="setcard">${LYA_DEFS.map(d => `<div class="animrow"><b>${d.label}<em data-lyv="${d.k}">${Math.round(set.lyAnim[d.k])}%</em></b><input type="range" data-lyk="${d.k}" min="${d.min}" max="${d.max}" step="1" value="${set.lyAnim[d.k]}" aria-label="${d.label}"><span style="display:block;color:var(--text-2);font-size:0.8125rem;margin-top:2px">${d.hint}</span></div>`).join('')}</div>`;
   },
   settings: (id) => {   // v287 (owner: "give settings a separate page"): id 'page' = Settings opened as its OWN page from the glass bar: no back arrow, a big title like Home / Albums; otherwise the usual screen with a back arrow
@@ -1033,7 +885,6 @@ const sub = {
       <button class="setrow" data-act="gest-pick" data-g="tap" style="width:100%;text-align:left"><span class="tx"><b>Tap the cover</b><span>Now: ${GEST_LBL[gestAct('tap')]}</span></span>${I.chev}</button>
       <button class="setrow" data-act="gest-pick" data-g="long" style="width:100%;text-align:left"><span class="tx"><b>Press and hold the cover</b><span>Now: ${GEST_LBL[gestAct('long')]}</span></span>${I.chev}</button>
       <button class="setrow" data-act="gest-pick" data-g="double" style="width:100%;text-align:left"><span class="tx"><b>Double tap the cover</b><span>Now: ${GEST_LBL[gestAct('double')]}</span></span>${I.chev}</button>
-      <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Going to the album</b><span>How Now Playing turns into the album page (double tap the cover, or Go to Album). Shared cover: the cover flies to its place on the album page. Fold into cover: the whole player shrinks into the album cover. Soft blur: the player blurs away as the album sharpens in. Depth zoom: the player sinks back as the album comes forward.</span><div class="hsseg gearseg">${Object.entries(NP_GO).map(([v, l]) => `<button class="chip ${npGoMode() === v ? 'sel' : ''}" data-act="npgo" data-v="${v}">${l}</button>`).join('')}</div></div></div>
       ${row('Tap cover shows original', 'On Now Playing, tapping the cover opens it full screen. On = it shows the original cover from the music file. Off = it shows only your own picture or GIF for that song or album (if you set one). Everywhere else, your own picture or GIF is always shown, even when tapped.', tg('npTapOrig', set.npTapOrig !== false))}
       <button class="setrow" data-act="gest-reset" style="width:100%;text-align:left"><span class="tx"><b>Reset shortcuts</b><span>Tap = full-screen cover, press and hold = lyrics, double tap = album.</span></span></button></div>
     <div class="sethead">Lyrics</div><div class="setcard">
@@ -1041,9 +892,8 @@ const sub = {
       <button class="setrow" data-act="lyricink" style="width:100%;text-align:left"><span class="tx"><b>Lyrics text colour</b><span>${LYINK[set.lyricInk] || LYINK.auto}</span></span>${I.chev}</button>
       <div class="setrow"><div class="tx"><b>Apple style header</b><span>Cover, song, a heart for Favourites and ⋯ for more, at the top of the lyrics. Off = the plain back arrow and title.</span></div><button class="toggle ${set.lyHead !== false ? 'on' : ''}" data-act="tg" data-k="lyHead" aria-label="Apple style header"></button></div>
       ${set.lyHead !== false ? `<div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Header cover</b><span>Which picture the header shows.</span><div class="hsseg gearseg"><button class="chip ${set.lyHeadArt !== 'original' ? 'sel' : ''}" data-act="lyheadart" data-v="custom">Your picture or GIF</button><button class="chip ${set.lyHeadArt === 'original' ? 'sel' : ''}" data-act="lyheadart" data-v="original">Original cover</button></div></div></div>` : ''}
-      ${row('Landscape mode', 'Turn the phone sideways on the lyrics: the cover, song and buttons on the left, the lyrics on the right with the whole height to read. Off = the same layout as upright.', tg('lyLand', set.lyLand !== false))}
       <button class="setrow" data-act="lyricsize" style="width:100%;text-align:left"><span class="tx"><b>Text size</b><span>Text size: ${lyName(cleanLyPx(set.lyricPx, set.lyricSize))}</span></span>${I.chev}</button>
-      <div class="setrow"><div class="tx"><b>Saving edited lyrics</b><span>✓ in the lyrics editor saves straight into the file you are editing: the song's .lrc file (a new one is named exactly like the song) or the lyrics inside the music file. Nothing is kept in the app.</span></div></div>
+      <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Saving edited lyrics</b><span>How ✓ saves after you change lyrics. Ask every time (normal): ✓ shows the choices each time (overwrite the existing LRC file or the embedded lyrics, write a new LRC file, or save in the app only). Always overwrite: ✓ saves straight back into the lyrics' own file without asking. Always in the app: ✓ keeps them in the app only. A song with no lyrics of its own yet is always asked.</span><div class="hsseg gearseg" style="margin-top:8px;flex-wrap:wrap">${[['ask', 'Ask every time'], ['file', 'Always overwrite'], ['app', 'Always in the app']].map(([v, l]) => `<button class="chip ${(set.lyQuick || 'ask') === v ? 'sel' : ''}" data-act="lyquick" data-v="${v}">${l}</button>`).join('')}</div></div></div>
       ${row('Lyrics timing tool', 'Make or fix timed lyrics: tap along with the song and each tap times the next line. Opens from a song\'s ⋯ menu.', tg('lyTimer', set.lyTimer !== false))}
       <button class="setrow" data-act="lyranimopen" style="width:100%;text-align:left"><span class="tx"><b>Lyrics animation</b><span>Glide, fade, size, brightness and blur of the lyric lines.</span></span>${I.chev}</button></div>
     <div class="sethead">Playback</div><div class="setcard">${row('Autoplay', 'Add similar songs from your library when the queue runs out.', tg('autoplay', set.autoplay))}
@@ -1054,25 +904,25 @@ const sub = {
       ${row('Playback speed & pitch', 'Play slower or faster (0.5× to 2×) and raise or lower the pitch. Handy for podcasts, audiobooks and learning songs.', tg('spdOn', set.spdOn))}
       ${set.spdOn ? `<div class="animrow"><b>Speed<em data-fxv="speed">${set.speed}×</em></b><input type="range" data-fxk="speed" min="0.5" max="2" step="0.05" value="${set.speed}" aria-label="Playback speed"></div><div class="animrow"><b>Pitch<em data-fxv="pitch">${set.pitch}×</em></b><input type="range" data-fxk="pitch" min="0.5" max="2" step="0.05" value="${set.pitch}" aria-label="Pitch"></div><div class="setrow"><div class="tx"><span>Same pitch as speed = like a record played faster.</span></div><button class="chip" data-act="spdreset">Reset to 1×</button></div>` : ''}
       ${row('Skip silence', 'Jumps over silent parts of a song, like the quiet start and end of a track or long gaps in a podcast.', tg('skipSil', set.skipSil))}
-      ${Native.isDesktop ? '' : row('Android Auto', 'Shows your library on a car screen with Android Auto: songs, albums, artists, playlists and favourites.', tg('autoOn', set.autoOn !== false))}
-      ${Native.isDesktop ? row('Casting & speakers', 'Adds a speaker button to Now Playing: choose this PC\'s speakers, headphones or Bluetooth, or cast to a Chromecast, Google / Nest speaker or TV on your network.', tg('castOn', set.castOn !== false)) : row('Casting & speakers', 'Adds a speaker button to Now Playing: send music to a Chromecast or Google speaker, or switch between the phone, Bluetooth and wired headphones.', tg('castOn', set.castOn !== false))}
+      ${row('Android Auto', 'Shows your library on a car screen with Android Auto: songs, albums, artists, playlists and favourites.', tg('autoOn', set.autoOn !== false))}
+      ${row('Casting & speakers', 'Adds a speaker button to Now Playing: send music to a Chromecast or Google speaker, or switch between the phone, Bluetooth and wired headphones.', tg('castOn', set.castOn !== false))}
       
-      ${Native.isDesktop ? `<button class="setrow" data-act="eqopen" style="width:100%;text-align:left"><span class="tx"><b>Sound settings</b><span>Opens Windows sound settings: choose the speakers or headphones, and turn on sound effects such as spatial sound.</span></span>${I.chev}</button>` : `<button class="setrow" data-act="eqopen" style="width:100%;text-align:left"><span class="tx"><b>Equalizer</b><span>Opens your phone's own equalizer: Dirac Audio Tuner on OnePlus, Real Sound Technology on OPPO and Realme, and the phone's own sound effects page on other phones (Samsung, Vivo...). Any sound effect changes the sound, so it is no longer bit-perfect.</span></span>${I.chev}</button>`}
-      ${Native.isDesktop ? `<button class="setrow" data-act="btopen" style="width:100%;text-align:left"><span class="tx"><b>Bluetooth devices</b><span>Opens Windows Bluetooth settings.</span></span>${I.chev}</button>` : `<button class="setrow" data-act="btopen" style="width:100%;text-align:left"><span class="tx"><b>Bluetooth devices</b><span>Opens Bluetooth settings. A device that connects shows up here.</span></span>${I.chev}</button>
-      ${bt.length ? bt.map(d => row(escH(d.name), 'Connected' + (typeof d.battery === 'number' ? ' · Battery ' + d.battery + '%' : ''))).join('') : row('No device connected', '')}`}</div>
+      <button class="setrow" data-act="eqopen" style="width:100%;text-align:left"><span class="tx"><b>Equalizer</b><span>Opens your phone's own equalizer: Dirac Audio Tuner on OnePlus, Real Sound Technology on OPPO and Realme, and the phone's own sound effects page on other phones (Samsung, Vivo...). Any sound effect changes the sound, so it is no longer bit-perfect.</span></span>${I.chev}</button>
+      <button class="setrow" data-act="btopen" style="width:100%;text-align:left"><span class="tx"><b>Bluetooth devices</b><span>Opens Bluetooth settings. A device that connects shows up here.</span></span>${I.chev}</button>
+      ${bt.length ? bt.map(d => row(escH(d.name), 'Connected' + (typeof d.battery === 'number' ? ' · Battery ' + d.battery + '%' : ''))).join('') : row('No device connected', '')}</div>
     <div class="sethead">Accessibility</div><div class="setcard">
       ${row('Motion', 'Reduce Motion turns glide and jelly into plain fades.', tg('motion', set.motion))}
       ${row('Increase Contrast', 'Increase color contrast between app foreground and background colors.', tg('contrast', set.contrast))}</div>
     <div class="sethead">Library</div><div class="setcard">
       ${row('Smart playlists', 'Playlists that fill themselves: Most played this month, Recently added, Never played, and Favourites by artist. They show on the Playlists page.', tg('smartPl', set.smartPl !== false))}
       ${row('Saved queues', 'Save the Up Next list and get it back later, even after you clear it. Up Next gets a Save queue button; saved queues show on the Playlists page.', tg('savedQ', set.savedQ !== false))}
-      ${row('Tag editing', 'Fix a song\'s title, artist, album and more from its ⋯ menu. Written into the music file itself (FLAC, MP3, AAC / ALAC, Opus, Ogg, WAV), so other music apps see it too.', tg('tagEdit', set.tagEdit !== false))}
-      ${row('Cover inside the files', 'Put a picture into the music files themselves as their cover, so other music apps see it too: the “Cover inside the files” button on album pages, and “Cover inside the file” in a song\'s ⋯ menu and Song info. Off = album pages only have Album picture or GIF.', tg('coverIn', set.coverIn !== false))}
+      ${row('Tag editing', 'Fix a song\'s title, artist, album and more from its ⋯ menu. Saved in the app, and you can also write it into the file (FLAC, MP3, AAC / ALAC, Opus, Ogg).', tg('tagEdit', set.tagEdit !== false))}
+      ${set.tagEdit !== false ? row('Covers inside music files', 'Off = the original cover inside your songs is never changed (Album picture or GIF only changes what Liquid Dark shows). On = a song\'s ⋯ menu and an album page (or press and hold an album) get “Cover inside the file”: for one song, the whole album or the songs you tick. It replaces the picture saved IN the music file, so other music apps show it too. Your own pictures and GIFs are separate and stay as they are. It always asks before it saves, and can be undone for 24 hours.', tg('coverWrite', !!set.coverWrite)) : ''}
       ${row('Song count on albums', 'The Albums list shows how many songs each album has, like “The Weeknd · 18 songs”.', tg('albCount', set.albCount !== false))}
       <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Song numbers in albums</b><span>What an album page shows before each song. Track number = the number saved in the file (so track 7 stays 7, even when some songs are missing). Off = the song's cover instead.</span><div class="hsseg gearseg" style="margin-top:8px">${[['tag', 'Track number'], ['pos', '1, 2, 3 …'], ['off', 'Off']].map(([v, l]) => `<button class="chip ${set.albNum === v ? 'sel' : ''}" data-act="albnum" data-v="${v}">${l}</button>`).join('')}</div></div></div>
       ${row('Album details', 'Show the artist and song count under each album name. Turn off to see only covers and album names.', tg('albumInfo', set.albumInfo !== false))}
-      ${row('Smart artist grouping', 'Merges different spellings of one artist (Lily Rose Depp / Lily-Rose Depp, The Weeknd / Weeknd) and lists each artist of a collab or feat. song on their own page instead of a combined name. Turn off to see artists exactly as tagged.', tg('smartArtists', set.smartArtists !== false))}${row('Artist Check button', 'Shows Artist Check on the Search page: type an artist to see the songs and albums that name them but are not on their page.', tg('artCheck', set.artCheck !== false))}${row('Check for new music automatically', 'Looks for added or removed songs when the app opens or comes back (at most every 10 minutes).', tg('autoCheck', set.autoCheck))}
-      <button class="setrow" data-act="pickfolder" style="width:100%;text-align:left"><span class="tx"><b>Music folder</b><span>Choose or change the folder with your music (FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV)</span></span></button>
+      ${row('Smart artist grouping', 'Merges different spellings of one artist (Lily Rose Depp / Lily-Rose Depp, The Weeknd / Weeknd) and lists each artist of a collab or feat. song on their own page instead of a combined name. Turn off to see artists exactly as tagged.', tg('smartArtists', set.smartArtists !== false))}${row('Check for new music automatically', 'Looks for added or removed songs when the app opens or comes back (at most every 10 minutes).', tg('autoCheck', set.autoCheck))}
+      <button class="setrow" data-act="pickfolder" style="width:100%;text-align:left"><span class="tx"><b>Music folder</b><span>Choose or change the folder with your music (FLAC, MP3, AAC)</span></span></button>
       <button class="setrow" data-act="rescan" style="width:100%;text-align:left"><span class="tx"><b>Rescan library</b><span>Finds new songs. Every song and album cover flies into the disc while it runs.</span></span></button>
       <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Covers shown while rescanning</b><span>Song and album covers only. Original only = the covers inside your music files. Yours only = the pictures and GIFs you set for songs and albums. All = both: every song and album counts its picture or GIF and its original cover, each one on its own.</span><div class="hsseg gearseg" style="margin-top:8px">${[['all', 'All'], ['original', 'Original only'], ['custom', 'Yours only']].map(([v, l]) => `<button class="chip ${set.scanShow === v ? 'sel' : ''}" data-act="scanshow" data-v="${v}">${l}</button>`).join('')}</div></div></div>
       <button class="setrow" data-act="refresh-art" style="width:100%;text-align:left"><span class="tx"><b>Rescan art</b><span>Reloads every picture and GIF you set (songs, albums, artists, genres, playlists, profile, backgrounds, Canvas) and re-checks the folder pictures of every song.</span></span></button>
@@ -1088,60 +938,11 @@ const sub = {
       <button class="setrow" data-act="mdexport" style="width:100%;text-align:left"><span class="tx"><b>Export pictures &amp; videos</b><span>Every picture, GIF and video you set (background, profile, songs, albums, artists, genres, playlists) and every Canvas video, in one .zip. Any number, any size.</span></span>${I.chev}</button>
       <button class="setrow" data-act="mdimport" style="width:100%;text-align:left"><span class="tx"><b>Import pictures &amp; videos</b><span>Put a pictures .zip back. Pictures you have now stay; the same song or album gets the one from the file.</span></span>${I.chev}</button></div>
     <div class="sethead">More</div><div class="setcard">
-      ${Native.isDesktop ? '' : `<button class="setrow" data-act="setsub" data-sub="widgets" style="width:100%;text-align:left"><span class="tx"><b>Widgets</b><span>Add a Liquid Dark widget to your home screen.</span></span>${I.chev}</button>`}
-      <button class="setrow" data-act="setsub" data-sub="phoneinfo" style="width:100%;text-align:left"><span class="tx"><b>${Native.isDesktop ? 'PC info and diagnostics' : 'Phone info and diagnostics'}</b><span>${Native.isDesktop ? 'Processor, memory, copy log.' : 'Processor, memory, notification test, copy log.'}</span></span>${I.chev}</button></div>
-    ${Native.isDesktop ? deskCard(row) : ''}
+      <button class="setrow" data-act="setsub" data-sub="widgets" style="width:100%;text-align:left"><span class="tx"><b>Widgets</b><span>Add a Liquid Dark widget to your home screen.</span></span>${I.chev}</button>
+      <button class="setrow" data-act="setsub" data-sub="phoneinfo" style="width:100%;text-align:left"><span class="tx"><b>Phone info and diagnostics</b><span>Processor, memory, notification test, copy log.</span></span>${I.chev}</button></div>
     <div class="sethead">About</div><div class="setcard"><div class="setrow" style="display:flex;align-items:center;gap:14px"><img id="lf-about-logo" alt="Liquid Dark app logo"${appLogoSrc() ? ` src="${appLogoSrc()}"` : ''} style="display:${appLogoSrc() ? 'block' : 'none'};width:48px;height:48px;object-fit:contain;border-radius:12px"><span class="tx"><b>Liquid Dark</b><span>Version ${APP_BUILD} (${APP_VERSION}) · code ${MY_CODE_ID || 'n/a'}</span></span></div><button class="setrow" data-act="updcheck" style="width:100%;text-align:left"><span class="tx"><b>Check for updates</b><span>Look for a newer build on GitHub now.</span></span>${I.chev}</button>${row('Credits', '♥︎★ Ai Hoshino <span class="credheart" aria-hidden="true">♥️</span><img class="credstar" alt="" aria-hidden="true" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAaC0lEQVR4nO19e3RURbrvr6r27t2dTtKdDkkIL3ll9BIQFIQZGCRwZS3gDnpGTzdHx3Mzl+WEZ2AQDwIy7vQZjzcuRXEQmCBenHE5Z24y3ovOrHu8iitxwBEQ5SIEhwETg0kIIc9+pF+7qu4f9A4NgjzSSMfxt1avdKe7q76q76vvVV9VA9/hO/QBJP74Dt8kKisrma7r1Hyt6zqtrKxkN5OmvxtIKXslvqSkRHW73ZaEt/vdauhPBBMpJQghcuvWrcVOp/OhcDj8PQDQNO1Ee3v7KytWrPifUkpKCBE3m9irhXKzCbha6LpOCCFiy5YtzzmdztXV1dU4fvw4AGDcuHHDp0+fPnvLli0jCSH/vbKyknk8Hn6TSf72wO12MykleeGFF6a8/vrrcvbs2VGr1WpkZWXxrKwsbrVaY26323j11VejzzzzTAEAkmgjUhn9gki32w1CiHQ6nYsaGhrkgQMHiMvlYjabjdpsNpqVlaVUV1dLv9+vZmdnLwQg0U/GlvJE6rpOPR6PeO65575HCHnwnXfekYQQBgBCCAghQAhBLBZj7733nmSMLdR1Pd3r9fJEg52qSHkGFBUVUQDS6XT+N5/PZz127JiwWq1EiPN2VkoJTdPIwYMHRTgczh02bNgCALKmpiblXdNUZwApKirixcXFVlVV3R988AFCoRCl9DzZhBBwzqEoCrq7u8mRI0egKMpSAKSmpiblvaGUZoCu64wQIqdNm/ZPkUhk1L59+7jNZqOJ0m8YBux2OwghUFWV1tTUcMMw7ty6descr9crUj1AS2kGABAAiNVqXXT48GHZ0dEBRTnnOcf1PoYMGYKHHnoI06dPh6IoaGpqkvX19UhLS1t6c0m/OqQsA3RdV7xer9i2bdtcwzC+X11dLS0WC5NSAjjHACEEcnJyoKoqCgoKMGLECHDOld27dwsp5ZyXXnppgsfj4am8ClKWAceOHZMAkJaWtryurg5NTU1S0zSYDDAhpYQQAlJKjBo1Cpqm4cSJE6K1tVWx2+0lN4X4a0BKMkBKSauqqvjzzz9fKISYvXv3bkEpZRd9BoQQBAIBSCkRi8UwePBguFwuRCIRtm/fPkkpfVjX9QEejydlXdKUZEBVVRUBAJfLtailpUU5fvy4sFqtSDS+wDk1FAqFIKWElBJpaWkYMmQIFEUhBw4c4D6fL2Po0KE/BYBUdUlTkQHE4/GIkpISByHk4QMHDkjOOSPkqwJMKUVPTw9isVivOzpq1ChYrVb4fD768ccfw2KxPDJjxgylqKiIIwWTjynHAF3XGQA5ZcqURd3d3Vn79+/nNpuNXCz9wLkVEI1GwTkHpRSGYSA3NxcDBgyAoih07969PBwO3/qTn/xkASFExttOKaRUNjSup3lHR4emKMrPPvroI+n3+2lGRsZX1I9pA2KxGMLhMDRNQywWg6ZpGDFiBE6fPo2zZ8/i6NGj8s4771wJ4N9xzq1NKaTUCigrK2OEEDl27NgfRaPR0R9++KGwWq30Ys/HhLkCwuEwTBVlGAZGjBgBm80GSin74IMPJCFk4osvvnhHKgZmqcYADoBomvYvn376Kc6cOQNVVb/iel6MxNjAMAw4nU4MGTIElFLU19eLuro66nA4VgFAVVXVDR/HtSBlGFBZWckIIfKFF16YTCmd8uGHHwpVVdnXTT6lFJxz+Hw+MMYuYNSoUaNAKYUQgu3du1cSQtzl5eVDqqqqeCrtFaQMISYcDkdpXV0dPv/880sGXhdDSoloNNr72rQL+fn5SE9Ph8ViIUePHuVtbW2WAQMGlAJAYWFhynhDKcGAeM6f//KXv7yFMbbg/fffl0KIS7qel0JXV9cFr4UQsNvtGDZsGDjnCIfDbM+ePVAUZeHSpUvTPR6PQIq4pCnBAMTpyM/PX9re3q7U1tZym832Fc/ncuD8q9u/nHMUFBSAMQZN08gnn3xihMPhARMmTHgYQMq4pDfdDZVSEkII13XdqSjKI++//74Mh8MsPT39igyQUoIxBp/PB8MwYO4TmGooLy8POTk5OHv2LDo7O8mBAwfk3XffXVJSUvIKgJTYtL/pK6CsrIwBkIMHD/6HWCzmOnz4MNc0jVxJ9yfCDMYSIaWEoigYNWoUDMOA1Wpl+/btEwDuGDdu3LRUcUlvOgMKCwulrutUVdXS/fv3o729nVyN6wmcXwGBQAChUAiU0q+4pMOGDYPVaoWiKGhubsZf//pXpKen/8uNHtfV4mYygLz44ouax+PhWVlZ9zHG7ty7dy/XNO1rXc+rbjwhJsjLy0MsFgOllL333nuCMTavvLx8cnyvwHLl1m4ckm0DCHCuiAo45+7V1tZe4G0UFhbK2tpa6fV6xcqVKyMbNmy4NTc391f79u0TLS0txGazXZX093YYj4YDgQAyMjIuUEXmChk6dCi++OIL2Gw21NXVob6+Xo4cOXLzjBkz/rPH4wnEaaa4tED2GiKv12sS1ncJMem/mg8lBi6mD11bW0uKiopQU1ODwsJCCQDXUo1WXl7uyM7OXmC328saGxvzf/WrX4loNEovDqiuOIA4A+bNm4fhw4cjGo32piWklLBYLPjyyy/xpz/9CRaLBdFoFE6nU/z85z+nLpfr41AoVPb222+/U1VVFb1CV70wbYc5B2fPnu0luLa2VgJAWVmZJIRccSAXMEBKSeJGEQDg9Xo5roHbbrebjRkzRh09evQtmqaxWCzmUhRleLxWM5cQMjISidiFEP8pHA7fQggZdPjwYezatUtEIhGqKMo1TT5wLhoOhUK4++67MWHChF5bEB8PLBYLGhsb8cc//hGqqgIAYrEYMjIyxIIFC+jIkSPBGPsbY6xdUZTPNE0Lcs7rAJwVQhBK6TFKaTgcDoesVmuTx+O5akbFabhgTsvKyngiY0jiBy/HsR07dgzSNI1yzl1Wq3UIpVQQQvIIIcMjkUgGpfS2SCSCSCRyK6XU6vf7BwMg5lZhMBhER0cHotEo2tra4Pf7EQgE0NTUxDs7O6mmaeRaJb93APEVMGLECMybNw/hcPgCBqiqiubmZrz11lu9eSXTPsRiMZGdnY1hw4ZRVVXhcDgwYMAA2Gw2ZGZmIi0tDYQQsxAgkp6e3so577ZarQ0Wi4VIKT9TVdXPGKuNRqNBAAiFQicdDkeosbExsnLlyrOXY4o510riP3Rdd40YMeIhTdMmxWIxFovFxhBCbKFQ6JZQKMQMw9AIIejp6UFXVxc452htbUUwGEQ4HEZraysIIWhvb0csFgPnXEYiEW4YRm8VG6UUhBDCGCOKojC73d67o3U9MCf51KlTaGlpQX5+PkKhUO/7mqahubkZFxdyKYoCRVGoz+fDoUOHhBBCSimlSSOlFIqiwGq1MkopsdlsmsPhGCqEGDpo0KCxiqLA5XLNczqdsFgsyMjIQNx+8Z6eHkNRlNDOnTubhBBdVqu1TlXVkN/v33P06NE3CCEhnBN+2VvEmpaWNjA3N/ddIcSYffv2ob29HW1tbQCAzs5OhMNhGIaBnp4eHpceCCFkXN+SuKSQ+OBIHEh8XDxxiX/7AlOiXS4XZs+eDZfL1Vs1cfz4cfz5z3/+2u9eKuVhCkXCQxqGIeN9yTjd0hwvYwyKosButzNKKex2O5xOJwghyMnJQVZWFqZOnQrO+f/r7OycvXr16nYAIGYp98svv/zbaDT6z88++2yktbWVKYoCswSNMUbiT4kpHZcj+lLPvwmY0a/FYsHw4cPhcDjQ1NSE5uZmMMYuSe+1tn+p58D5scZXuTSfc84lAMk5l5xz3HLLLfyxxx7TOOf/VlJSsqG6ulohAPDss8/aXS5X3WuvvTbg4MGDxOl09upvQshNndhrgSn1sVgMUkpQSmGxWL5Rmi9mlDmHlFJ0dHSI2bNn4/777z9aXFw8HgBRACA3Nzfb5/O5mpubqc1mk5zzpKqIbwrmYDVN6x38N03/pYTVpMNqteLs2bM0Go2a8ZekAOD3+6OqqsYsFktvuXd/RmKxVqrAXJ2EEJlYXUwBkOXLl5/RNO3zadOmiVAoJExJ+g7JgTn5QggxY8YMQin9EjgXN9HKykoKQAaDwY333HMPve+++0hPT4/4NqyEVIC5bRqJRERxcTErLCw0urq6ngZA3G43qMfj4bqu0+XLl796+vTpZfPmzZMLFy6knHOemGP/DtcOxhjC4TBUVeXLly+nU6ZMMZqamv5x1apVNbquE4/Hw3tF3HRHn3/++fsGDhy4s66uLmv79u1GIBBQbDbbJXedvsPlYabJBw0aZCxevFjJyspqamxs/PH69es/SjzF2SveHo+HV1RUqI8++uibx44dmz5s2LATa9asUQYNGmT4/X4wdtP3LvoFTJfT5/Nh7Nixsccff1xxOBx7jx8//oP169d/pOu6kpi0/IqSj9flG8XFxc6ioqI3AMx69dVX+ccff8wyMzNvimvXX2C6vj09PbKoqEg89NBDLBgMvvr222+XVlVVBS51fvmSVjbhtDnZsWPHNrvdvuiNN94w3n33XWa1WkniztN3OAezNpVzLu6//346a9YsdHZ2PrN06dK1wLmUvtfr/com92XdHDNH5PV6xUsvvbQiNzf3xZqaGlRWVgpCCFVV9aqrFr7toJQiEonAYrHwhQsXsrFjx/a0trauXLly5Y7KykrmdrvF5TLNV/IzSTxTKjZu3PjAwIEDf3vixIm0V155xQgGg98ZZ5wvkc/JyTEWLVqk5OfnN506derhdevW1VRUVKiLFi2Kfe33r9C+JIQIXdeV1atXv1FfXz9z9OjRJx5//HElLy8vFgwG/66NM6UUgUAAo0eP5mvXrlVycnKOHTt2bNrVTj5wDdVhZoNPPPHE0IKCglcppbO2bdsWq62tVdPT0/+ujLMZoAaDQTlt2jT+8MMPKz09Pbs+/fTT4s2bN/uu5bKQawp1zYYnTpyoLl68+Nfp6ekLf//734vq6mqSlpZGLs6cfhuRENnKe++9V86fP5+2tbU9u2TJkjXA5Y3t5XDNuQZd16m54bxt27YnMjIyntqzZw+qqqqEoihUUZRvrXE2I1tFUXhxcTEbP348WltbS1atWvXylYzt5XC9yR5SXV3NZs6caWzatOnh3Nzc7Z999pntlVde4ZFIhGma9q1jAmMMwWAQLpfLWLx4sZKfn99x+vTpBWvWrNkd1wwC11Gu0qdsm2kXnn766SlDhgz5321tbfkVFRVGS0uLkp6e/q3xkExjO2rUKGPJkiWKzWarbWxs/Od169Ydqq6uVmbOnGlcd9t9IWzRokUxXdeV9evX7z9y5MikrKysQ2vXrlVuu+02w+fzfSsSeYQQ+P1+OXnyZL569WpFUZR3Dh06VLRu3bpDuq73afKBJNXIm8Z55cqVzgkTJvzaYrEseO211/j+/fuZ1Wrtt4aZEIJIJII5c+bg3nvvRVdXV8XixYsXA+fH3Oc++k7mOSRa/4qKil84HI5/3bFjBz948CBLS0vrdzaBUopgMCjnzJkjHnjgAePMmTMbSktLn0vMECSjn6TuuEgpSVVVFfV4PHz79u2bpJQrn3rqKR6JRNj1Fl7dDJgVFtnZ2XzDhg2sq6trRWlp6WZd1y1erzeGJNaGJlVJE0JkbW2tlFLSurq6X1oslo6RI0fSaDQq+9PuWrzaTtx+++1MCHHi4MGDL+u6rpSVlSV18oEbUJ7u9XpFVVUVKS8vb1cU5T8KCgqIYRj9zh0SQojMzEyoqvq/fvOb34SBcwKW7H5uiJsSXwVECJHf1dV1rmyuHyJenjPgRvaR9DNiZvY0MzPTlZGRMfHUqVNQFKXf+aOMMdrU1IRIJDLV7XazsrIy7vV6k95P0iemqqqKAkBmZuZoznlGe3u7MGtG+wvi9Z60paVFGoYxatasWSPjxctJn6+kN2ieiNE0bUIgEKDd3d2iP3lAwPnq6fb2dhmJRCw2m200cGMOeN8w1cAYm3jq1KkL6vX7E+JxgOjo6ICqqrcD54Urqf0ku8H4hRuIRqMTTp48CUppvzTA5gVQn3/+OYQQPwDQexQrmUgqA3Rdp4QQuWPHjkGhUGhcY2MjVFW97HUzqQzTDtTV1SEcDk/ZuHGjLZ56SKpAJZUBpo5kjN3BObd1dHTw/maAE6GqKjlz5oyMRCJ5mZmZBcD5E6DJQlIZkJOT08sAn8+Hnp4e2R/1P9B7xJV0dXWJcDhMNE0bByTfECd1dszjmpTSOxsaGmAYRn+NwQCcM8ThcFiePXsWjLGJwHkhSxaSFojF73sTbrfbEo1Gx508eRKMsf47++dB6urqUFhYOAHABWeCk4GkrYCysjJCCJGzZ88uCIfDIxsbG6WiKP3SAJuIn8CkX3zxBUKh0Ljy8nJHsi+BTaYKogBgsVgmh8Nh2tXVxa/n4HUqwTwB2dLSIiKRyICBAweOBwCPx5O0eUu6hVQU5fb29vZ+G4BdjPhmvAiFQiCE3AUAY8aMSckVYO4Q3dbQ0IBkLtOLYZaAm38vd2w2WX3FYjE0NTVBVdXbkt1+UhggpSRer1c888wzGeFweFJdXR1uhP43JzwajcLv94uenh4jGAwafr9fxK+jSWp/Cf2S+vp6xGKxO8zMaLLaTpYXRADIvLy873V3d2c1NzdLVVWT6y/Hy79DoZAcPny4mDp1Khs4cCCVUqK5uRl79+7ljY2N1G63E8ZY0vagTUNcV1eHQCBw28yZM7MJIa1fd7fGtSApDKipqaEABKX0+6FQiPl8PkPTNCUZKyB+9yf8fr/MysoS8+fPZ3fffTdjjB2klP5WSplx6623Pjh16tSxNTU1ePfdd3kwGGRpaWkA+n7O2TTEbW1tPBQKpeXm5k4FsCuedu/zSkgKA0zfmDF2R2trK2KxGPpajmLe4RAKhaCqKp85cyabO3cuy8zMbOrq6vrFsmXLdiZ8/Nnt27eXzJ079xcTJ07M27Vrlzx8+LAA0FsW0xda4lfiyEAgQPLy8n4AYFeyArJkKE3idrsFAAghxjc0NAB9TFhRShGLxRAIBMTo0aPFY489xh588MGgqqrlf/nLX8YvW7Zsp5SS6Lqu6LquAIiVlJRsOXLkyESHw/HyI488QlasWMGGDBkiAoGANG9Xv+4Bxi8DaW5uBqX0ViB5AVmfV4D5G4+bN2/ODgaD36uvr7/uDKipbgKBgMzLyxNz585lkydPhmEYb5w4cWLdk08+eSLep0IIMQCYVWlE13Xm9XqbAJRs3Ljxf4wcOfLpxx57bOaePXvw9ttvGz6fj9lsNmL2cS2I54XoyZMn8f3vf/92Xdct8YubCPpYJZEMFUQBCIfDcVdbW1vm6dOnxbUywHQhe3p6oKoqnzt3Lps7dy5TFKW2s7NzfWlp6VvAuWq0eAXyxeWA0uv1Ggl1SfsAzNq6des/zZgx49kpU6YMefPNN/Hhhx9yzjkz76W7FhotFgtpaGiA3+8fPnTo0BEAjuu6ThLukbsu9FkFFRUVnWuI0h/EM6Diapd7olsZCoXE+PHjxYYNG9i9997bHo1GV7/55pt3lZaWvmX+gLPH4+Ff53kQQqR58FxKSZYuXfr7Q4cOTQRQ7na7o48//jgrKCgQfr9fXMshdDMz2t3dzeOZ0bvib/V5/vrcgKkLpZTjW1paIIS4qgxooneTn5/PV6xYQX/2s59Rp9P527/97W+TSkpKnq+qqgqZNZjXUgro9XoFIURWVlayjRs3tj7yyCPrmpubJ+Xk5PyfZcuW0UWLFlGHw2EEAgEze3tV9EYiEdnW1gZCyGTgvPD1BX1iACEEHo9HuN1uJoQYderUqSvWAJlRazAYlIqiGAsWLCBr1qxho0eP/qC9vX1WcXFxsdfr/SJuXElfCmDNxJmu68ratWuP/PSnP/0v3d3dP77jjjs+eeKJJ5T58+cTzjnv6em52miaNDU1AcAEJOmnEvtkA5588knq9XrF7Nmz830+38j6+npYLJZL6v9Et1JKyX/4wx+y+fPnKxkZGad8Pt8zS5Ys+TUA8TV6/roQV1mGWVKyYsWKXQD+uH379pVz5sz5xaRJk5xvvfWW/OSTT4SiKMy8Mv9SY2CM0YaGBoTD4YLVq1eneb3eYF8DsqTE7k6nc1AoFErr7OyUl8qAmlGs3+8XBQUFYtWqVczj8YQsFsvGgwcP3rFkyZKtUkppqpsbUQLo9XpFwn3RvKSk5PmTJ0+Oz87Ofq24uBilpaUsPz+f+3y+3ov7EmGWqnR3dyMcDpPx48cnha6kBGKxWKzTarVG7Ha7xefzXXA9JOccfr9f5uTkiAcffJDdddddkFK+19zcvGrt2rVHgN5fz+D4Bm40N1Va/EqGUwD+66ZNm7aPGTPm6YKCgunV1dXYvXs39/l81G639x48NA/naZomVVXFmTNnbjSpV0Y840ncbrdl586dzYsXL5aapsVcLpfIzs7mmZmZPC8vL/bAAw/Il19+Wf7ud7878tJLL/2j+X1d15UbmTW9GvoTblAn27dvX/z66683b9myRf7oRz+SLpcr5nA4eHZ2Nnc6ncJut0fWrl0rd+7c+QEAmoxKuT4P3u12s6qqKr558+aHHA7H6wcOHMD+/fvBOUdeXh7uuece5Ofn9wQCgec2bdr0b8eOHYsm+5BDX+F2u9kf/vAHLqXEsmXLsidNmvSEqqqLGxoabLt370ZXVxdsNhumT5+OsWPHoq2tbc6qVav+bzJOySRF+szTMZs2bfpxbm7uE6FQKDsWiyE9PV0ahvEfzc3NL6xfv/4kkLyjPTcCibSVl5cXDh48eAPnfEo4HCbxK/C/bG1tferRRx99J1nZ0KQhcTnqum6pqKhQJ06cqJr/iy/1lN+kv0gtYeLEiWpFRYWq63rvNfep9CtMF+BSv0hhRrE3g56+QNd1evF4LmZOMnCjJDKx3dRZpteHb9NYvsPF+P+cgnPIn5NfkwAAAABJRU5ErkJggg==">')}<div class="setrow lf-credit-box" style="flex-direction:column;align-items:stretch;justify-content:center;min-height:120px;border-radius:12px;margin:10px 14px;border:1px dashed rgba(255,255,255,.18);background:rgba(255,255,255,.03)"><span id="lf-credit-empty" style="display:${creditPic.src ? 'none' : 'block'};text-align:center;opacity:.6;font-size:0.8125rem">Your picture or GIF appears here</span><img id="lf-credit-gif-pic" alt="" src="${creditPic.src}" style="display:${creditPic.src ? 'block' : 'none'};width:100%;max-height:260px;object-fit:contain;border-radius:12px"></div></div></div>`;   // v222: .setcols = two columns sideways, display:contents in portrait
   },
 };
-
-/* Windows app (desktop/): Settings > Windows. The values live in the Windows app's own desktop.json (desktop/main.cjs), not in the app settings. */
-let deskSet = null;
-function deskLoad() { if (!Native.isDesktop) return Promise.resolve(null); return window.lfDesktop.settings().then(d => { deskSet = d; return d; }).catch(() => null); }
-function deskCard(row) {
-  if (!deskSet) { deskLoad().then(d => { const el = document.getElementById('lf-desk'); if (d && el) el.outerHTML = deskCard(row); }); return '<div id="lf-desk"><div class="sethead">Windows</div><div class="setcard">' + row('Loading…', '') + '</div></div>'; }
-  const t = (k, on) => `<button class="toggle ${on ? 'on' : ''}" data-act="desk-tg" data-k="${k}"></button>`, d = deskSet;
-  return `<div id="lf-desk"><div class="sethead">Windows</div><div class="setcard">
-      ${row('Keep playing in the tray', 'Closing the window keeps the music playing; Liquid Dark waits in the tray by the clock. Click it to come back, right-click to quit.', t('trayOnClose', d.trayOnClose))}
-      ${row('Start with Windows', 'Opens Liquid Dark (hidden in the tray) when you sign in to Windows.', t('startWithWindows', d.startWithWindows))}
-      ${row('Follow Windows animation effects', 'Off (default): Liquid Dark keeps its liquid glass and animations even when Windows has Animation effects turned off. On: it follows Windows (Settings > Accessibility > Visual effects). Liquid Dark\'s own Reduce Motion switch works either way.', t('followOsMotion', d.followOsMotion))}
-      <button class="setrow" data-act="desk-keys" style="width:100%;text-align:left"><span class="tx"><b>Keyboard shortcuts</b><span>Space, arrows, Ctrl + F and more. Press ? anywhere to see them.</span></span>${I.chev}</button>
-      ${row('Desktop widget', 'A small Now Playing card on your desktop: cover, song, time, previous / play / next. Drag it anywhere; right-click it for more.', t('widget', d.widget))}
-      ${d.widget ? row('Keep the widget on top', 'The widget stays above other windows. Off = it sits on the desktop behind them.', t('widgetTop', d.widgetTop)) : ''}
-      ${row('Check for updates', 'Looks for a new version on GitHub when the app starts and every 6 hours, and asks before installing it.', t('updates', d.updates))}
-      <button class="setrow" data-act="desk-open" data-k="data" style="width:100%;text-align:left"><span class="tx"><b>Open the app's data folder</b><span>Playlists, play history, pictures and the library cache.</span></span>${I.chev}</button></div></div>`;
-}
-
-/* v405b: Windows updates in the app's own update card: the same box and the same picture (update-popup-gif-pic/) as on the phone, but with Later,
-   because the PC installs over itself (Liquid Dark closes, the installer updates it and opens it again). desktop/main.cjs finds, downloads and checks. */
-let deskU = null;
-/* v405f: like the phone (updSheet): the download starts by itself; "Update ready" + Install; no Later. Install = a silent install, then Liquid Dark opens again. */
-function deskUpdView() {
-  if (!deskU) return;
-  updView = deskUpdView;
-  const title = deskU.err ? 'Download failed' : deskU.installing ? 'Installing…' : deskU.ready ? 'Update ready' : 'Update available';
-  const text = deskU.err ? 'Could not download the update: ' + escH(deskU.err) + '. Tap Retry download.'
-    : deskU.installing ? 'Liquid Dark closes for a moment; the update installs by itself and Liquid Dark opens again.'
-    : deskU.ready ? 'The new version of Liquid Dark is downloaded and verified. Tap Install: it installs by itself and Liquid Dark opens again. Your music library, playlists, history and settings stay.'
-    : 'Downloading in the background' + (deskU.pct >= 0 ? '… ' + deskU.pct + '%.' : '…') + ' Your music library and settings stay.';
-  const actions = deskU.err ? '<button data-act="desk-upd-retry">Retry download</button>' : deskU.ready && !deskU.installing ? '<button data-act="desk-upd-go">Install</button>' : '';
-  updCard(title, text, actions);
-}
-async function deskUpd(e) {
-  if (!e) return;
-  if (e.found) {
-    if (!deskU || deskU.build !== e.build) deskU = { build: e.build, pct: -1, err: '', installing: false, ready: false };
-    try { await updPicLoad(true); if (updPic.src) { const im = new Image(); im.src = updPic.src; await im.decode(); } } catch {}
-    updDraw.settled = true; deskUpdView();
-  } else if (e.progress != null) { if (deskU) { deskU.pct = e.progress; deskU.err = ''; deskUpdView(); } }
-  else if (e.ready) { if (deskU) { deskU.ready = true; deskU.err = ''; deskUpdView(); } }
-  else if (e.installing) { if (deskU) { deskU.installing = true; deskUpdView(); } }
-  else if (e.error) { if (deskU) { deskU.err = e.error; deskU.pct = -1; deskU.ready = false; deskU.installing = false; deskUpdView(); } else toast('Could not update: ' + e.error); }
-  else if (e.none) toast('Liquid Dark is up to date');
-  else if (e.dev) toast('Updates are checked in the version that GitHub builds');
-  else if (e.failed) toast('Could not check for updates');
-}
-if (Native.isDesktop) { window.lfDesktop.on('onDeskUpdate', deskUpd); window.lfDesktop.on('onDesk', d => { deskSet = { ...(deskSet || {}), ...d }; const el = document.getElementById('lf-desk'); if (el) el.outerHTML = deskCard((t, d2, c = '') => `<div class="setrow"><div class="tx"><b>${t}</b>${d2 ? `<span>${d2}</span>` : ''}</div>${c}</div>`); }); }
 
 /* v77: Bluetooth audio devices (connected list + a toast when one connects / leaves) */
 let bt = [];
@@ -1256,42 +1057,12 @@ function pfPick() {   // choose a photo, GIF or video. v148: all three are kept 
 /* v134: background picture / GIF. The original file sits in IndexedDB (any size, GIFs keep moving); the page paints it as a CSS background on #app, Now Playing and the lyrics (see "v134" in app.css), so every screen shows the same picture and nothing is layered over a button. */
 const bgDb = bgBackend();
 let bgUrl = '';
-/* v404 Smart fit (owner: "GIFs and pictures are not fitting correctly in the home screen background, no matter what the resolution"): the picture's
-   own size is read once; on every screen size (and on turning the phone) it either fills the screen (shapes close) or is shown whole with a small,
-   soft blurred copy of its first frame filling the rest (--bgblurv; the CSS layers in "v134" + "v404" in app.css). */
-var bgNat = null, bgBlur = "", bgSeq = 0;   // var: applySettings() may run before this line at start-up
-function bgFitApply() {
-  const h = document.documentElement, fit = cleanFit(set.bgFit), app = document.getElementById('app'), r = app ? app.getBoundingClientRect() : null;
-  const W = r && r.width ? r.width : innerWidth, H = r && r.height ? r.height : innerHeight, size = bgSizeFor(fit, bgNat && bgNat.w, bgNat && bgNat.h, W, H);
-  h.style.setProperty('--bgsize', size);
-  h.style.setProperty('--bgblurv', fit !== 'fit' && bgBlur ? `url("${bgBlur}")` : 'none');
-  h.dataset.bgshow = size;
-}
-function bgMeasure(u) {
-  const my = ++bgSeq; bgNat = null; if (bgBlur) { try { URL.revokeObjectURL(bgBlur); } catch { } bgBlur = ''; }
-  if (!u) { bgFitApply(); return; }
-  const im = new Image();
-  im.onload = () => {
-    if (my !== bgSeq) return;
-    const iw = im.naturalWidth, ih = im.naturalHeight; bgNat = { w: iw, h: ih };
-    try {   // the blurred copy: the picture shrunk to 64 px (blurred + a little darker), stretched by the browser over the screen = soft, cheap, never sharp
-      const w = 64, hh = Math.max(8, Math.min(256, Math.round(64 * ih / Math.max(1, iw)))), c = document.createElement('canvas'); c.width = w; c.height = hh;
-      const x = c.getContext('2d'); if ('filter' in x) x.filter = 'blur(2px) brightness(.7) saturate(1.15)';
-      x.drawImage(im, -4, -4, w + 8, hh + 8);
-      c.toBlob(b => { if (my !== bgSeq || !b) return; bgBlur = URL.createObjectURL(b); bgFitApply(); }, 'image/png');
-    } catch { }
-    bgFitApply();
-  };
-  im.onerror = () => { if (my === bgSeq) bgFitApply(); };
-  im.src = u;
-}
-addEventListener('resize', () => { requestAnimationFrame(bgFitApply); });
-function bgSetUrl(u) { const h = document.documentElement; h.style.setProperty('--bgimg', `url("${u}")`); h.dataset.bg = '1'; bgMeasure(u); }
+function bgSetUrl(u) { const h = document.documentElement; h.style.setProperty('--bgimg', `url("${u}")`); h.dataset.bg = '1'; }
 function bgSetMedia(blob) {
   const h = document.documentElement;
   if (bgUrl) { try { URL.revokeObjectURL(bgUrl); } catch {} bgUrl = ''; }
-  if (blob) { bgUrl = URL.createObjectURL(blob); h.style.setProperty('--bgimg', `url("${bgUrl}")`); h.dataset.bg = '1'; bgMeasure(bgUrl); }
-  else { h.style.removeProperty('--bgimg'); delete h.dataset.bg; bgMeasure(''); }
+  if (blob) { bgUrl = URL.createObjectURL(blob); h.style.setProperty('--bgimg', `url("${bgUrl}")`); h.dataset.bg = '1'; }
+  else { h.style.removeProperty('--bgimg'); delete h.dataset.bg; }
 }
 /* v150: bring every saved picture back after a restart. A picture that cannot be read right now is NOT forgotten: it is tried again (2 s, 4 s, 6 s later). When some come back, every place that shows them is repainted: Home, the lists, the mini player and Now Playing. */
 /* v152: ONE routine repaints every place a picture can show: mini player, Now Playing, the screen on top, AND the tab screen hidden underneath (Home, Albums, Playlists ...), keeping each scroll place.
@@ -1472,7 +1243,7 @@ function spOrigOff(id) { const o = soMap(); if (o[id]) { delete o[id]; soSave(o)
 function spReset() { const id = spFor; spDb.del(id).catch(() => {}); spSet(id, null); const m = spMap(); delete m[id]; spSave(m); spOrigOff(id); spDone('Back to the album picture'); }
 function spOrig() { const id = spFor; spDb.del(id).catch(() => {}); spSet(id, null); const m = spMap(); delete m[id]; spSave(m); const o = soMap(); o[id] = 1; soSave(o); spDone('Back to the song\'s original cover'); }   // v208: the song's own picture is deleted and the song is marked to show the cover from its file
 let alpFor = '';
-function alpEdit(id) { alpFor = id; const a = byAlbum(id), mine = alpSongsCustom(id).length; const cw = coverOn() && albumTracks(id).some(canEmbed) ? `<button class="row" data-act="alc-cover" data-id="${id}"><span class="lbl" style="font-size:1.0625rem">Cover inside the files…</span><span class="s">Change the original cover saved in the music files: the whole album or the songs you choose</span></button>` : '';   // v356
+function alpEdit(id) { alpFor = id; const a = byAlbum(id), mine = alpSongsCustom(id).length; const cw = set.coverWrite && albumTracks(id).some(canEmbed) ? `<button class="row" data-act="alc-cover" data-id="${id}"><span class="lbl" style="font-size:1.0625rem">Cover inside the files…</span><span class="s">Change the original cover saved in the music files: the whole album or the songs you choose</span></button>` : '';   // v356
   picSheet('Picture for ' + (a ? a.title : 'album'), !!alpMap()[id], 'alp-pick', 'alp-reset', mine ? 'The cover from the music files, for the album and for every song in it' : 'The cover from the music files', cw, !!mine); }
 function alpDone(msg, mine) { closeIfStill(mine); toast(msg); [...covTint.keys()].forEach(k => { if (k.startsWith(alpFor + '|')) covTint.delete(k); }); repaintAll(); pushWidgetCovers(); Native.updateArtwork(alpFor).catch(() => {}); }
 function alpPick() {   // any picture or GIF, any size, stored untouched; choosing again REPLACES it (same key), nothing old is kept
@@ -1537,12 +1308,8 @@ function custResults(pn) {   // the add list of a custom section: matching album
 let lyPrevT = 0, lyPrevI = 0, lyPrevRaf = 0;
 /* v308 (owner): the preview shows the Apple word fade-in too: each word is a .w span with its start time (fillWords, the same timing and Fade-in speed as the real lyrics) */
 const LYPREV_MS = 1800;
-const LW_NOTE = 'Your own speed: higher = the words light up faster. For lyrics timed per word, their own timing is kept.', LW_NOTE_SYNC = 'Perfect sync sets the timing. Move this to choose your own speed instead (that turns Perfect sync off).';
-function lyPerfectOn() { return set.lyWordFade !== false && set.lyPerfect !== false; }   // v402
-function lyWordSpeedNow() { return lyPerfectOn() ? 100 : set.lyWordSpeed; }   // v402: Perfect sync starts from the natural timing; Custom speed = the slider
-function lyPrevRedo() { document.querySelectorAll('.lyprevbody .ln').forEach(l => { l.innerHTML = lyPrevWords(l.textContent); }); const c = $('.lyprevbody .ln.cur'); if (c) lyPrevSweep(c); }
 function lyPrevWords(text) {
-  const [l] = fillWords([{ t: 0, text }, { t: LYPREV_MS / 1000 }], lyWordSpeedNow());
+  const [l] = fillWords([{ t: 0, text }, { t: LYPREV_MS / 1000 }], set.lyWordSpeed);
   return l.words ? l.words.map(w => `<span class="w" data-wt="${w.t}">${w.w}</span>`).join('') : text;
 }
 function lyPrevSweep(line) {   // the playing preview line: --wp 0..1 per word, the same formula as syncLyrics
@@ -1564,20 +1331,6 @@ function lyPrevStart() {   // the Lyrics animation page: a small copy of the lyr
     lyCenter(ls[lyPrevI], lyPrevI > 0, b); lyPrevSweep(ls[lyPrevI]);
   }, LYPREV_MS);
 }
-/* v395 (owner, video: "Apple style header: when I enable it, the two options below take time to show up; when I disable it they take time to go; it should happen
-   instantly, for every setting that can be enabled or disabled"). A switch only changed itself; the rows it shows or hides (Header cover under Apple style header,
-   ...) were drawn by the next unrelated redraw of the page, seconds later. Now, after a switch, the page is worked out again: if its rows changed, it is redrawn
-   at once in place (scroll kept, no entrance animation) and the tapped switch keeps its look; if only the switch changed, nothing else is touched. */
-let subInner = '';
-const toggleless = h => String(h).replace(/class="toggle[^"]*"/g, 'class="toggle"');
-function syncPage(b) {
-  const top = stack[stack.length - 1]; if (!top || !sub[top.t]) return;
-  let html; try { html = sub[top.t](top.id); } catch { return; }
-  if (toggleless(html) === toggleless(subInner)) { subInner = html; return; }
-  const cls = b && b.className, sel = b && b.dataset && b.dataset.act ? `[data-act="${b.dataset.act}"]${b.dataset.k ? `[data-k="${b.dataset.k}"]` : ''}` : '';
-  renderSub(true);
-  if (sel && cls) { const nb = document.querySelector('#sub ' + sel); if (nb) nb.className = cls; }
-}
 function renderSub(keep = false, back = false) { try { autoSoon(); } catch {} try { setTabSync(); } catch {} try { const tp = stack[stack.length - 1]; $('#app').classList.toggle('lyedit', !!(tp && tp.t === 'lytime')); } catch {}   /* v324: Android Auto copy follows playlist / favourite changes (debounced, sent only when it changed) */   // keep = same screen refreshed in place: no slide-in, scroll position stays. back = returning to the screen below: no slide-in, its saved scroll is put back
   try { barSync(); } catch {}   // v284: the lit icon follows the screen (Settings open = the Settings icon, back = the page underneath)
   const el = $('#sub'); const top = stack[stack.length - 1];
@@ -1586,9 +1339,8 @@ function renderSub(keep = false, back = false) { try { autoSoon(); } catch {} tr
   if (!top) { el.innerHTML = ''; if (back) $('#main').scrollTop = mainY; return; }
   // v145: the Credits picture and the About logo are the SAME DOM nodes before and after a rebuild: nothing is re-decoded and a GIF does not restart.
   const liveNodes = ['lf-credit-gif-pic', 'lf-about-logo'].map(id => document.getElementById(id)).filter(n => n && el.contains(n));
-  const inner = sub[top.t](top.id); subInner = inner;   // v395: what the page shows now (syncPage compares against it)
-  const subHtml = `<div class="screen sub${keep || back ? ' still' : ''}">${inner}</div>`;
-  if (keep && ['lstats', 'lall', 'ldetail', 'lwrap'].includes(top.t) && el.firstChild) morphHtml(el, subHtml);   // v149: the live refresh of the listening screens patches what changed, nothing blinks
+  const subHtml = `<div class="screen sub${keep || back ? ' still' : ''}">${sub[top.t](top.id)}</div>`;
+  if (keep && ['lstats', 'lall', 'ldetail'].includes(top.t) && el.firstChild) morphHtml(el, subHtml);   // v149: the live refresh of the listening screens patches what changed, nothing blinks
   else el.innerHTML = subHtml;
   for (const old of liveNodes) { const fresh = document.getElementById(old.id); if (fresh && fresh !== old) fresh.replaceWith(old); }
   if (liveNodes.length) { creditPicShow(); syncAppLogo(); }
@@ -1610,20 +1362,6 @@ const LAND_Q = '(orientation:landscape) and (max-height:520px)';
 let lsplit = null, miniIdleT = 0;   // v291: miniIdleT = the landscape mini player's hide timer
 const lsplitOf = () => lsplit || (lsplit = makeSplit({ app: $('#app'), bar: () => $('#tabs'), host: $('#mini'), land: () => { try { return matchMedia(LAND_Q).matches; } catch { return false; } },
   reduced: () => document.documentElement.dataset.motion === 'reduce', cfg: () => set.barSplit, durK: () => { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-k')); return Number.isFinite(v) && v > 0 ? v : 1; } }));
-/* v395 (owner: "long song, artist and album names get cut off with dots, fix it in the player and everywhere"): names wrap onto more lines everywhere (app.css).
-   The mini player has a fixed height: there a name that does not fit scrolls (v396: endlessly, start to end, then the same text again after a gap, seamless). */
-const titleLen = s => unesc(String(s || '')).length;
-function marquee(root) {   // v396 (owner: "a smooth scrolling animation that keeps scrolling infinitely, from the start to the end, the song name and the artist / album")
-  if (!root) return;
-  root.querySelectorAll('.mini .meta b, .mini .meta > span').forEach(e => {
-    const old = e.querySelector(':scope > .mq'); if (old) { const one = old.querySelector(':scope > span'); e.innerHTML = one ? one.innerHTML : old.innerHTML; e.classList.remove('mqon'); }
-    const w = e.scrollWidth; if (w - e.clientWidth <= 2) return;
-    const gap = 44, dist = w + gap, sec = Math.max(6, Math.round(dist / 30 * 10) / 10 + 1.2);   // about 30 px a second, the same speed for every name
-    e.innerHTML = `<span class="mq" style="--mq:${-dist}px;--mqs:${sec}s;--mqg:${gap}px"><span>${e.innerHTML}</span><span aria-hidden="true">${e.innerHTML}</span></span>`; e.classList.add('mqon');
-  });
-}
-const marqueeSoon = el => requestAnimationFrame(() => marquee(el));
-addEventListener('resize', () => { clearTimeout(marqueeSoon.t); marqueeSoon.t = setTimeout(() => marquee($('#mini')), 200); });
 function renderMini() {
   const t = Native.current(), el = $('#mini'); try { $('#app').classList.toggle('has-mini', !!t); } catch {}   // BUG-268: no :has() needed
   const had = !!el.querySelector('.mini:not(.leaving):not(.away)');
@@ -1637,10 +1375,10 @@ function renderMini() {
   }
   const a = trackAlbum(t), s = Native.state;
   const h = `<div class="mini"><button class="mini-open" data-act="open-np">${covT(t)}<span class="meta"><b>${t.title}</b><span>${t.trackArtist || a.artist}, ${a.title}</span></span></button>
-    <button class="mb" data-act="prev" aria-label="Previous song">${I.prev}</button><button class="mb" data-act="pp" aria-label="${s.playing ? 'Pause' : 'Play'}">${s.playing ? I.pause : I.play}</button>${deskVolHtml()}<button class="mb" data-act="next" aria-label="Next song">${I.next}</button></div>`;   // v346 (owner): ⏮ back in the mini player
+    <button class="mb" data-act="prev" aria-label="Previous song">${I.prev}</button><button class="mb" data-act="pp" aria-label="${s.playing ? 'Pause' : 'Play'}">${s.playing ? I.pause : I.play}</button><button class="mb" data-act="next" aria-label="Next song">${I.next}</button></div>`;   // v346 (owner): ⏮ back in the mini player
   if (el._h === h) return;   // identical markup (duplicate events) = no rebuild (and a hidden landscape player stays hidden)
   try { if (el.querySelector('.mini.leaving')) lsplitOf().stop(); } catch {}   // music back / a new song during a merge: drop that animation (the new player replaces it)
-  el._h = h; keepFocus(el, () => { el.innerHTML = h; }); marqueeSoon(el);   // v395: a name too long for the mini player slides across (never cut with "…")
+  el._h = h; keepFocus(el, () => { el.innerHTML = h; });
   if (!had) { try { lsplitOf().run(1); } catch {} }   // v288: music just started (or v291: a new song / play / pause brings a hidden landscape player back): split out of the bar
   miniIdleArm();
 }
@@ -1723,14 +1461,14 @@ function renderNP() {
   np.style.setProperty('--np1', hexA(a.g, 1, 'cc')); np.style.setProperty('--np2', hexA(a.g, 1, '88'));
   const h = `<div class="glow"></div><button class="grabbtn" data-act="close-np" style="padding:10px 0;width:100%;background:none;height:auto;margin:0 0 10px;display:block"><span class="grab" style="margin:0 auto;display:block"></span></button>
     <div class="art" role="button" tabindex="0" aria-label="Album cover. Tap to see it full screen, press and hold for lyrics">${artHtml(t, a)}</div>
-    <div class="titles"><div class="t${titleLen(t.title) > 40 ? ' xlong' : titleLen(t.title) > 22 ? ' long' : ''}"><b>${t.title}</b><span>${t.trackArtist || a.artist}, ${a.title}</span></div>${ui.fav ? `<button class="gbtn ${isFav(favs, t.id) ? 'fav' : ''}" data-act="fav" data-tm="${t.id}" aria-label="Favorite">${isFav(favs, t.id) ? I.heartFill : I.heart}</button>` : ''}${ui.more ? `<button class="gbtn" aria-label="More options for ${t.title}" data-act="trackmenu" data-tm="${t.id}">${I.more}</button>` : ''}</div>
+    <div class="titles"><div class="t"><b>${t.title}</b><span>${t.trackArtist || a.artist}, ${a.title}</span></div>${ui.fav ? `<button class="gbtn ${isFav(favs, t.id) ? 'fav' : ''}" data-act="fav" data-tm="${t.id}" aria-label="Favorite">${isFav(favs, t.id) ? I.heartFill : I.heart}</button>` : ''}${ui.more ? `<button class="gbtn" aria-label="More options for ${t.title}" data-act="trackmenu" data-tm="${t.id}">${I.more}</button>` : ''}</div>
     <div class="npmeta">${ui.badge ? `<div class="chip green badge"><i></i>${quality(t)}</div>` : ''}${ui.bt ? btChipHtml() : ''}</div>${sleepPillHtml()}
     <div class="scrub" id="scrub"><div class="rail"></div><div class="fill" id="fill"><i></i></div><i class="abm" id="abA"></i><i class="abm" id="abB"></i><div class="thumb" id="thumb"></div></div>
     <div class="times"${ui.times ? '' : ' style="visibility:hidden"'}><span id="tl">${timeTexts(0, 0, set.timeStyle).tl}</span><span id="tr">${timeTexts(0, 0, set.timeStyle).tr}</span></div>
     <div class="transport"><button class="sbtn ${s.shuffle ? 'on' : ''}" data-act="shuf"${ui.shuf ? '' : ' style="visibility:hidden" tabindex="-1" aria-hidden="true"'}>${I.shuffle}</button>
       <div class="cluster"><button data-act="prev">${I.prev}</button><button class="pp" data-act="pp">${s.playing ? I.pause : I.play}</button><button data-act="next">${I.next}</button></div>
       <button class="sbtn ${s.repeat !== 'off' ? 'on' : ''}" data-act="rep"${ui.rep ? '' : ' style="visibility:hidden" tabindex="-1" aria-hidden="true"'}>${s.repeat === 'one' ? I.repeat1 : I.repeat}</button></div>
-    <div class="bottom">${npButtons(ui, set.castOn !== false).map(k => npBtnHtml(k, t)).join('')}</div>${Native.isDesktop ? `<div class="npvol">${deskVolHtml()}</div>` : ''}`;
+    <div class="bottom">${npButtons(ui, set.castOn !== false).map(k => npBtnHtml(k, t)).join('')}</div>`;
   if (np._h === h) return; np._h = h; keepFocus(np, () => { np.innerHTML = h; });
   const fresh = np.querySelector('.cvmedia');
   if (liveMedia && fresh && liveMedia.getAttribute('src') === fresh.getAttribute('src') && liveMedia.tagName === fresh.tagName) fresh.replaceWith(liveMedia);
@@ -1764,7 +1502,7 @@ function paintScrub(pos, dur) {
   if (!scr.w) scr.w = $('#scrub').offsetWidth;
   pos = dur > 0 ? Math.min(dur, Math.max(0, pos)) : 0; const p = dur > 0 ? pos / dur : 0;
   f.firstElementChild.style.transform = `translate3d(${((p - 1) * 100).toFixed(3)}%,0,0)`;
-  th.style.transform = `translate3d(${(p * scr.w).toFixed(2)}px,0,0)`;   // v394: transform (works in every WebView); the knob has no scale any more (v392), so nothing multiplies its place. v392 (owner: "the glass circle on the playing line flies off when I tap the line"): the knob is placed with translate, nothing can multiply its place
+  th.style.transform = `translate3d(${(p * scr.w).toFixed(2)}px,0,0)`;
   const { tl, tr, played, aria } = timeTexts(pos, dur, set.timeStyle);   // Settings > Playing bar time decides what the two texts say
   if (tl !== scr.tl) {
     scr.tl = tl; $('#tl').textContent = tl;
@@ -1792,8 +1530,6 @@ function progress(pos, dur) {
   if (playing) scrubKick();
 }
 window.addEventListener('resize', () => { scr.w = 0; });
-/* v392: turning the phone (Landscape mode on the lyrics) changes where the playing line sits: put it back in the middle at once, if the lyrics follow the song */
-let lyRotT = 0; window.addEventListener('resize', () => { clearTimeout(lyRotT); lyRotT = setTimeout(() => { if (!$('#lyr')?.classList.contains('open') || lyFree) return; const el = document.querySelector(`#lyrbody [data-li="${lyrIdx}"]`); if (el) lyCenter(el, false); }, 120); });
 function markPlaying() { const c = Native.current(); document.querySelectorAll('[data-tid]').forEach(r => r.classList.toggle('playing', !!c && r.dataset.tid === c.id));
   document.querySelectorAll('[data-aid]').forEach(r => r.classList.toggle('aplay', aplay(r.dataset.aid))); }   // v149: the album of the playing song turns red
 
@@ -1865,13 +1601,13 @@ async function loadLib(rescan, forceArt = false, quiet = false, fx = false) {
       prep.catch(() => {});
       r = await Native.getLibrary();   // v156: Home is drawn the moment the songs arrive; favourites / stats / playlists finish a moment later and update it
       hasFolder = !!r.hasFolder;
-      if (r.tracks.length) { infoCache.clear(); setLibrary(r.tracks); tagPrune(); lrcPinApply(); applied = true; libLoading = false; warmFirst(); renderMain(); renderSub(); }
+      if (r.tracks.length) { infoCache.clear(); setLibrary(r.tracks); tagPrune(); applied = true; libLoading = false; warmFirst(); renderMain(); renderSub(); }
       await prep;
       // A saved library that is already there is NEVER rescanned with the big card. Only a folder that was never scanned (no cache file) shows it; a cache that exists but came back empty is re-checked quietly.
       if (!r.tracks.length && r.hasFolder) r = await runScan(r.cached !== false ? true : false);
     }
     libLoading = false; ppEnsureAll().catch(() => {});
-    if (r.tracks.length) { if (!applied) { infoCache.clear(); setLibrary(r.tracks); tagPrune(); lrcPinApply(); } if (rescan) await loadPlaylists(); await relinkSaved(); autoSoon(); if (rescan && !quiet && !scanView.shown) toast(`${tracks.length} songs`); } else { infoCache.clear(); setLibrary([]); if (rescan) await loadPlaylists(); if (rescan) toast('No music files found'); }
+    if (r.tracks.length) { if (!applied) { infoCache.clear(); setLibrary(r.tracks); tagPrune(); } if (rescan) await loadPlaylists(); await relinkSaved(); autoSoon(); if (rescan && !quiet && !scanView.shown) toast(`${tracks.length} songs`); } else { infoCache.clear(); setLibrary([]); if (rescan) await loadPlaylists(); if (rescan) toast('No music files found'); }
     renderMain(); renderSub(); pushWidgetCovers(); warmCovers();
   } catch (e) { libLoading = false; renderMain(); if (!isBusy(e)) toast('Library: ' + (e.message || e)); }
   if (!sessionTried) { sessionTried = true; await Promise.resolve(restoreSession()).catch(() => {}); sleepResume(); picsSynced.then(() => Native.updateArtwork()).catch(() => {}); }   // T8-rest: put the last queue back (paused) once the songs are known
@@ -1886,7 +1622,7 @@ async function autoCheck() {
     const msg = changeText({ added: r.newSongs, removed: r.removed });
     if (msg || r.touched || r.added) {   // library really changed: swap it in without losing the scroll position
       const m = $('#main'), y1 = stack.length ? mainY : m.scrollTop;   // Bug 12: #main is display:none under a sub screen, so its place lives in mainY
-      infoCache.clear(); setLibrary(r.tracks); tagPrune(); lrcPinApply(); await loadPlaylists(); await relinkSaved();
+      infoCache.clear(); setLibrary(r.tracks); tagPrune(); await loadPlaylists(); await relinkSaved();
       renderMain(); renderSub(true);                                   // keep = no slide-in replay; renderSub puts the sub screen's scroll back itself
       if (stack.length) mainY = y1; else m.scrollTop = y1;
     }
@@ -1924,8 +1660,7 @@ function setTabPct(v) {
 }
 let popBlob = '';   // v129: object URL of the picture in the open popup; revoked when the sheet closes
 const freePopBlob = () => { if (popBlob) { try { URL.revokeObjectURL(popBlob); } catch {} popBlob = ''; } };
-const closeSheet = () => { if ((updPending || deskU) && updSheetOpen()) return;   // v405g: the Windows update card too (like the phone)
-    // v138: the update screen cannot be closed (back button, Escape, taps outside): only installing the update ends it
+const closeSheet = () => { if (updPending && updSheetOpen()) return;   // v138: the update screen cannot be closed (back button, Escape, taps outside): only installing the update ends it
   try { const pcd = document.querySelector('#sheet .sheetbox.popcard:not([data-upd])'); if (pcd && pcd.querySelector('[data-act="notif-later"]')) localStorage.setItem('lf.notifAsked', '1'); } catch {}   // BUG-38: Back / dismiss counts as an answer, the card does not return on every resume
   const puShown = popUnseen && popUnseen.el && popUnseen.el.isConnected ? popUnseen : null;   // BUG-40: the person saw this popup and closed it before the update check ended: it counts as seen
   $('#sheet').innerHTML = ''; freePopBlob(); try { lsx && lsx.releaseSnap && lsx.releaseSnap(); } catch {}   // BUG-261
@@ -2078,7 +1813,7 @@ async function fetchUpdate(u, retry = false) {   // v142: enqueue the Android fo
   } finally { updFetchInFlight.delete(u.id); }
 }
 async function startUpdateCheck() {
-  if (!Native.isNative || Native.isDesktop || updBusy || Date.now() - updAsked < 900) return;   // the Windows app checks GitHub itself (desktop/main.cjs)
+  if (!Native.isNative || updBusy || Date.now() - updAsked < 900) return;
   updAsked = Date.now();
   updBusy = true;
   try {
@@ -2113,7 +1848,6 @@ async function startUpdateCheck() {
 /* v104: same look as the notification popup: black background, centered text, liquid glass buttons */
 async function checkNow() {
   if (!Native.isNative) { toast('Updates are checked in the installed app'); return; }
-  if (Native.isDesktop) { toast('Checking…'); window.lfDesktop.checkUpdate().catch(() => toast('Could not check for updates')); return; }   // the answer comes as onDeskUpdate (deskUpd below)   // Windows app: its own update check (installer from the GitHub release)
   if (updBusy) { toast('An update check is already running'); return; }
   toast('Checking…');
   updBusy = true;
@@ -2302,7 +2036,6 @@ async function startPopup() {
     let firstTime = false; try { firstTime = !localStorage.getItem('lf.popFirst'); } catch {}
     if (!pic && wantsPerm && man && popTries < 3) { popRetry(); return; }   // v208: a picture IS uploaded but slow: it gets about 10 s before the plain card shows
     if (!pic && !firstTime && !wantsPerm) return;
-    if (!pic && Native.isDesktop) return;   // Windows app: no notification permission to ask for, so only a real uploaded picture opens the card
     if (pic && !fresh && !wantsPerm) { URL.revokeObjectURL(pic.src); return; }
     if (notifSheet(pic, needPerm)) { if (needPerm) permShownOpen = true; freePopBlob(); popBlob = pic ? pic.src : ''; if (!pic) { try { localStorage.setItem('lf.popFirst', '1'); } catch {} } }   // v208: the plain first-time card is shown once
     else if (pic) { try { URL.revokeObjectURL(pic.src); } catch {} }   // identical card already on screen: keep it, drop the duplicate download
@@ -2891,18 +2624,12 @@ async function relinkSaved() {
   try {
     if (!tracks.length) return;
     const keys = cleanKeys(await store.get(IDKEYS_FILE).catch(() => null));
-    const lyIds = [...Object.keys(lySrcAll()), ...Object.keys(lrcPins())];   // v383: the per-song lyrics choice (LRC file / Embedded lyrics) and a chosen .lrc follow the song too
-    const r = relinkIds({ favs, stats, playlists: savablePlaylists(), keys, pics: [...Object.keys(spMap()), ...lyIds] }, tracks);
+    const r = relinkIds({ favs, stats, playlists: savablePlaylists(), keys, pics: Object.keys(spMap()) }, tracks);
     if (r.favsChanged) { favs = r.favs; saveUser(FAV_FILE, favs).catch(() => logLine('W', 'relink: could not save favorites')); }
     if (r.statsChanged) { stats = r.stats; saveUser(STATS_FILE, stats).catch(() => logLine('W', 'relink: could not save stats')); }
     if (r.playlistsChanged) { setPlaylists(r.playlists); savePl(); }
     if (r.keysChanged) store.set(IDKEYS_FILE, r.keys).catch(() => logLine('W', 'relink: could not save id keys'));
-    if (r.picMoves.length) {
-      const ls = { ...lySrcAll() }, lp = { ...lrcPins() }; let lc = false, pc = false;
-      for (const [from, to] of r.picMoves) { if (ls[from] && !ls[to]) { ls[to] = ls[from]; delete ls[from]; lc = true; } if (lp[from] && !lp[to]) { lp[to] = lp[from]; delete lp[from]; pc = true; } }
-      if (lc) lsSet('lf.lysrc', ls); if (pc) lsSet('lf.lrcpin', lp);
-      await movePics(r.picMoves);
-    }
+    if (r.picMoves.length) await movePics(r.picMoves);
     if (r.moved) { logLine('I', 'relink: ' + r.moved + ' saved song(s) matched to their new ids by path'); refreshHome(); }
   } catch (e) { logLine('W', 'relink failed:', e && e.message || e); }
 }
@@ -2984,10 +2711,7 @@ function queueSaveNow() {
 }
 const unescHtml = x => String(x ?? '').replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[k]));
 /* --- tag editing --- */
-/* v379 (owner: "no saved in app data at all"): tags are only ever written INTO the music file. tagEditsNow is a short bridge in memory (never stored): the new tags
-   show at once while the app reads the changed file again, and the bridge goes when the file says the same (tagPrune). Tag edits an older version kept in the app are removed once. */
-try { localStorage.removeItem('lf.tagedits'); } catch {}
-let tagEditsNow = {}; setTagEdits(tagEditsNow);
+let tagEditsNow = cleanTagEdits(lsGet('lf.tagedits', {})); setTagEdits(tagEditsNow);
 let tagTid = '';
 const TAG_LABEL = { title: 'Title', artist: 'Artist', album: 'Album', albumArtist: 'Album artist', genre: 'Genre', year: 'Year', track: 'Track number', composer: 'Composer', lyricist: 'Lyricist', disc: 'Disc number', comment: 'Comment', label: 'Label' };
 /* v344 (owner: "edited tags must really be written into the file so other music apps show them after a rescan, especially the year; and improve undo"):
@@ -3009,8 +2733,8 @@ function tagSheet(t) {
   const fmt = String(t.fmt || 'FLAC').toUpperCase(), canWrite = canEmbed(t), file = songFile(t);   // v339: every format TagWriter knows
   $('#sheet').innerHTML = sheetHtml(`<b>Edit tags</b><p>${t.title}</p>
     ${TAG_KEYS.map(k => `<label class="tagrow"><span>${TAG_LABEL[k]}</span><div class="searchpill field${k === 'comment' ? ' tagarea' : ''}">${k === 'comment' ? `<textarea data-tag="${k}" rows="2" autocomplete="off" aria-label="${TAG_LABEL[k]}">${E(val[k])}</textarea>` : `<input data-tag="${k}" value="${E(val[k])}" ${k === 'year' || k === 'track' || k === 'disc' ? 'inputmode="numeric"' : ''} autocomplete="off" aria-label="${TAG_LABEL[k]}">`}</div></label>`).join('')}
-    <p class="tagnote">${canWrite ? `<b>Overwrite the file</b>: the tags inside ${E(file)} are changed, and the phone's media library reads it again, so other music apps show the new tags too. Only the fields you change are written. It can be undone for 24 hours.` : `${E(file)} is a ${fmt} file: the app can not write tags into this kind of file (FLAC, MP3, AAC / ALAC, Opus, Ogg and WAV only), so nothing can be changed here.`}</p>
-    <div class="actions tagacts">${h && h.file ? `<button data-act="tag-undo">Undo last change<small>puts the old tags back into the file · ${agoTxt(Date.now() - h.at)}</small></button>` : ''}<button data-act="sheet-close">Cancel</button>${canWrite ? '<button class="primary" data-act="tag-write">Overwrite the file</button>' : ''}</div>`);
+    <p class="tagnote">${canWrite ? `<b>Save in app only</b>: only Liquid Dark shows the change; ${E(file)} stays as it is.<br><b>Overwrite the file</b>: the tags inside ${E(file)} are changed, and the phone's media library reads it again, so other music apps show the new tags too.<br>Both can be undone for 24 hours.` : `Writing into the file works for FLAC, MP3, AAC / ALAC (.m4a), Opus and Ogg; this song is ${fmt}, so the change is saved in the app (it can be undone for 24 hours).`}</p>
+    <div class="actions tagacts">${h ? `<button data-act="tag-undo">Undo last change<small>${E(h.file ? 'puts the old tags back into the file' : 'back to before')} · ${agoTxt(Date.now() - h.at)}</small></button>` : ''}${tagEditsNow[t.uri] && !(h && h.file) ? '<button data-act="tag-useFile">Use the tags in the file</button>' : ''}<button data-act="sheet-close">Cancel</button><button data-act="tag-save">Save in app only</button>${canWrite ? '<button class="primary" data-act="tag-write">Overwrite the file</button>' : ''}</div>`);
   tagFill(t);   // v345
 }
 /* v345: Edit tags shows what the FILE says (read fresh), so a field the app never scanned (lyricist, comment) is not shown empty and then erased */
@@ -3029,68 +2753,45 @@ function tagRefresh() { setTagEdits(tagEditsNow); rebuildLibrary(); try { render
 function tagPrune() {
   let n = null;
   for (const [uri, e] of Object.entries(tagEditsNow)) { const r = rawOf(uri); if (!r || !e._file) continue; if (TAG_KEYS.every(k => !(k in e) || String(e[k] ?? '') === String(r[k] ?? ''))) { n = n || { ...tagEditsNow }; delete n[uri]; } }
-  if (n) { tagEditsNow = n; setTagEdits(n); }
+  if (n) { tagEditsNow = n; lsSet('lf.tagedits', n); setTagEdits(n); }
 }
 function tagWriteFile(t, vals, okMsg, after) {   // writes these tags into the song; the media library is told to read it again (native side)
   const go = () => Native.writeTags({ uri: t.uri, ...vals, id: t.id }).then(r => { infoCache.delete(t.id); delete tagFileNow[t.uri]; after && after(true, r); okMsg && toastUndo(okMsg, () => tagUndoLast(t.uri)); }).catch(e => {   // v346: after a write, Song info reads the file again
     const m = String(e && e.message || e);
-    if (/needs-write/.test(m)) { toast('Allow Liquid Dark to change files in your music folder'); Native.allowWrite().then(go).catch(() => { after && after(false); toast('Not changed: no permission to change the file'); }); }
-    else { after && after(false); toast('Not changed: ' + fileErr(m), 5200); }   // v379: nothing is kept in the app
+    if (/needs-write/.test(m)) { toast('Allow Liquid Dark to change files in your music folder'); Native.allowWrite().then(go).catch(() => { after && after(false); toast('Saved in the app only (no permission to change the file)'); }); }
+    else { after && after(false); toast('Saved in the app. The file could not be changed: ' + m.slice(0, 60)); }
   });
   go();
 }
-/* v380 (owner: "before changing tags it should ask for confirmation"): Overwrite the file first shows exactly what changes (old -> new) in which file; only
-   "Write into the file" there writes. Back returns to the fields with everything you typed. */
-let tagPend = null;   // { tid, f: the field values typed }
-const tagFields = () => { const f = {}; document.querySelectorAll('#sheet [data-tag]').forEach(i => { f[i.dataset.tag] = i.value; }); return f; };
-function tagChanges(t, f) {
-  const c = cleanTagEdit(f), before = { ...tagValsOf(t), ...tagOrig };
+function tagSave(write) {
+  const t = tracks.find(x => x.id === tagTid); if (!t) return closeSheet();
+  const f = {}; document.querySelectorAll('#sheet [data-tag]').forEach(i => { f[i.dataset.tag] = i.value; });
+  const c = cleanTagEdit(f); if (!c.title) return toast('The title can not be empty');
+  const before = { ...tagValsOf(t), ...tagOrig }, beforeFile = tagFileNow[t.uri] ? { ...tagFileNow[t.uri] } : tagValsOf(t, false), prevEdit = tagEditsNow[t.uri] || null;
   const same = (a, b) => String(a ?? '').trim() === String(b ?? '').trim();
   const changed = TAG_KEYS.filter(k => !same(c[k], before[k]) && !(k === 'track' && parseInt(before[k], 10) === c[k]) && !(k === 'disc' && parseInt(before[k], 10) === c[k]) && !(k === 'year' && parseInt(before[k], 10) === c[k]));   // v345: only what you changed is written; a field you did not touch is never erased
-  return { c, before, changed };
-}
-function tagAsk() {
-  const t = tracks.find(x => x.id === tagTid); if (!t) return closeSheet();
-  if (!canEmbed(t)) { closeSheet(); return toast('The app can not write tags into this kind of file'); }
-  const f = tagFields(), { c, before, changed } = tagChanges(t, f); if (!c.title) return toast('The title can not be empty');
-  tagPend = { tid: t.id, f, orig: { ...tagOrig } };   // orig = what the fields showed (the file's values): Back must compare against the same
-  const show = v => v === '' || v == null ? '<i>empty</i>' : E(String(v));
-  const list = changed.length ? changed.map(k => `<div class="setrow"><div class="tx"><b>${TAG_LABEL[k]}</b><span>${show(before[k])} → ${show(c[k] ?? '')}</span></div></div>`).join('') : `<p class="tagnote">No field was changed. The file is still written once (that also puts the year where every app finds it).</p>`;
-  $('#sheet').innerHTML = sheetHtml(`<b>Write these tags into the file?</b><p>${E(songFile(t))}</p><div class="setcard">${list}</div>
-    <p class="tagnote">This changes the music file on your phone; other music apps show it too. You can undo it for 24 hours.</p>
-    <div class="actions tagacts"><button data-act="tag-back">Back</button><button class="primary" data-act="tag-write-ok">Write into the file</button></div>`);
-}
-function tagBack() {
-  const p = tagPend, t = p && tracks.find(x => x.id === p.tid); if (!t) return closeSheet();
-  tagSheet(t); document.querySelectorAll('#sheet [data-tag]').forEach(i => { const k = i.dataset.tag; if (k in p.f) { i.value = p.f[k]; i.dataset.touched = '1'; } }); tagOrig = { ...(p.orig || {}) };   // every field as you left it; the file read is not applied over it
-}
-function tagSave() {   // v379: always INTO the file (there is no "Save in app only" any more); v380: called from the confirmation only
-  const p = tagPend; tagPend = null; const t = p && tracks.find(x => x.id === p.tid); if (!t) return closeSheet();
-  if (!canEmbed(t)) { closeSheet(); return toast('The app can not write tags into this kind of file'); }
-  const { c, before, changed } = tagChanges(t, p.f); if (!c.title) return toast('The title can not be empty');
-  const beforeFile = tagFileNow[t.uri] ? { ...tagFileNow[t.uri] } : tagValsOf(t, false), prevEdit = tagEditsNow[t.uri] || null;
-  const h = tagHist(); h[t.uri] = [{ at: Date.now(), before, beforeFile, prevEdit, file: true, keys: changed }, ...(h[t.uri] || [])].slice(0, 10); tagHistSet(h);
-  tagEditsNow = { ...tagEditsNow, [t.uri]: { ...c, _file: 1 } };   // shown at once (memory only) while the app reads the changed file again
+  if (!changed.length && !write) { closeSheet(); return toast('Nothing was changed'); }
+  const h = tagHist(); h[t.uri] = [{ at: Date.now(), before, beforeFile, prevEdit, file: !!write, keys: changed }, ...(h[t.uri] || [])].slice(0, 10); tagHistSet(h);
+  tagEditsNow = { ...tagEditsNow, [t.uri]: write ? { ...c, _file: 1 } : c }; if (!lsSet('lf.tagedits', tagEditsNow)) return;   // shown at once; a file write keeps it until the app reads the file again
   closeSheet(); tagRefresh();
+  if (!write) return toastUndo('Saved in the app only', () => tagUndoLast(t.uri));
   const vals = {}; for (const k of changed) vals[k] = c[k] == null ? '' : String(c[k]);   // v345: only the changed fields (an emptied one is removed from the file). With none changed the file is still rewritten: that adds the year where Android reads it
   if (!changed.length && before.year) vals.year = String(before.year);   // "Overwrite the file" with nothing changed = put the year where every app finds it
-  tagWriteFile(t, vals, `Written into ${songFile(t)}. Other music apps see it now`, ok => {
-    if (ok) { try { loadLib(true, false, true); } catch {} return; }   // v379: the app reads the file again (quietly), so what it shows is what the file says
-    const hh = tagHist(); if (hh[t.uri] && hh[t.uri][0]) { hh[t.uri] = hh[t.uri].slice(1); tagHistSet(hh); }   // v379: a failed write leaves nothing behind: no app edit, no undo step
-    const n = { ...tagEditsNow }; if (prevEdit) n[t.uri] = prevEdit; else delete n[t.uri]; tagEditsNow = n; tagRefresh();
-  });
+  tagWriteFile(t, vals, `Written into ${songFile(t)}. Other music apps see it now`, ok => { if (!ok) { const hh = tagHist(); if (hh[t.uri] && hh[t.uri][0]) { hh[t.uri][0].file = false; tagHistSet(hh); } } });
 }
 function tagUndoLast(uri) {
   const h = tagHist(), l = h[uri] || [], e = l[0]; const t = tracks.find(x => x.uri === uri);
   if (!e || !t) return toast('Nothing to undo');
   h[uri] = l.slice(1); tagHistSet(h);
-  if (!e.file) return toast('Nothing to undo');   // v379: only changes written into the file can be undone (there are no app-only tags any more)
-  const n = { ...tagEditsNow }; n[uri] = { ...cleanTagEdit(e.before), _file: 1 };   // shown at once while the old tags go back into the file
-  tagEditsNow = n; closeSheet(); tagRefresh();
+  const n = { ...tagEditsNow }; if (e.prevEdit) n[uri] = e.prevEdit; else delete n[uri];
+  if (e.file) n[uri] = { ...cleanTagEdit(e.before), _file: 1 };   // shown at once while the old tags go back into the file
+  tagEditsNow = n; lsSet('lf.tagedits', n); closeSheet(); tagRefresh();
+  if (!e.file) return toast('Undone: the tags are back to before');
   const vals = {}; for (const k of (e.keys && e.keys.length ? e.keys : TAG_KEYS)) vals[k] = String((e.beforeFile || e.before)[k] ?? '');   // v345: only the fields that change touched
-  tagWriteFile(t, vals, '', ok => { if (ok) { const m = { ...tagEditsNow }; if (e.prevEdit) m[uri] = e.prevEdit; else m[uri] = { ...cleanTagEdit(vals), _file: 1 }; tagEditsNow = m; tagRefresh(); try { loadLib(true, false, true); } catch {} toast(`Undone: ${songFile(t)} has its old tags again`); } });
+  tagWriteFile(t, vals, '', ok => { if (ok) { const m = { ...tagEditsNow }; if (e.prevEdit) m[uri] = e.prevEdit; else m[uri] = { ...cleanTagEdit(vals), _file: 1 }; tagEditsNow = m; lsSet('lf.tagedits', m); tagRefresh(); toast(`Undone: ${songFile(t)} has its old tags again`); } });
 }
 function tagUndo() { const t = tracks.find(x => x.id === tagTid); if (!t) return closeSheet(); tagUndoLast(t.uri); }
+function tagUseFile() { const t = tracks.find(x => x.id === tagTid); if (!t) return closeSheet(); const prev = tagEditsNow[t.uri]; const n = { ...tagEditsNow }; delete n[t.uri]; tagEditsNow = n; lsSet('lf.tagedits', n); closeSheet(); tagRefresh(); toastUndo('Back to the tags in the file', () => { tagEditsNow = { ...tagEditsNow, [t.uri]: prev }; lsSet('lf.tagedits', tagEditsNow); tagRefresh(); toast('Your app edits are back'); }); }
 /* v347 (owner: "users can change the embedded original album or song cover, kept deep in Settings, with a confirmation"):
    Settings > Library > Covers inside music files (off by default). Then a song's ⋯ menu / an album page / Song info's cover: pick a picture -> preview ->
    "Replace the cover?" -> written INTO the file(s) (the music checked, a safety copy, the media library told; see writeTags) -> Undo puts the old cover back. */
@@ -3098,10 +2799,8 @@ let covPending = null;
 /* v356 (owner: "change the cover for an entire album too and a single song too"): an album first asks WHICH songs: the whole album, or the songs you tick.
    Songs whose file can not hold a cover the app writes are shown and skipped, with the reason (v357: every format the app plays can, WAV included). A single song still goes straight to the picture (⋯ menu, Song info). */
 let covSel = null;   // { albumId, label, ok: [tracks that can hold a cover], no: [tracks that can not], ids: Set of chosen track ids }
-/* v392 (owner: "add an option to disable the cover inside the files, like tag editing"): Settings > Library > Cover inside the files (on by default). Off = no way to write a cover into the files
-   anywhere (album page button, the Album picture sheet, the song ⋯ menu, Song info); album pages keep only Album picture or GIF. */
-const coverOn = () => set.coverIn !== false;
 function coverChoose(albumId) {
+  if (!set.coverWrite) return toast('Turn on Settings > Library > Covers inside music files first', 3600);
   const ts = albumTracks(albumId), ok = ts.filter(canEmbed), no = ts.filter(t => !canEmbed(t)), label = unescHtml((byAlbum(albumId) || {}).title || 'this album');
   if (!ok.length) return toast('None of these songs can hold a cover the app can write');
   covSel = { albumId, label, ok, no, ids: new Set(ok.map(t => t.id)) };
@@ -3125,23 +2824,11 @@ function coverSelDone() {
   if (!covSel || !covSel.ids.size) return; const { ok, ids, label } = covSel, list = ok.filter(t => ids.has(t.id));
   coverPick(list, list.length === ok.length ? label : `${list.length} of ${ok.length} songs of ${label}`);
 }
-/* v380 (owner): "for editing the original cover inside the file it should say choose a picture only, and ask for confirmation". The cover inside a music file is
-   always a still picture (JPEG / PNG; WebP and others become JPEG). A GIF or a video is refused here: that is "Song / Album picture or GIF", which only Liquid Dark shows. */
-let covPickFor = null;
 function coverPick(list, label) {
+  if (!set.coverWrite) return toast('Turn on Settings > Library > Covers inside music files first', 3600);
   list = list.filter(canEmbed); if (!list.length) return toast('This kind of file can not hold a cover the app can write');
-  covPickFor = { list, label }; const n = list.length;
-  $('#sheet').innerHTML = sheetHtml(`<b>Cover inside the file${n > 1 ? 's' : ''}</b><p>${E(label)}</p>
-    <p class="tagnote">Choose a <b>picture</b> (JPEG, PNG or WebP). It replaces the original cover saved inside ${n === 1 ? E(songFile(list[0])) : `${n} songs`}, so other music apps show it too. A GIF or a video can not be a cover inside a music file: for those use “Song picture or GIF” / “Album picture or GIF”, which only Liquid Dark shows.</p>
-    <div class="actions tagacts"><button data-act="sheet-close">Cancel</button><button class="primary" data-act="cov-choose">Choose a picture</button></div>`);
-}
-function coverChooseFile() {
-  const c = covPickFor; if (!c) return;
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/jpeg,image/png,image/webp'; inp.style.display = 'none'; document.body.appendChild(inp);
-  inp.onchange = async () => { const f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
-    if (/gif/i.test(f.type || '') || /\.gif$/i.test(f.name || '') || /^video\//i.test(f.type || '')) return toast('That is a GIF / video: the cover inside a music file must be a picture (JPEG, PNG or WebP)', 4200);
-    if (f.type && !/^image\//i.test(f.type)) return toast('Please choose a picture (JPEG, PNG or WebP)');
-    try { coverPreview(c.list, await coverPrep(f), c.label); } catch { toast('That picture could not be used'); } };
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/jpeg,image/png,image/webp,image/*'; inp.style.display = 'none'; document.body.appendChild(inp);
+  inp.onchange = async () => { const f = inp.files && inp.files[0]; inp.remove(); if (!f) return; try { coverPreview(list, await coverPrep(f), label); } catch { toast('That picture could not be used'); } };
   inp.click();
 }
 /* JPEG / PNG up to 8 MB and 3000 px go in as they are; anything else (WebP, a huge photo) becomes a JPEG of at most 2000 px */
@@ -3176,111 +2863,25 @@ async function coverWrite() {
   for (const [i, t] of list.entries()) {
     toast(n === 1 ? 'Saving the cover into the file…' : `Saving the cover: ${i + 1} of ${n}…`, 60000);   // v356: progress, song by song
     try { const r = await one(t).catch(async e => { if (/needs-write/.test(String(e && e.message || e))) { await Native.allowWrite(); return one(t); } throw e; }); done.push({ uri: t.uri, id: t.id, old: (r && r.oldCover) || '' }); infoCache.delete(t.id); }
-    catch (e) { fail++; failed.push(songFile(t)); why = fileErr(e && e.message || e); }
+    catch (e) { fail++; failed.push(songFile(t)); why = String(e && e.message || e).slice(0, 80); }
   }
   covSel = null;
   if (!done.length) return toast('The cover could not be changed: ' + why, 4200);
   const h = lsGet('lf.covhist', []); lsSet('lf.covhist', [{ at: Date.now(), items: done }, ...(Array.isArray(h) ? h : [])].filter(e => Date.now() - e.at < 24 * 3600 * 1000).slice(0, 10));
-  afterCoverChange(done.map(d => d.id));   // the app reads the changed files again (quietly) and shows the new cover everywhere (v380: lyrics background too)
+  try { loadLib(true, false, true); } catch {}   // the app reads the changed files again (quietly) and shows the new cover
   const names = failed.slice(0, 2).join(', ') + (failed.length > 2 ? ` and ${failed.length - 2} more` : '');
   toastUndo(`Cover replaced in ${n === 1 ? '1 song' : `${done.length} of ${n} songs`}${fail ? `. Not changed: ${names} (${why})` : ''}. Other apps show it after they refresh`, () => coverUndo(done), fail ? 12000 : 8000);
-}
-/* v380 (owner: "in the snapshot give the option: our custom GIFs / pictures, or the original song / album covers"): your own picture for an album, a song
-   (else its album's) or an artist, as an address the snapshot can draw (a GIF gives its first frame). '' = none: the snapshot uses the original cover. */
-/* v387 (owner: "in Wrapped the artist picture must be the one the Home screen shows; my own picture / GIF only when I chose one"): the same picture as artistCov():
-   Original covers = the album you chose as the artist photo, else the cover of the artist's first song (as on Home), never your uploaded photo / GIF;
-   My pictures & GIFs = your artist photo / GIF, else your picture of that album, else the same original. Returns { url, g } (url for the colours, g = the CSS picture). */
-function wrapArtistArt(n0, own) {
-  const n = String(n0 || ''), urlOf = g => { const m = /url\('([^']+)'\)/.exec(String(g || '')); return m ? m[1] : ''; }, v = String(apicMap()[apicKey(n)] || '');
-  if (own) { const c = apicOf(n); if (c) return { url: urlOf(c.g), g: c.g, own: !v.startsWith('album:') }; }
-  else if (v.startsWith('album:')) { const al = albums.find(x => x.id === v.slice(6)); if (al) return { url: al.cover || '', g: al.g0 || al.g || '' }; }
-  const t = artistTracks(n)[0], a = t ? trackAlbum(t) : null; if (!a) return null;
-  if (own) { const u = alpUrls.get(a.id); if (u) return { url: u, g: '', own: true }; }
-  return { url: a.cover || '', g: a.g0 || a.g || '' };
-}
-function snapOwnCover(kind, e) {
-  const urlOf = g => { const m = /url\('([^']+)'\)/.exec(String(g || '')); return m ? m[1] : ''; };
-  if (kind === 'album') return alpUrls.get(e.id) || '';
-  if (kind === 'song') { const t = tracks.find(x => x.id === e.id); if (!t || soHas(t)) return ''; return spUrls.get(t.id) || alpUrls.get(t.albumId) || ''; }
-  const c = apicOf(String(e.name || e.id || '')); return c ? urlOf(c.g) : '';
-}
-/* v380 (owner): "when we change the original cover, immediately update the lyrics background too, sometimes they are stuck". After the files are read again,
-   the colours of the changed songs / albums are dropped and everything that shows the cover is painted again: lists, player, lyrics screen, notification, widgets. */
-async function afterCoverChange(ids) {
-  try { await loadLib(true, false, true); } catch {}
-  const set1 = new Set(ids), als = new Set(tracks.filter(t => set1.has(t.id)).map(t => t.albumId));
-  for (const k of [...covTint.keys()]) { const id = k.split('|')[0]; if (set1.has(id) || als.has(id)) covTint.delete(k); }
-  try { repaintAll(); } catch {} try { pushWidgetCovers(); } catch {}
-  for (const a of als) Native.updateArtwork(a).catch(() => {});
-  const c = Native.current(); if (c && (set1.has(c.id) || als.has(c.albumId)) && $('#lyr.open')) { try { lyricsLoad(); } catch {} }
 }
 async function coverUndo(items) {
   let ok = 0; toast('Putting the old cover back…', 60000);
   for (const it of items) { try { await Native.writeTags(it.old ? { uri: it.uri, coverFile: it.old, id: it.id } : { uri: it.uri, coverRemove: true, id: it.id }); ok++; infoCache.delete(it.id); } catch {} }
   const h = lsGet('lf.covhist', []); if (Array.isArray(h) && h[0] && h[0].items === items) { h.shift(); lsSet('lf.covhist', h); }
-  afterCoverChange(items.map(it => it.id));
+  try { loadLib(true, false, true); } catch {}
   toast(ok === items.length ? `Undone: the old cover is back in ${ok} song${ok === 1 ? '' : 's'}` : `The old cover is back in ${ok} of ${items.length} songs`, 3600);
 }
 
-/* v379 (owner: "remove all saved in app data only stuff, keep the app editing original stuff only"): there are NO lyrics saved in the app any more.
-   Lyrics live in two places only, both on the phone: the song's .lrc file and the lyrics inside the music file. Lyrics an older version kept in the app
-   (lf.mylyrics) and their "in the app" Previous versions are removed once, at start. */
-try { localStorage.removeItem('lf.mylyrics'); } catch {}
-try { const h = lsGet('lf.lyhist', {}); if (h && typeof h === 'object') { let ch = false; for (const k of Object.keys(h)) { if (!Array.isArray(h[k])) continue; const f = h[k].filter(e => !(e && /in the app/.test(e.label || ''))); if (f.length !== h[k].length) { ch = true; if (f.length) h[k] = f; else delete h[k]; } } if (ch) lsSet('lf.lyhist', h); } } catch {}
-/* v379: per song, where the lyrics screen reads from: 'lrc' (the .lrc file), 'embedded' (inside the music file); none = whatever the song has (.lrc first). lf.lysrc { id: 'lrc' | 'embedded' }
-   v382 (owner): only these two are offered (no "Automatic" row); a song nobody chose for simply shows what it has. */
-const lySrcAll = () => { const v = lsGet('lf.lysrc', {}); return v && typeof v === 'object' ? v : {}; };
-const lySrcOf = t => (t && lySrcAll()[t.id]) || '';
-function lySrcSet(t, v) { const m = { ...lySrcAll() }; if (v === 'lrc' || v === 'embedded') m[t.id] = v; else delete m[t.id]; lsSet('lf.lysrc', m); }
-/* v379: the lyrics the lyrics screen shows. v382 (owner: "if the user chooses LRC or embedded for a song, remember it; even if it is empty, show that: No lyrics"):
-   a CHOSEN place is used alone, never another one (empty or missing = No lyrics). Nothing chosen = whatever the song has (the .lrc file, else the lyrics inside
-   the music file, else the other copy of the same song). */
-async function lyricsOf(t) {
-  const want = lySrcOf(t);
-  if (want) { try { const r = await Native.getLyrics(t, want); return { text: r && r.from === want ? r.text || '' : '', from: want, ...(r && r.lrc ? { lrc: r.lrc } : {}) }; } catch { return { text: '', from: want }; } }
-  return Native.getLyrics(t);
-}
-/* v379: the .lrc text, the embedded text, and the .lrc files that belong to the song, read FRESH from the phone (nothing remembered is trusted) */
-async function lyScan(t) {
-  let lf = null; const chk = async () => { try { lf = await Native.lrcFiles({ uri: t.uri, lrc: t.lrc || '' }); } catch { lf = null; } };
-  await chk(); let gone = '';
-  if (t.lrc && lf && lf.exists === false) {   // v378: an .lrc deleted in the Files app is GONE, even when the library still remembers it
-    gone = lrcName(t) || 'The .lrc file'; const was = t.lrc;
-    if (lrcPinOf(t) === was) { lrcPinSet(t, ''); if (t.lrc && t.lrc !== was) { await chk(); if (lf && lf.exists) gone = ''; } }   // a chosen file is gone: back to the file the library matched, when that one is still there
-    if (gone) t.lrc = '';
-  }
-  const files = ((lf && lf.files) || []).filter(f => f && f.uri);
-  if (!t.lrc && files.length) { const ex = files.find(f => f.here !== false && f.name.toLowerCase() === lytExactName(t).toLowerCase()) || files[0]; t.lrc = ex.uri; }   // an .lrc the scan did not link yet (made in the Files app since): used
-  let lrcText = '', embText = '', twin = '';
-  if (t.lrc) { try { const r = await Native.getLyrics(t, 'lrc'); lrcText = r && r.from === 'lrc' ? r.text || '' : ''; } catch {} }
-  try { const r = await Native.getLyrics(t, 'embedded'); embText = r && r.from === 'embedded' ? r.text || '' : ''; } catch {}
-  if (!lrcText.trim() && !embText.trim() && t.twinUri) { try { const r = await Native.getLyrics(t); if (r && r.from === 'twin') twin = r.text || ''; } catch {} }
-  lySearchSet(t, embText, lrcText);   // v381: what was just read from the files is what search looks in
-  return { lrcUri: t.lrc || '', lrcText, embText, twin, files, gone, song: !lf || lf.song !== false };
-}
-/* v381 (owner: "some songs are not showing in search though I typed the right lyrics"): the search text of a song = the lyrics inside the music file + the .lrc text
-   (timestamps removed), like the library scan makes it (LiquidNative.joinLy). Set again after every save / undo / delete / file choice, so search finds the new words at once. */
-const lrcPlainJs = x => String(x || '').replace(/<\d+:\d+(?:[.:]\d+)?>/g, '').split(/\r?\n/).map(l => l.replace(/\[[^\]]*\]/g, '').trim()).filter(Boolean).join('\n');
-const lyKey = x => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-function lySearchSet(t, emb, lrc) {
-  if (!t) return; const a = String(emb || '').trim(), b = lrcPlainJs(lrc);
-  const na = lyKey(a), nb = lyKey(b), j = !b ? a : !a ? b : (na === nb || na.includes(nb)) ? a : nb.includes(na) ? b : a + ' \n ' + b;
-  t.lyric = escH(j); const r = rawOf(t.uri); if (r) r.lyric = j;
-}
-const lySearchNow = t => { if (t && lyt && lyt.tid === t.id) lySearchSet(t, lyt.embText, lyt.lrcText); };
-/* v378 (owner): "let me choose the exact .lrc file for a song": a file picked in the Files app, or a new file made by "Make a new LRC file", is PINNED to the song
-   and wins over the .lrc the library scan matched. A pinned file that is no longer on the phone is dropped the next time the editor looks. Stored in localStorage lf.lrcpin. */
-const lrcPins = () => { const v = lsGet('lf.lrcpin', {}); return v && typeof v === 'object' ? v : {}; };
-const lrcPinOf = t => { const p = t && lrcPins()[t.id]; return p && p.uri ? p.uri : ''; };
-function lrcPinApply() { const p = lrcPins(); if (!Object.keys(p).length) return; const pinned = []; for (const t of tracks) { const q = p[t.id]; if (q && q.uri) { if (t.lrcScan === undefined) t.lrcScan = t.lrc || ''; t.lrc = q.uri; pinned.push(t); } }
-  /* v381: a song whose .lrc was CHOSEN in the app (the scan matched another file or none): search must look in the chosen file's words, so they are read here (a few songs at most) */
-  (async () => { for (const t of pinned) { try { const [l, e] = await Promise.all([Native.getLyrics(t, 'lrc'), Native.getLyrics(t, 'embedded')]); lySearchSet(t, e && e.from === 'embedded' ? e.text : '', l && l.from === 'lrc' ? l.text : ''); } catch {} } })(); }
-function lrcPinSet(t, uri, name) {
-  if (!t) return; const p = { ...lrcPins() };
-  if (uri) { if (t.lrcScan === undefined) t.lrcScan = t.lrc || ''; p[t.id] = { uri, name: name || '' }; t.lrc = uri; }
-  else { delete p[t.id]; t.lrc = t.lrcScan || ''; delete t.lrcScan; }
-  lsSet('lf.lrcpin', p);
-}
+/* --- your own lyrics (saved in the app) --- */
+let myLy = cleanMyLyrics(lsGet('lf.mylyrics', {}));
 /* v324b (owner: "go back to previous versions for a few hours"): before lyrics are replaced (in the app or in the .lrc file) the old text is kept here for 24 hours. */
 const LYH_MS = 24 * 3600 * 1000, LYH_MAX = 20;
 const lyHist = () => { const v = lsGet('lf.lyhist', {}), now = Date.now(), o = {}; if (v && typeof v === 'object') for (const [k, l] of Object.entries(v)) { const f = (Array.isArray(l) ? l : []).filter(e => e && typeof e.text === 'string' && now - (+e.at || 0) < LYH_MS).slice(0, LYH_MAX); if (f.length) o[k] = f; } return o; };
@@ -3290,28 +2891,26 @@ function lyHistAdd(tid, text, label) {
   h[tid] = [{ at: Date.now(), text: String(text), label }, ...l].slice(0, LYH_MAX); lsSet('lf.lyhist', h);
 }
 const agoTxt = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min ago'; };
+const myLyricsOf = t => (t && myLy[t.id]) || '';
 /* --- lyrics editor + timing tool (sub page 'lytime') --- */
 let lyt = null;   // { tid, rows: [{t, text}], target, dirty }
 let lytProg = { pos: 0, at: 0 }; on('onProgress', ({ pos }) => { lytProg = { pos: +pos || 0, at: performance.now() }; }); on('onSeek', ({ pos }) => { lytProg = { pos: +pos || 0, at: performance.now() }; });
 const lytNow = () => { const st = Native.state; const base = lytProg.at ? lytProg.pos : (st.pos || 0); return Math.max(0, base + (st.playing && lytProg.at ? Math.min(1, (performance.now() - lytProg.at) / 1000) : 0)); };   // the song's real place (Now Playing does not need to be open)
 const clockOf = s => { s = Math.max(0, s || 0); const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + r.toFixed(2).padStart(5, '0'); };
-/* v379 (owner): the editor reads the phone FRESH each time it opens: which .lrc files belong to the song, their text, and the lyrics inside the music file.
-   lyt.place = which one is loaded ('lrc' | 'embed'); both can be loaded, saved (overwrite or make new) and deleted. Nothing is ever kept in the app. */
-async function lyTimeOpen(t, from = '', want = '') {
-  const sc = await lyScan(t), pref = want || (lySrcOf(t) === 'embedded' ? 'embed' : lySrcOf(t) === 'lrc' ? 'lrc' : '');
-  const has = { lrc: !!sc.lrcText.trim(), embed: !!sc.embText.trim() };
-  const place = pref && (has[pref] || want) ? pref : has.lrc ? 'lrc' : has.embed ? 'embed' : 'lrc';
-  const text = place === 'lrc' ? (sc.lrcText || (!has.embed ? sc.twin : '')) : sc.embText;
+async function lyTimeOpen(t, from = '') {
+  /* v337 (owner): find out WHICH file the lyrics come from: the song's .lrc file (or the .lrc of the same song in another folder), the lyrics inside the music file, or none */
+  let fr = { text: '', from: '', lrc: '' }; try { fr = { ...fr, ...(await Native.getLyrics(t)) }; } catch {}
+  const fileTextRaw = fr.text || '', lrcUri = fr.from === 'lrc' ? (fr.lrc || t.lrc || '') : fr.from === 'twin' ? '' : (t.lrc || '');
+  const mine = myLyricsOf(t);
+  let text = mine || fileTextRaw;
+  const src = mine ? (lrcUri ? `Your lyrics saved in the app (${lrcName({ lrc: lrcUri }) || 'the .lrc file'} still has the older text)` : 'Your lyrics (saved in the app)') : fr.from === 'lrc' ? 'Lyrics from ' + (lrcName({ lrc: lrcUri }) || 'the .lrc file') : fr.from === 'embedded' ? 'Lyrics inside ' + (songFile(t) || 'the music file') : fr.from === 'twin' ? 'Lyrics inside the other copy of this song' : 'New lyrics';
+  const fileText = fileTextRaw;
   const s = splitLrc(text), timed = s.rows.some(r => r.t != null);
-  lyt = { tid: t.id, mode: timed ? 'synced' : 'simple', text, head: s.head, rows: s.rows.length ? s.rows : [{ t: null, raw: '' }], sel: Math.max(0, s.rows.findIndex(r => r.t == null)), dirty: false, base: text, from,
-    place, lrcUri: sc.lrcUri, lrcText: sc.lrcText, embText: sc.embText, twin: !has.lrc && !has.embed && !!sc.twin, lrcFiles: sc.files, lrcGone: sc.gone, song: sc.song, busy: false };
-  lyt.src = lytSrcLabel(t);
+  lyt = { tid: t.id, mode: timed ? 'synced' : 'simple', text, head: s.head, rows: s.rows.length ? s.rows : [{ t: null, raw: '' }], sel: Math.max(0, s.rows.findIndex(r => r.t == null)), dirty: false, base: text, fileText, src, from, lrcUri, lyFrom: fr.from };
   lytU = { past: [], future: [], last: lytText() };   // v344: step-by-step Undo / Redo starts fresh for each song
   closeSheet(); closeLyrics(); closeNP();   // v327 (owner: "the edit lyrics page isn't showing up"): it opened UNDER Now Playing / the lyrics screen; both step away first
-  if (stack.length && stack[stack.length - 1].t === 'lytime') stack.pop();   // reopened in place (after a delete / a switch): one editor page, not two
   push('lytime', t.id); lytClock();
 }
-const lytSrcLabel = t => !lyt ? '' : lyt.place === 'lrc' ? (lyt.lrcText.trim() ? 'Lyrics from ' + (lrcName({ lrc: lyt.lrcUri }) || 'the .lrc file') : lyt.twin ? 'Lyrics inside the other copy of this song (save them into this song\'s file)' : 'New lyrics for an .lrc file') : (lyt.embText.trim() ? 'Lyrics inside ' + (songFile(t) || 'the music file') : 'New lyrics for inside ' + (songFile(t) || 'the music file'));
 const lytText = () => (!lyt ? '' : lyt.mode === 'simple' ? lyt.text : joinLrc(lyt.head, lyt.rows));
 function lytMode(m) { if (!lyt || lyt.mode === m) return; if (m === 'synced') { const s = splitLrc(lyt.text); lyt.head = s.head; lyt.rows = s.rows.length ? s.rows : [{ t: null, raw: '' }]; lyt.sel = Math.max(0, lyt.rows.findIndex(r => r.t == null)); } else lyt.text = joinLrc(lyt.head, lyt.rows); lyt.mode = m; renderSub(true); }
 function lytRow(r, i) {   // v326 (owner's video): tap ⏱ = this line starts now; tap the words = edit the time and text of this line in a sheet; ▶ = play from here
@@ -3384,272 +2983,92 @@ function lytUndoStep(dir) {
 function lytUndoBtns() { const u = document.querySelector('[data-act=lyt-undo]'), r = document.querySelector('[data-act=lyt-redo]'); if (u) u.disabled = !lytU.past.length && !(lyt && lytText() !== lytU.last); if (r) r.disabled = !lytU.future.length; }
 let lytTypeT = 0;
 function lyTimeDiscard() { if (!lyt) return; lyTimeLoad(lyt.base || '', 'Changes undone: back to the last saved lyrics'); lyt.dirty = false; }
-function lyTimeVersion(i) { const l = lyt ? (lyHist()[lyt.tid] || []) : [], e = l[+i]; if (!e) return toast('That version is gone (versions are kept for 24 hours)'); lyTimeLoad(e.text, 'Loaded. Tap ✓ to save it into the .lrc file or the music file.'); }
+function lyTimeVersion(i) { const l = lyt ? (lyHist()[lyt.tid] || []) : [], e = l[+i]; if (!e) return toast('That version is gone (versions are kept for 24 hours)'); lyTimeLoad(e.text, 'Loaded. Tap ✓ to save it (in the app or into the file).'); }
 function lyTimeRestart() { if (!lyt) return; lyt.rows.forEach(r => { r.t = null; }); lyt.sel = 0; lyt.dirty = true; lytRender(); Native.seek(0); }
 const canEmbed = t => !!t && /\.(flac|mp3|m4a|mp4|m4b|aac|opus|ogg|oga|wav)$/i.test(decodeURIComponent(String(t.uri || '')).split('?')[0]);   // v339: lyrics / tags can be written INTO FLAC, MP3, AAC + ALAC (.m4a), raw .aac, Opus, Ogg Vorbis (TagWriter)
 const songFile = t => decodeURIComponent(String((t && t.uri) || '')).split('?')[0].split(/[\/:]/).pop();
-/* v339 / v379 (owner): the .lrc file and the lyrics inside the music file are edited the SAME way. The place bar shows both, what each holds right now
-   (read fresh when the editor opened), which one is loaded, and what ✓ does. Tap the other place to load its lyrics instead (↶ Undo brings the text back). */
-const lytCanEmbed = t => canEmbed(t) && !(lyt && lyt.song === false);
-const lytExactName = t => (songFile(t) || 'lyrics').replace(/\.[^.]+$/, '') + '.lrc';   // v379 (owner): a new .lrc is named exactly like the song
-const lytExactFile = t => (lyt && lyt.lrcFiles || []).find(f => f.here !== false && String(f.name || '').toLowerCase() === lytExactName(t).toLowerCase());
-const lytSource = t => !lyt ? null : lyt.place === 'lrc' ? (lyt.lrcUri && lyt.lrcText.trim() ? { kind: 'lrc', name: lrcName({ lrc: lyt.lrcUri }) || 'the .lrc file' } : null) : (lyt.embText.trim() && lytCanEmbed(t) ? { kind: 'embed', name: songFile(t) || 'the music file' } : null);
-const lytBanner = t => { const s = lytSource(t), pin = lrcPinOf(t);
-  const lrcState = lyt.lrcUri && lyt.lrcText.trim() ? escH(lrcName({ lrc: lyt.lrcUri })) + (pin ? ' (the file you chose)' : '') : lyt.lrcGone ? `${escH(lyt.lrcGone)} is no longer on your phone` : lyt.lrcUri ? escH(lrcName({ lrc: lyt.lrcUri })) + ' (empty)' : 'No .lrc file yet';
-  const embState = lyt.song === false ? 'The music file is no longer on your phone (rescan the library)' : !canEmbed(t) ? 'This file type can not hold lyrics' : lyt.embText.trim() ? `${escH(songFile(t))} has lyrics inside` : `No lyrics embedded in ${escH(songFile(t))}`;
-  const tab = (pl, b, st) => `<button class="lyedplace${lyt.place === pl ? ' sel' : ''}" data-act="lyt-place" data-pl="${pl}" aria-pressed="${lyt.place === pl}"><b>${b}</b><small>${st}</small></button>`;
-  /* v379 (owner): ONE way to save: ✓ writes straight into the file (no list, no app copy). The .lrc place: ✓ overwrites the .lrc in use, or makes a new one named exactly like the song.
-     Inside the music file: ✓ writes the lyrics into it (made the first time, overwritten after that). */
-  const isLrc = lyt.place === 'lrc', others = (lyt.lrcFiles || []).filter(f => f.uri !== lyt.lrcUri).length;
-  const what = isLrc ? (lyt.lrcUri ? `✓ overwrites ${escH(lrcName({ lrc: lyt.lrcUri }))}` : `✓ makes a new LRC file: ${escH(lytExactName(t))}`) : lytCanEmbed(t) ? (lyt.embText.trim() ? `✓ overwrites the lyrics inside ${escH(songFile(t))}` : `✓ writes the lyrics inside ${escH(songFile(t))}`) : '✓ can not save here: use the LRC file';
-  const info = isLrc ? (lyt.lrcUri ? `Editing <b>${escH(lrcName({ lrc: lyt.lrcUri }))}</b> on your phone${others ? ` · ${others + 1} LRC files belong to this song` : ''}` : lyt.lrcGone ? `<b>${escH(lyt.lrcGone)}</b> is no longer on your phone (deleted in the Files app?): ✓ makes a new LRC file` : 'No .lrc file for this song yet: type or paste the lyrics, ✓ makes one')
-    : lytCanEmbed(t) ? (s ? `Editing the lyrics inside <b>${escH(s.name)}</b> on your phone` : `No lyrics embedded in this file yet: type or paste them, ✓ writes them inside <b>${escH(songFile(t))}</b>`) : lyt.song === false ? 'The music file is no longer on your phone: rescan the library' : `${escH(songFile(t))} can not hold lyrics inside it: use the LRC file`;
-  const delOk = isLrc ? !!lyt.lrcUri : !!(lyt.embText.trim() && lytCanEmbed(t));
-  /* v382 (owner: "make Delete LRC file and Remove lyrics from the music file bigger, better and more accessible; choosing a specific .lrc a bit hidden"):
-     a full-width red Delete / Remove button with an icon and what it does; "Choose a specific LRC file…" sits behind "More…" (LRC file only). */
-  const delName = isLrc ? escH(lrcName({ lrc: lyt.lrcUri }) || 'the .lrc file') : escH(songFile(t) || 'the music file');
-  const delBtn = delOk ? `<button class="lyedbigdel" data-act="lyt-fdel" aria-label="${isLrc ? `Delete the LRC file ${delName}` : `Remove the lyrics from the music file ${delName}`}">${I.trash}<span><b>${isLrc ? 'Delete this LRC file' : 'Remove lyrics from the music file'}</b><small>${isLrc ? `${delName} is deleted from your phone` : `The music and other tags in ${delName} stay`} · asks first</small></span></button>` : '';
-  const more = isLrc ? `<button class="lyedmorebtn" data-act="lyt-more" aria-expanded="${!!lyt.more}" aria-controls="lyedmorebox">${lyt.more ? 'Fewer options' : 'More…'}</button><div class="lyedmorebox" id="lyedmorebox"${lyt.more ? '' : ' hidden'}><button class="row" data-act="lyt-lrcchoose"><span class="meta blk"><b>Choose a specific LRC file…</b><span>For a song with more than one .lrc, or one the app matched wrong. The app remembers it.</span></span></button></div>` : '';
-  return `<div class="lyedfile" data-src="${s ? s.kind : isLrc && lyt.lrcGone ? 'gone' : 'none'}"><div class="lyedplaces">${tab('lrc', 'LRC file', lrcState)}${tab('embed', 'Embedded lyrics', embState)}</div>
-    <span>${info}</span><small class="lyedwhat">${what}</small>${delBtn}${more}</div>`; };
+/* v339 (owner): an .lrc file and lyrics inside the music file are edited the SAME way: one "where they came from", one Overwrite option, the same banner */
+const lytSource = t => lyt && lyt.lrcUri ? { kind: 'lrc', name: lrcName({ lrc: lyt.lrcUri }) || 'the .lrc file' } : lyt && lyt.lyFrom === 'embedded' && canEmbed(t) ? { kind: 'embed', name: songFile(t) || 'the music file' } : null;
+const lytBanner = t => { const s = lytSource(t); if (!s) return '';
+  /* v343 (owner): "every time we change lyrics it should ASK how to save, unless the user picked a way in Settings": the banner only says which file is edited
+     and what ✓ will do; it has no button that saves on its own any more. "Save options…" always shows the list. */
+  const q = set.lyQuick || 'ask', what = q === 'file' ? (s.kind === 'lrc' ? '✓ overwrites this .lrc file without asking' : '✓ overwrites these embedded lyrics without asking') : q === 'app' ? '✓ saves in the app only, without asking' : '✓ asks how to save';
+  return `<div class="lyedfile" data-src="${s.kind}"><span>${s.kind === 'lrc' ? `Editing <b>${escH(s.name)}</b> on your phone` : `Editing the lyrics inside <b>${escH(s.name)}</b> on your phone`}</span><small class="lyedwhat">${what}${q !== 'ask' ? ' (Settings > Lyrics)' : ''}</small><button class="chip" data-act="lyt-save-ask">Save options…</button></div>`; };
 const lrcName = t => { const s = decodeURIComponent(String((t && t.lrc) || '')).split('?')[0]; return s ? s.split(/[\/:]/).pop() : ''; };   // v335: the .lrc file's own name, for the buttons
-const lytKB = n => !n ? '' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-const lytWhen = m => { try { return m ? new Date(m).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; } catch { return ''; } };
-/* v379 (owner: "only one option: Always overwrite, ✓ saves into the file right away"): ✓ saves into the place being edited. No list, no setting.
-   .lrc: the file in use is overwritten; none (or deleted in the Files app) = a new one named exactly like the song. Inside the music file: written in (or overwritten). */
-function lytSaveNow() {
+let lytRemember = false;
+function lyTimeSave() {
   if (!lyt) return; const t = tracks.find(x => x.id === lyt.tid); if (!t) return;
-  if (lyt.place === 'embed') { if (!lytCanEmbed(t)) return toast(lyt.song === false ? 'The music file is no longer on your phone. Rescan the library' : 'This music file can not hold lyrics: tap "LRC file" to save them as an .lrc', 3600); return lyTimeCommit('embed'); }
-  return lyTimeCommit(lyt.lrcUri && !lyt.lrcGone ? true : 'new');
+  if (!lyt.lrcUri && t.lrc) lyt.lrcUri = t.lrc;
+  const src = lytSource(t);
+  const row = (act, b, s, hot) => `<button class="row${hot ? ' lyedhot' : ''}" data-act="${act}"><span class="meta blk"><b>${b}</b><span>${s}</span></span></button>`;
+  /* v337 / v339 (owner): the lyrics' own file gets its OWN, first option, worded the same for both kinds: "Overwrite the existing LRC file" changes that .lrc,
+     "Overwrite the embedded lyrics" changes the lyrics inside the music file (FLAC, MP3, M4A AAC / ALAC, Opus, Ogg). Then "Save in app only". Nothing else, so it is never confusing. */
+  const rows = [];
+  if (src) rows.push(row(src.kind === 'lrc' ? 'lyt-save-file' : 'lyt-save-embed', src.kind === 'lrc' ? 'Overwrite the existing LRC file' : 'Overwrite the embedded lyrics', `Changes ${escH(src.name)} on your phone, the same file other apps${src.kind === 'lrc' ? ' and the Files app' : ''} see. The old text is kept under Previous versions for 24 hours.`, true));
+  else {   // no lyrics file yet (or lyrics this app can not write back): make one
+    rows.push(row('lyt-save-file', 'Write a new LRC file', 'Makes a new .lrc file next to the song, with the same name. After that, saving overwrites that file.'));
+    if (canEmbed(t)) rows.push(row('lyt-save-embed', 'Write the lyrics inside the music file', `Embedded lyrics inside ${escH(songFile(t))}, for players that read lyrics from the song itself. After that, saving overwrites them.`));
+  }
+  rows.push(row('lyt-save-app', 'Save in app only', 'Only Liquid Dark uses these lyrics; your files stay as they are.'));
+  $('#sheet').innerHTML = sheetHtml(`<b>Save lyrics</b><p>${t.title}</p>${rows.join('')}
+    <button class="row lyedremember" data-act="lyt-remember" aria-pressed="${lytRemember}"><span class="meta blk"><b>${lytRemember ? '✓ ' : ''}Always save this way</b><span>Next time ✓ saves this way at once, without asking. To be asked again: Settings > Lyrics > Saving edited lyrics > Ask every time.</span></span></button>
+    <div class="actions"><button data-act="sheet-close">Cancel</button></div>`);
 }
-/* v379 (owner: "allow them to choose a specific lrc file; make sure the app doesn't forget"): which .lrc belongs to this song. The files that belong to it
-   (its own folder, same version, never another song's), a new one named exactly like the song (in the editor), or any .lrc from the Files app. The choice is
-   remembered (lf.lrcpin) until "Forget the file I chose". Opened from the editor (LRC file > More…) and from ⋯ > Lyrics… > More options. */
-let lrcChoose = null;   // { tid, files, inEd }
-async function lrcChooseSheet(t, inEd) {
-  if (!t) return; const pin = lrcPinOf(t);
-  let files = inEd && lyt ? lyt.lrcFiles || [] : null, cur = inEd && lyt ? lyt.lrcUri : t.lrc || '';
-  if (!files) { $('#sheet').innerHTML = sheetHtml(`<b>LRC file for this song</b><p>${t.title}</p><div class="empty">Looking at the files…</div>`); const sc = await lyScan(t); files = sc.files; cur = sc.lrcUri; }
-  lrcChoose = { tid: t.id, files, inEd };
-  const fmeta = f => [lytKB(f.size), f.m ? 'changed ' + lytWhen(f.m) : '', f.here === false ? 'in the folder ' + escH(f.dir || 'elsewhere') : ''].filter(Boolean).join(' · ');
-  const exact = files.some(f => f.here !== false && String(f.name || '').toLowerCase() === lytExactName(t).toLowerCase());
-  const row = (act, b, sub, i, hot) => `<button class="row${hot ? ' lyedhot' : ''}" data-act="${act}"${i == null ? '' : ` data-i="${i}"`}><span class="meta blk"><b>${b}</b><span>${sub}</span></span></button>`;
-  $('#sheet').innerHTML = sheetHtml(`<b>LRC file for this song</b><p>${t.title}</p>
-    ${files.length ? files.map((f, i) => row('lrcc-use', (f.uri === cur ? '✓ ' : '') + escH(f.name), (f.uri === cur ? 'In use' + (pin === f.uri ? ' (you chose it)' : '') : 'Use this file') + (fmeta(f) ? ' · ' + fmeta(f) : ''), i, f.uri === cur)).join('') : '<p class="lyednote">No .lrc file belongs to this song yet.</p>'}
-    ${inEd && !exact ? row('lrcc-new', 'Make a new LRC file', `Named ${escH(lytExactName(t))}, next to the song. ✓ in the editor creates it.`, null, !cur) : ''}
-    ${row('lrcc-pick', 'Choose from the Files app…', 'Any .lrc on your phone. The app remembers it for this song.')}
-    ${pin ? row('lrcc-auto', 'Forget the file I chose', 'The song uses the .lrc that belongs to it again (the one next to it, named like the song).') : ''}
-    <div class="actions"><button data-act="sheet-close">Close</button></div>`);
+/* v335 (owner): "overwrite the existing .lrc file we are typing in": ✓ (or the Overwrite button) saves straight into it when that is the chosen way */
+let lytQuickNote = false;   // v343: a save done without asking (a way chosen in Settings) says so in its message
+function lytQuickSave() {
+  if (!lyt) return; const t = tracks.find(x => x.id === lyt.tid); if (!t) return;
+  const q = set.lyQuick || 'ask', src = lytSource(t);
+  if (q === 'file' && src) { lytQuickNote = true; return lyTimeCommit(src.kind === 'lrc' ? true : 'embed'); }   // v339: straight back where the lyrics came from (an .lrc song is never written into the music file, and the other way round)
+  if (q === 'app') { lytQuickNote = true; return lyTimeCommit(false); }
+  lyTimeSave();   // "ask" (the normal way: asked every time), or this song has no lyrics of its own yet
 }
-async function lrcChooseDo(act, i) {
-  const c = lrcChoose, t = c && tracks.find(x => x.id === c.tid); if (!t) return closeSheet();
-  const ed = c.inEd && lyt && lyt.tid === t.id;
-  if (act === 'lrcc-pick') { if (ed) return lytPickFile(false); closeSheet(); return Native.pickLrc({ uri: t.uri }).then(p => { if (p && p.uri) { lrcPinSet(t, p.uri, p.name || ''); lySrcSet(t, 'lrc'); toast(`${p.name || 'That file'} is now this song's LRC file`); const cu = Native.current(); if (cu && cu.id === t.id && $('#lyr.open')) lyricsLoad(); } }).catch(e => { if (!/cancel/i.test(String(e && e.message || e))) toast('Could not open that file: ' + fileErr(e && e.message || e)); }); }
-  if (act === 'lrcc-auto') { lrcPinSet(t, ''); closeSheet(); toast('This song uses its own .lrc file again'); if (ed) return lyTimeOpen(t, lyt.from, 'lrc'); const cu = Native.current(); if (cu && cu.id === t.id && $('#lyr.open')) lyricsLoad(); return; }
-  if (act === 'lrcc-new') { if (!ed) return closeSheet(); closeSheet(); lytSnap(); lyt.lrcUri = ''; lyt.lrcGone = ''; lyt.place = 'lrc'; lyt.src = 'New lyrics for ' + lytExactName(t); renderSub(true); return toast(`✓ makes ${lytExactName(t)}. Type or paste the lyrics first`, 3200); }
-  const f = (c.files || [])[+i]; if (!f) return closeSheet();
-  lrcPinSet(t, f.uri, f.name || ''); closeSheet(); if (!ed) lySrcSet(t, 'lrc');   // v382: choosing a specific .lrc (Lyrics > More options) also chooses "LRC file"
-  if (ed) { let txt = ''; try { const r = await Native.getLyrics({ uri: t.uri, lrc: f.uri }, 'lrc'); txt = r && r.from === 'lrc' ? r.text || '' : ''; } catch {}
-    lytSnap(); lyt.lrcUri = f.uri; lyt.lrcText = txt; lyt.lrcGone = ''; lyt.place = 'lrc'; lyt.src = lytSrcLabel(t); lyTimeLoad(txt); lyt.base = txt; lyt.dirty = false; lytSnap(); renderSub(true); }
-  toast(`${f.name} is now this song's LRC file`); const cu = Native.current(); if (!ed && cu && cu.id === t.id && $('#lyr.open')) lyricsLoad();
-}
-/* v379: a failed write says what went wrong in plain words; nothing is kept in the app */
-const fileErr = m => { m = String(m || ''); return /needs-write/.test(m) ? 'no permission to change files in your music folder' : /no such file|enoent|filenotfound|not found|does not exist|no longer|missing/i.test(m) ? 'the file is no longer on your phone (moved or deleted?). Rescan the library' : m.slice(0, 80); };
-/* toFile: true = the loaded .lrc file, 'embed' = inside the music file, 'new' = a new .lrc named like the song, { lrc } = that .lrc file (one of several, or chosen in the Files app) */
-async function lyTimeCommit(toFile) {
-  if (!lyt || lyt.busy) return; const t = tracks.find(x => x.id === lyt.tid); if (!t) return closeSheet();
-  const note = s => s;
+const lytPick = mode => { if (lytRemember) { set.lyQuick = mode === 'app' ? 'app' : 'file'; applySettings(); lytRemember = false; toast(mode === 'app' ? '✓ will save in the app from now on' : '✓ will overwrite the lyrics where they came from (.lrc or inside the song) from now on', 2600); } };
+function lyTimeCommit(toFile) {   // toFile: false = app only, true / 'lrc' = the .lrc file, 'embed' = inside the music file
+  if (!lyt) return; const t = tracks.find(x => x.id === lyt.tid); if (!t) return closeSheet();
+  const quick = lytQuickNote; lytQuickNote = false; const note = s => quick ? s + ' (without asking: Settings > Lyrics)' : s;   // v343
   const a = trackAlbum(t); let text = lytText().trim(); if (/^\s*\[\d/m.test(text) && !/^\[ti:/im.test(text)) text = `[ti:${unescHtml(t.title)}]\n[ar:${unescHtml(t.trackArtist || a.artist)}]\n` + text;   // v325: the text exactly as edited (word timings kept); a timed file gets a title / artist header
-  const empty = !text.trim();   // v382 (owner): an EMPTY .lrc file, or empty lyrics inside the music file, can be saved too (Undo brings the old words back)
-  const embed = toFile === 'embed', fresh = toFile === 'new', chosen = toFile && typeof toFile === 'object' ? toFile.lrc || '' : '';
-  if (embed && !lytCanEmbed(t)) return toast(lyt.song === false ? 'The music file is no longer on your phone. Rescan the library' : 'This music file can not hold lyrics');
-  let lu = embed || fresh ? '' : (chosen || lyt.lrcUri || ''); if (toFile === true && (!lu || lyt.lrcGone)) { lu = ''; }
-  const exact = fresh ? lytExactFile(t) : null;
-  /* what was there before (Previous versions + Undo): the text of the file that is about to change */
-  let prev = '';
-  if (embed) prev = lyt.embText || '';
-  else if (lu && lu === lyt.lrcUri) prev = lyt.lrcText || '';
-  else { const u = lu || (exact && exact.uri) || ''; if (u) { try { const r = await Native.getLyrics({ uri: t.uri, lrc: u }, 'lrc'); prev = r && r.from === 'lrc' ? r.text || '' : ''; } catch {} } }
-  const prevUri = embed ? '' : lu || (exact && exact.uri) || '';
-  if (prev && prev.trim() !== text.trim()) lyHistAdd(t.id, prev, embed ? 'The lyrics inside the music file before your edit' : 'The .lrc file before your edit');
-  closeSheet(); lyt.busy = true;
-  let gone = '';   // v378: the .lrc vanished (deleted in the Files app) between opening and saving: a new one is made instead
-  const write = nw => embed ? Native.writeTags({ uri: t.uri, lyrics: text, id: t.id, ...(empty ? { emptyLyrics: true } : {}) }) : Native.writeLrc(nw ? { uri: t.uri, lrc: '', text, fresh: true } : { uri: t.uri, lrc: lu, text });   // v339: id = the playing song is reloaded when its audio had to move
-  const go = (nw = fresh || !lu) => write(nw && !embed).then(r => {
-    lyt.busy = false;
-    if (!embed) {
-      const u = (r && r.lrc) || lu, nm = (r && r.name) || lrcName({ lrc: u });
-      if (chosen || (lrcPinOf(t) && lrcPinOf(t) !== u)) lrcPinSet(t, chosen ? u : '');   // v378: a chosen file is pinned to the song; a new file named like the song is what the library finds by itself
-      t.lrc = u; lyt.lrcUri = u; lyt.lrcText = text; lyt.lrcGone = ''; lyt.place = 'lrc';
-      lyt.lrcFiles = [{ uri: u, name: nm, size: text.length, m: Date.now(), here: true }, ...(lyt.lrcFiles || []).filter(f => f.uri !== u)];
-    } else { lyt.embText = text; lyt.place = 'embed'; }
-    lyt.dirty = false; lyt.base = text; lyt.src = lytSrcLabel(t); lySearchNow(t);
-    if (stack.length && stack[stack.length - 1].t === 'lytime') renderSub(true);   // v335: Previous versions shows the text that was just replaced
-    const newFile = !embed && nw && (!prevUri || !!gone);   // gone: the old file vanished, so this one is brand-new (Undo deletes it)
-    const done = embed ? (prev.trim() ? `The lyrics inside ${songFile(t) || 'the music file'} were overwritten` : `The lyrics were written inside ${songFile(t) || 'the music file'}`)
-      : newFile ? `${gone ? gone + ' was gone, so a' : 'A'} new LRC file was made next to the song: ${(r && r.name) || lytExactName(t)}` : `${(r && r.name) || lrcName({ lrc: lu || prevUri }) || 'The LRC file'} was overwritten`;
-    const doneE = !empty ? done : embed ? `Empty lyrics were saved inside ${songFile(t) || 'the music file'}` : newFile ? `An empty LRC file was made next to the song: ${(r && r.name) || lytExactName(t)}` : `${(r && r.name) || lrcName({ lrc: lu || prevUri }) || 'The LRC file'} was saved empty`;   // v382
-    toastUndo(note(doneE), () => lytUndoSave(t, { embed, lrc: (r && r.lrc) || lu, prev, newFile }));
+  if (!text.trim()) return toast('There are no words to save');
+  const embed = toFile === 'embed', lu = embed ? '' : (lyt.lrcUri || t.lrc || '');
+  const prevMine = myLy[t.id] || '', prevFile = lyt.fileText || '', prevFrom = lyt.lyFrom || '';   // v344: what Undo puts back
+  if (myLy[t.id] && myLy[t.id] !== text) lyHistAdd(t.id, myLy[t.id], 'Your saved lyrics (in the app)');
+  if (lyt.fileText && lyt.fileText !== text && (!myLy[t.id] || toFile)) lyHistAdd(t.id, lyt.fileText, lyt.lrcUri ? 'The .lrc file before your edit' : 'The song\'s own lyrics before your edit');
+  myLy = { ...myLy, [t.id]: text }; if (!lsSet('lf.mylyrics', myLy)) return;   // shown at once; for a file save it is only a safety copy until the file is written
+  lyt.dirty = false; lyt.base = text; closeSheet(); if (stack.length && stack[stack.length - 1].t === 'lytime') renderSub(true);   // v335: Previous versions shows the text that was just replaced
+  if (!toFile) return toastUndo(note('Lyrics saved in the app'), () => lytUndoSave(t, { app: true, prevMine }));
+  const hadEmb = lyt.lyFrom === 'embedded';
+  const write = () => embed ? Native.writeTags({ uri: t.uri, lyrics: text, id: t.id }) : Native.writeLrc({ uri: t.uri, lrc: lu, text });   // v339: id = the playing song is reloaded when its audio had to move
+  const done = embed ? (hadEmb ? `The lyrics inside ${songFile(t) || 'the music file'} were overwritten` : `The lyrics were written inside ${songFile(t) || 'the music file'}`) : lu ? `${lrcName({ lrc: lu }) || 'The LRC file'} was overwritten` : 'A new LRC file was made next to the song';
+  const go = () => write().then(r => {
+    if (!embed && r && r.lrc && !lu) { t.lrc = r.lrc; lyt.lrcUri = r.lrc; }   // v335: a new .lrc is the one overwritten next time (no "song (1).lrc")
+    lyt.fileText = text; lyt.lyFrom = embed ? 'embedded' : 'lrc';
+    const n = { ...myLy }; delete n[t.id]; myLy = n; lsSet('lf.mylyrics', n);   // v337 (owner): the FILE is the lyrics now, no copy left in the app (a later change in the Files app shows too)
+    if (stack.length && stack[stack.length - 1].t === 'lytime') { lyt.src = embed ? 'Lyrics inside ' + (songFile(t) || 'the music file') : 'Lyrics from ' + (lrcName({ lrc: lyt.lrcUri || t.lrc }) || 'the .lrc file'); renderSub(true); }
+    if (!embed && !lu) toast(note(done) + '. To remove it, delete it in the Files app', 4200);   // a brand-new file: there was nothing before it
+    else toastUndo(note(done), () => lytUndoSave(t, { embed, lrc: lu, prevFile, prevFrom, prevMine }));
   }).catch(e => {
     const m = String(e && e.message || e);
-    if (/lrc-missing/.test(m) && !embed && lu) {   // v378 (owner): "it can't overwrite something which doesn't even exist": make a new .lrc instead of failing
-      gone = lrcName({ lrc: lu }) || 'The LRC file'; lyt.lrcFiles = (lyt.lrcFiles || []).filter(f => f.uri !== lu); if (lrcPinOf(t) === lu) lrcPinSet(t, ''); if (t.lrc === lu) t.lrc = ''; lyt.lrcUri = ''; lu = '';
-      return go(true);
-    }
-    if (/needs-write/.test(m)) { toast('Allow Liquid Dark to change files in your music folder'); return Native.allowWrite().then(() => go()).catch(() => { lyt.busy = false; toast('Not saved: no permission to change files. Your changes are still here'); }); }
-    lyt.busy = false; lyt.dirty = true; toast('Not saved: ' + fileErr(m) + '. Your changes are still here', 5200);   // v379: nothing is kept in the app; the editor keeps the text
+    if (/needs-write/.test(m)) { toast('Allow Liquid Dark to change files in your music folder'); Native.allowWrite().then(go).catch(() => toast('Saved in the app only (no permission to change files)')); }
+    else toast('Saved in the app only. The file could not be written: ' + m.slice(0, 60));
   });
   go();
 }
-/* v344 / v379: Undo of a save: the old text written back into the .lrc / the song (lyrics the song did not have are removed again; a brand-new .lrc is deleted) */
+/* v344: Undo of a lyrics save: the app copy as it was, or the old text written back into the .lrc / the song (lyrics the song did not have are removed again) */
 function lytUndoSave(t, u) {
-  const back = txt => { if (lyt && lyt.tid === t.id) { if (u.embed) lyt.embText = txt; else lyt.lrcText = txt; lySearchNow(t); lyt.base = txt; lyTimeLoad(txt); lyt.dirty = false; lytU.last = txt; lyt.src = lytSrcLabel(t); renderSub(true); } };
-  if (!u.embed && u.newFile) return Native.deleteLrc({ lrc: u.lrc }).then(() => { if (t.lrc === u.lrc) t.lrc = ''; if (lyt && lyt.tid === t.id) { lyt.lrcUri = ''; lyt.lrcText = ''; lyt.lrcFiles = (lyt.lrcFiles || []).filter(f => f.uri !== u.lrc); } back(''); toast('Undone: the new .lrc file was deleted'); }).catch(e => toast('Could not undo: ' + fileErr(e && e.message || e)));
-  const w = u.embed ? Native.writeTags({ uri: t.uri, lyrics: u.prev || '', id: t.id }) : Native.writeLrc({ uri: t.uri, lrc: u.lrc, text: u.prev || '' });
-  w.then(() => { back(u.prev || ''); toast(u.embed ? `Undone: ${songFile(t)} has its old lyrics again` : `Undone: ${lrcName({ lrc: u.lrc }) || 'the .lrc file'} has its old text again`); }).catch(e => toast('Could not undo: ' + fileErr(e && e.message || e)));
+  const back = txt => { if (lyt && lyt.tid === t.id) { lyt.fileText = u.app ? lyt.fileText : txt; lyt.base = txt; lyTimeLoad(txt); lyt.dirty = false; lytU.last = txt; renderSub(true); } };
+  const n = { ...myLy }; if (u.prevMine) n[t.id] = u.prevMine; else delete n[t.id]; myLy = n; lsSet('lf.mylyrics', n);
+  if (u.app) { back(u.prevMine || (lyt && lyt.tid === t.id ? lyt.fileText : '') || ''); return toast('Undone: the lyrics are back to before'); }
+  const done = () => { back(u.prevMine || u.prevFile); toast(u.embed ? `Undone: ${songFile(t)} has its old lyrics again` : `Undone: ${lrcName({ lrc: u.lrc }) || 'the .lrc file'} has its old text again`); };
+  const w = u.embed ? Native.writeTags({ uri: t.uri, lyrics: u.prevFrom === 'embedded' ? u.prevFile : '', id: t.id }) : Native.writeLrc({ uri: t.uri, lrc: u.lrc, text: u.prevFile });
+  w.then(done).catch(e => toast('Could not undo: ' + String(e && e.message || e).slice(0, 60)));
 }
-/* v379 (owner): "delete .lrc files and the lyrics inside the music file too". Asked first; the text is kept under Previous versions for 24 hours. */
-function lytDelAsk() {
-  const t = lyt && tracks.find(x => x.id === lyt.tid); if (!t) return;
-  const isLrc = lyt.place === 'lrc', nm = isLrc ? lrcName({ lrc: lyt.lrcUri }) || 'the .lrc file' : songFile(t);
-  $('#sheet').innerHTML = sheetHtml(`<b>${isLrc ? 'Delete this .lrc file?' : 'Remove the lyrics inside the music file?'}</b><p>${isLrc ? `${escH(nm)} is deleted from your phone.` : `The lyrics inside ${escH(nm)} are removed. The music and the other tags stay as they are.`} Its text is kept under Previous versions for 24 hours, so you can save it again.</p><div class="actions"><button data-act="sheet-close">Cancel</button><button class="lyeddanger" data-act="lyt-fdel-ok">${isLrc ? 'Delete' : 'Remove'}</button></div>`);
-}
-function lytDel() {
-  const t = lyt && tracks.find(x => x.id === lyt.tid); if (!t || lyt.busy) return; closeSheet();
-  const isLrc = lyt.place === 'lrc', old = isLrc ? lyt.lrcText : lyt.embText, u = lyt.lrcUri, fr = lyt.from;
-  if (old && old.trim()) lyHistAdd(t.id, old, isLrc ? 'The .lrc file you deleted' : 'The lyrics you removed from the music file');
-  const go = () => (isLrc ? Native.deleteLrc({ lrc: u }) : Native.writeTags({ uri: t.uri, lyrics: '', id: t.id })).then(() => {
-    if (isLrc) { if (lrcPinOf(t) === u) lrcPinSet(t, ''); if (t.lrc === u) t.lrc = ''; }
-    toast(isLrc ? `${lrcName({ lrc: u }) || 'The .lrc file'} was deleted` : `The lyrics inside ${songFile(t)} were removed`, 3200); lyTimeOpen(t, fr, isLrc ? 'lrc' : 'embed');
-  }).catch(e => { const m = String(e && e.message || e); if (/needs-write/.test(m)) { toast('Allow Liquid Dark to change files in your music folder'); return Native.allowWrite().then(go).catch(() => toast('Not deleted: no permission to change files')); } toast('Not deleted: ' + fileErr(m)); });
-  go();
-}
-/* v378 (owner): "an option to choose a specific lrc file from our files app, the app might have chosen the wrong one".
-   save = true: the chosen file is overwritten with the lyrics in the editor. save = false: the chosen file becomes this song's .lrc and its text is loaded (↶ Undo brings back what was there). */
-function lytPickFile(save) {
-  const t = lyt && tracks.find(x => x.id === lyt.tid); if (!t) return; closeSheet();
-  Native.pickLrc({ uri: t.uri }).then(p => {
-    if (!p || !p.uri) return; if (!/\.lrc$/i.test(p.name || '') && !/^\s*\[\d/m.test(p.text || '')) toast('That does not look like an .lrc file, but it is used as one', 3200);
-    lrcPinSet(t, p.uri, p.name || ''); lyt.lrcUri = p.uri; lyt.lrcGone = ''; lyt.lrcText = p.text || ''; lySearchNow(t);
-    lyt.lrcFiles = [{ uri: p.uri, name: p.name || lrcName({ lrc: p.uri }), size: (p.text || '').length, m: 0, here: false, dir: 'you chose' }, ...(lyt.lrcFiles || []).filter(f => f.uri !== p.uri)];
-    if (save) return lyTimeCommit({ lrc: p.uri });
-    lytSnap(); lyt.place = 'lrc'; lyt.src = lytSrcLabel(t); lyTimeLoad(p.text || ''); lyt.base = p.text || ''; lyt.dirty = false; lytSnap(); renderSub(true);
-    toast(`${p.name || 'That file'} is now this song's LRC file${p.write === false ? ' (Android only lets the app read it, so saving into it may ask for permission)' : ''}`, 3600);
-  }).catch(e => { if (!/cancel/i.test(String(e && e.message || e))) toast('Could not open that file: ' + fileErr(e && e.message || e)); });
-}
-/* v379: load the other place's lyrics into the editor (the text that was there stays reachable with ↶ Undo) */
-function lytPlace(pl) {
-  const t = lyt && tracks.find(x => x.id === lyt.tid); if (!t || lyt.place === pl) return;
-  lytSnap(); lyt.place = pl; const txt = pl === 'lrc' ? lyt.lrcText : lyt.embText; lyt.src = lytSrcLabel(t); lyTimeLoad(txt || ''); lyt.base = txt || ''; lyt.dirty = false; lytSnap(); renderSub(true);
-  toast(pl === 'lrc' ? (lyt.lrcText.trim() ? 'Loaded the .lrc file' : 'No .lrc file yet: type or paste, then ✓ makes one') : (lyt.embText.trim() ? 'Loaded the lyrics inside the music file' : lytCanEmbed(t) ? 'No lyrics inside the music file yet: type or paste, then ✓ writes them in' : 'This music file can not hold lyrics'), 2600);
-}
+function lyTimeRemove() { if (!lyt) return; if (myLy[lyt.tid]) lyHistAdd(lyt.tid, myLy[lyt.tid], 'Your saved lyrics (in the app)'); const n = { ...myLy }; delete n[lyt.tid]; myLy = n; lsSet('lf.mylyrics', n); toast('Your lyrics were removed: the song uses its own lyrics again'); goBack(); }
 /* --- speaker / cast sheet --- */
 function speakerSheet() {
-  if (Native.isDesktop) { deskSpeakerSheet(); return; }
   $('#sheet').innerHTML = sheetHtml(`<b>Play on</b><p>Choose where the music plays.</p>
     <button class="row" data-act="spk-out"><span class="lbl" style="font-size:1.0625rem">Phone, Bluetooth or wired<br><small style="opacity:.7">The phone's own speaker picker</small></span></button>
     <button class="row" data-act="spk-cast"><span class="lbl" style="font-size:1.0625rem">Cast to a device<br><small style="opacity:.7">Chromecast, Google / Nest speakers and TVs on your Wi-Fi</small></span></button>
     ${Native.castState && Native.castState().on ? '<button class="row" data-act="spk-stop"><span class="lbl" style="font-size:1.0625rem;color:var(--accent)">Stop casting</span></button>' : ''}
-    <div class="actions"><button data-act="sheet-close">Close</button></div>`);
-}
-/* v405g (owner: "make improvements"): Windows extras.
-   - Volume of the app itself (Windows has no hardware buttons on most PCs): a slider in the player bar and on Now Playing, the mouse wheel over them,
-     the Up / Down keys, M = mute. While casting it is the speaker's volume. Kept between starts (desktop/lib/engine.cjs).
-   - Keyboard shortcuts (deskKeys below; the list: Settings > Windows > Keyboard shortcuts, or press ?).
-   - Drop a music folder (or songs from it) from File Explorer onto the window: the folder is added to the library and read; dropped songs play. */
-const VOL_ICONS = { 0: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>',
-  1: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>',
-  2: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>' };
-const deskVol = () => { try { return window.lfDesktop.volume(); } catch { return { v: 1, muted: false }; } };
-const volIcon = o => VOL_ICONS[o.muted || o.v === 0 ? 0 : o.v < 0.5 ? 1 : 2];
-function deskVolHtml() {
-  if (!Native.isDesktop) return '';
-  const o = deskVol(), pct = Math.round(o.v * 100);
-  return `<div class="dvol"><button class="mb dmute" data-act="dmute" aria-label="${o.muted ? 'Unmute' : 'Mute'}" title="${o.muted ? 'Unmute (M)' : 'Mute (M)'}">${volIcon(o)}</button><input type="range" class="dvolr" min="0" max="100" step="1" value="${o.muted ? 0 : pct}" aria-label="Volume" title="Volume ${pct}% (Up / Down)" style="--p:${o.muted ? 0 : pct}%"></div>`;
-}
-function deskVolSync(o, say) {
-  for (const w of document.querySelectorAll('.dvol')) { const r = w.querySelector('.dvolr'), b = w.querySelector('.dmute'), p = o.muted ? 0 : Math.round(o.v * 100); if (r && document.activeElement !== r) r.value = p; if (r) { r.style.setProperty('--p', p + '%'); r.title = 'Volume ' + Math.round(o.v * 100) + '% (Up / Down)'; } if (b) { b.innerHTML = volIcon(o); b.setAttribute('aria-label', o.muted ? 'Unmute' : 'Mute'); } }
-  if (say) toast(o.muted ? 'Muted' : 'Volume ' + Math.round(o.v * 100) + '%', 900);
-}
-const deskVolSet = (v, say) => { const o = window.lfDesktop.setVolume(v); deskVolSync(o, say); };
-if (Native.isDesktop) {
-  document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('dvolr')) deskVolSet(e.target.value / 100); });
-  document.addEventListener('wheel', e => { if (!e.target.closest || !e.target.closest('.dvol, .mini, .npvol')) return; e.preventDefault(); const o = deskVol(); deskVolSet(Math.max(0, Math.min(1, (o.muted ? 0 : o.v) + (e.deltaY < 0 ? 0.05 : -0.05))), true); }, { passive: false });
-  window.lfDesktop.on('onVolume', o => deskVolSync(o, false));
-  window.lfDesktop.on('onDeskDrop', r => {
-    if (!r) return;
-    if (r.added) { toast('Added ' + r.dirs.map(escH).join(', ') + '. Reading your music…', 3000); loadLib(true).then(() => deskPlayUris(r.uris)).catch(() => {}); return; }
-    if (r.uris && r.uris.length) { deskPlayUris(r.uris); return; }
-    if (r.outside && r.outside.length) toast('Drop the song\'s folder to add it to your library first', 3500);
-    else if (r.dirs && r.dirs.length) toast('That folder is already in your library');
-  });
-}
-function deskPlayUris(uris) { const list = (uris || []).map(u => tracks.find(t => t.uri === u)).filter(Boolean); if (list.length) Native.play(list, 0).catch(playFail); }
-/* keyboard shortcuts on the PC (not while typing in a box) */
-const DESK_KEYS = [['Space', 'Play / pause'], ['→ / ←', 'Forward / back 5 seconds (with Shift: 30 seconds)'], ['Ctrl + → / Ctrl + ←', 'Next / previous song'], ['↑ / ↓', 'Volume up / down'], ['M', 'Mute'],
-  ['L', 'Lyrics'], ['N', 'Open / close Now Playing'], ['Ctrl + F or /', 'Search'], ['Ctrl + ,', 'Settings'], ['Esc', 'Close / back'], ['?', 'This list'], ['Media keys', 'Play / pause, next, previous (also from the keyboard\'s media keys)']];
-function deskKeysSheet() {
-  $('#sheet').innerHTML = sheetHtml(`<b>Keyboard shortcuts</b><div style="display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin:14px 0 4px;align-items:baseline">${DESK_KEYS.map(([k, d]) => `<kbd style="font:600 .85rem/1.6 inherit;padding:2px 10px;border-radius:8px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);white-space:nowrap;justify-self:start">${escH(k)}</kbd><span style="opacity:.85">${escH(d)}</span>`).join('')}</div><div class="actions"><button data-act="sheet-close">Close</button></div>`);
-}
-if (Native.isDesktop) document.addEventListener('keydown', e => {
-  if (e.defaultPrevented || e.altKey || e.metaKey) return;
-  const tg = e.target, typing = tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) && !(tg.type === 'range' && !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) ? false : tg.type === 'range');
-  if (typing) return;
-  if ($('#sheet').innerHTML && e.key !== '?' && !(e.ctrlKey && e.key === 'f')) return;   // a sheet is open: its own keys
-  const k = e.key, ctrl = e.ctrlKey, t = Native.current(), go = f => { e.preventDefault(); f(); };
-  if (k === ' ' || (k === 'k' && !ctrl)) return go(() => { if (!t) return; (Native.state.playing ? Native.pause() : Native.resume()).catch(playFail); });
-  if (k === 'ArrowRight' && ctrl) return go(() => Native.next().catch(playFail));
-  if (k === 'ArrowLeft' && ctrl) return go(() => Native.prev().catch(playFail));
-  if ((k === 'ArrowRight' || k === 'ArrowLeft') && t && tg.id !== 'scrub') return go(() => { const d = (e.shiftKey ? 30 : 5) * (k === 'ArrowRight' ? 1 : -1), dur = t.dur || 0; Native.seek(Math.max(0, Math.min(dur > 0 ? dur - 0.5 : 1e9, Native.pos() + d))); });
-  if (k === 'ArrowUp' || k === 'ArrowDown') { if (tg.closest && tg.closest('.screen') && !tg.closest('.mini, .np')) { /* let the page scroll with the arrows when a list has focus */ } return go(() => { const o = deskVol(); deskVolSet(Math.max(0, Math.min(1, (o.muted ? 0 : o.v) + (k === 'ArrowUp' ? 0.05 : -0.05))), true); }); }
-  if ((k === 'm' || k === 'M') && !ctrl) return go(() => { const o = deskVol(); deskVolSync(window.lfDesktop.setVolume(undefined, !o.muted), true); });
-  if ((k === 'l' || k === 'L') && !ctrl && t) return go(() => lyricsAction('lyrics'));
-  if ((k === 'n' || k === 'N') && !ctrl && t) return go(() => { if ($('#np').classList.contains('open')) closeNP(); else { const b = document.querySelector('#mini [data-act="open-np"]'); if (b) b.click(); } });
-  if ((ctrl && (k === 'f' || k === 'F')) || (k === '/' && !ctrl)) return go(() => { closeSheet(); if ($('#np').classList.contains('open')) closeNP(); { const i = TABS.findIndex(x => x[0] === 'search'); bar.set(i); tab = 'search'; stack = []; renderSub(); renderMain(); } setTimeout(() => { const q = document.querySelector('#main input[type="search"], #main input'); if (q) q.focus(); }, 80); });
-  if (ctrl && k === ',') return go(() => { if ($('#np').classList.contains('open')) closeNP(); document.querySelector('[data-act="settings"]') && document.querySelector('[data-act="settings"]').click(); });
-  if (k === '?') return go(deskKeysSheet);
-});
-
-/* v405b: the Windows app's own "Play on" list: the PC's sound outputs (speakers, headphones, Bluetooth, HDMI, USB) and the cast devices on the network
-   (Chromecast, Google / Nest speakers and displays, TVs with Chromecast built in). Android opens its own pickers instead. */
-let deskCastList = null;
-async function deskSpeakerSheet(rescan) {
-  const row = (act, id, name, sub, on) => `<button class="row" data-act="${act}" data-id="${escH(id)}"><span class="lbl" style="font-size:1.0625rem">${on ? '✓ ' : ''}${escH(name)}${sub ? `<br><small style="opacity:.7">${sub}</small>` : ''}</span></button>`;
-  const draw = (outs, cast, busy) => {
-    const casting = Native.castState && Native.castState().on;
-    $('#sheet').innerHTML = sheetHtml(`<b>Play on</b><p>Choose where the music plays.</p>
-      <p style="margin:10px 0 4px;font-weight:700">This PC</p>${outs.devices.length ? outs.devices.map(d => row('desk-out', d.id, d.name, '', !casting && (d.id === outs.current || (outs.current === 'default' && d.id === 'default')))).join('') : row('desk-out', 'default', 'Default speaker', 'The one chosen in Windows sound settings', !casting)}
-      <p style="margin:14px 0 4px;font-weight:700">Cast to a device</p>${cast.length ? cast.map(d => row('desk-cast', d.id, d.name, escH(d.model || 'Google Cast'), casting && Native.castState().name === d.name)).join('') : `<p style="opacity:.7;margin:4px 0">${busy ? 'Looking for Chromecast, Google / Nest speakers and TVs on your network…' : 'None found. The device must be on the same Wi-Fi / network as this PC.'}</p>`}
-      <button class="row" data-act="desk-cast-scan"><span class="lbl" style="font-size:1rem">Search again</span></button>
-      ${casting ? '<button class="row" data-act="spk-stop"><span class="lbl" style="font-size:1.0625rem;color:var(--accent)">Stop casting</span></button>' : ''}
-      <div class="actions"><button data-act="sheet-close">Close</button></div>`);
-  };
-  let outs = { current: 'default', devices: [] };
-  try { outs = await window.lfDesktop.outputs(); } catch {}
-  draw(outs, deskCastList || [], true);
-  if (!deskCastList || rescan) { try { deskCastList = ((await window.lfDesktop.castScan()) || {}).devices || []; } catch { deskCastList = []; } }
-  if ($('#sheet [data-act="desk-cast-scan"]')) draw(outs, deskCastList, false);
-}
-/* v379 (owner: "an option to switch between embedded lyrics and lrc files while a song is playing, in the 3 dots menu").
-   v382 (owner: "only two options, LRC file and embedded lyrics; no Automatic; remember the choice; choosing a specific .lrc should be a bit hidden"):
-   two big choices. Nothing chosen = neither is marked (the song shows whatever it has). A choice is remembered for the song and is used even when that place is
-   empty (the lyrics screen then says No lyrics), also after the app is closed, until another choice is made. "More options" holds ONLY "Choose a specific LRC file…"
-   (that also chooses LRC file). v383 (owner: "keep editing in editing and the form in the form"): no edit button here; ⋯ > Edit lyrics… opens the editor with
-   both places (LRC file and Embedded lyrics) and the Delete / Remove buttons. Both are read fresh from the phone. */
-async function lySrcSheet(t) {
-  if (!t) return; const id = t.id, cur = lySrcOf(t);
-  $('#sheet').innerHTML = sheetHtml(`<b>Choose lyrics from</b><p>${t.title}</p><div class="empty">Looking at the files…</div>`);
-  const sc = await lyScan(t); if (!$('#sheet .sheetbox') || menuTid !== id) return;
-  const lines = x => x.split('\n').filter(l => l.trim() && !/^\[(ar|ti|al|by|offset|length|re|ve):/i.test(l.trim())).length;
-  const opt = (v, icon, b, sub) => `<button class="lysrcopt${cur === v ? ' on' : ''}" data-act="lysrc-set" data-id="${id}" data-v="${v}" role="radio" aria-checked="${cur === v}"><span class="lysrcic" aria-hidden="true">${icon}</span><span class="lysrctx"><b>${b}</b><small>${sub}</small></span><span class="lysrcck" aria-hidden="true">${cur === v ? '✓' : ''}</span></button>`;
-  const lrcSub = sc.lrcUri ? `${escH(lrcName({ lrc: sc.lrcUri }))} · ${sc.lrcText.trim() ? pl(lines(sc.lrcText), 'line') : 'empty'}` : sc.gone ? `${escH(sc.gone)} is no longer on your phone` : 'This song has no .lrc file yet';
-  const embSub = sc.song === false ? 'The music file is no longer on your phone' : !canEmbed(t) ? `${escH(songFile(t))} can not hold lyrics` : sc.embText.trim() ? `Inside ${escH(songFile(t))} · ${pl(lines(sc.embText), 'line')}` : `Inside ${escH(songFile(t))} · no lyrics`;
-  $('#sheet').innerHTML = sheetHtml(`<b>Choose lyrics from</b><p>${t.title}</p>
-    <div class="lysrcopts" role="radiogroup" aria-label="Where this song's lyrics come from">${opt('lrc', I.lyrics, 'LRC file', lrcSub)}${opt('embedded', I.song, 'Embedded lyrics', embSub)}</div>
-    <button class="lysrcmore" data-act="lysrc-more" aria-expanded="false" aria-controls="lysrcdeep">More options</button>
-    <div class="lysrcdeep" id="lysrcdeep" hidden>
-      <button class="row" data-act="lysrc-lrc" data-id="${id}"><span class="meta blk"><b>Choose a specific LRC file…</b><span>For a song with more than one .lrc, or one the app matched wrong. Choosing one also picks “LRC file”.</span></span></button>
-    </div>
     <div class="actions"><button data-act="sheet-close">Close</button></div>`);
 }
 function trackMenuSheet(t) {
@@ -3657,7 +3076,7 @@ function trackMenuSheet(t) {
   const item = (act, label) => `<button class="row" data-act="${act}"><span class="lbl" style="font-size:1.0625rem">${label}</span></button>`;
   $('#sheet').innerHTML = sheetHtml(`<b>${t.title}</b><p>${t.trackArtist || a.artist}, ${a.title}</p>
     ${item('tm-fav', isFav(favs, t.id) ? 'Remove from Favorites' : 'Add to Favorites')}${item('tm-next', 'Play Next')}${item('tm-queue', 'Add to Queue')}${item('tm-addpl', 'Add to Playlist')}
-    ${item('tm-album', 'Go to Album')}${item('tm-artist', 'Go to Artist')}${item('sp-edit', 'Song picture or GIF…')}${item('tm-canvas', 'Canvas…')}${set.tagEdit !== false ? item('tm-tags', 'Edit tags…') : ''}${coverOn() && canEmbed(t) ? item('tm-cover', 'Cover inside the file…') : ''}${set.lyTimer !== false ? item('tm-lytime', 'Edit lyrics…') : ''}${item('lysrc', 'Choose lyrics from…')}${item('tm-info', 'Song Info')}`);
+    ${item('tm-album', 'Go to Album')}${item('tm-artist', 'Go to Artist')}${item('sp-edit', 'Song picture or GIF…')}${item('tm-canvas', 'Canvas…')}${set.tagEdit !== false ? item('tm-tags', 'Edit tags…') : ''}${set.coverWrite && canEmbed(t) ? item('tm-cover', 'Cover inside the file…') : ''}${set.lyTimer !== false ? item('tm-lytime', 'Edit lyrics…') : ''}${item('tm-info', 'Song Info')}`);
 }
 function addPlSheet() {
   const rows = playlists.map(p => `<button class="row" data-act="tm-pl" data-plid="${p.id}">${plArt(p, plTracks(p), 'thumb')}<span class="lbl" style="font-size:1.0625rem">${p.name}</span><span class="cnt">${p.ids.length}</span></button>`).join('');
@@ -3679,7 +3098,7 @@ function trackAction(act, d) {
     case 'tm-newpl': if (t) nameSheet('New Playlist', '', 'tm-newpl-ok'); break;
     case 'tm-newpl-ok': { if (!t) break; const n = E(($('#nm').value || '').trim()); if (!n) return warn('Type a name'); playlists.push({ id: newPid(), name: n, ids: [t.id] }); savePl(); toast('Playlist created, song added'); closeSheet(); break; }
     case 'tm-pl': { const p = playlists.find(x => x.id === d.plid); if (!p || !t) break; if (p.ids.includes(t.id)) toast('Already in that playlist'); else { p.ids.push(t.id); savePl(); toast('Added to playlist'); } closeSheet(); break; }
-    case 'tm-album': if (!t) break; closeSheet(); if ($('#np').classList.contains('open')) goFromNP('album', t.albumId); else { closeNP(); push('album', t.albumId); } break;   // v397
+    case 'tm-album': if (!t) break; closeSheet(); closeNP(); push('album', t.albumId); break;
     case 'tm-artist': { if (!t) break; const as = trackArtists(t);   // v54: every artist on the song (feat. included); one = go there, several = pick
       if (as.length <= 1) { closeSheet(); closeNP(); push('artist', unesc(as[0] || trackAlbum(t).artist)); break; }
       $('#sheet').innerHTML = sheetHtml(`<b>Go to Artist</b><p>${t.title}</p>${as.map(n => `<button class="row grow" data-act="tm-artist-go" data-id="${n}">${artistCov(n, 'thumb')}<span class="lbl" style="font-size:1.0625rem">${n}</span><span class="chev">${I.chev}</span></button>`).join('')}<div class="actions"><button data-act="sheet-close">Cancel</button></div>`); break; }
@@ -3911,11 +3330,11 @@ function tintFromPixels(d) {
 }
 function coverTint(a, t, onEarly) {   // v293: onEarly(c) = the song's main colours as soon as the pixels are read (the palette follows from the Web Worker)
   const S = tintSource(a, t), ck = S.ck, key = S.key;
-  if (covTint.has(key)) { const hit = covTint.get(key); if (!hit || !hit.src0 || hit.src0 === S.src) return Promise.resolve(hit); covTint.delete(key); }   // v380 (owner: "change the original cover: the lyrics background stays stuck"): colours read from an OLD picture are never used for the new one
+  if (covTint.has(key)) return Promise.resolve(covTint.get(key));
   if (covTintPend.has(key)) { const pp = covTintPend.get(key); if (onEarly) { if (pp.early) { try { onEarly(pp.early); } catch {} } else (pp.ear || (pp.ear = [])).push(onEarly); } return pp; }
   const gs = String(a.g0 || a.g), vr = gs.match(/var\((--[\w-]+)\)/), hx = (gs.match(/#[0-9a-f]{6}/gi) || [vr && getComputedStyle(document.documentElement).getPropertyValue(vr[1]).trim().match(/^#[0-9a-f]{6}$/i)?.[0] || '#c8102e'])[0], n = parseInt(hx.slice(1), 16), fh = rgb2hsl(n >> 16, (n >> 8) & 255, n & 255), fb = palFrom(fh[0], fh[1], fh[1] < .12, fh[2]);
   const pr = new Promise(res => {
-    const done = (c, pl, g) => { c.ck = ck; c.src0 = S.src; if (!c.pal) c.pal = pl || []; if (g && pl && c.pal === pl && !c.palGrad) c.palGrad = g;  let same = true; try { const N = tintSource(a, t); same = N.key === key && N.src === S.src; } catch {} if (same) covTint.set(key, c); covTintPend.delete(key); res(c); };   // the picture / Canvas changed while this was being read: it answers its caller but is not kept
+    const done = (c, pl, g) => { c.ck = ck; if (!c.pal) c.pal = pl || []; if (g && pl && c.pal === pl && !c.palGrad) c.palGrad = g;  let same = true; try { const N = tintSource(a, t); same = N.key === key && N.src === S.src; } catch {} if (same) covTint.set(key, c); covTintPend.delete(key); res(c); };   // the picture / Canvas changed while this was being read: it answers its caller but is not kept
     S.stale = () => { try { const N = tintSource(a, t); return N.key !== key || N.src !== S.src; } catch { return false; } };   // v230: a long GIF / video read stops when the song or picture has changed
     tintPixels(S).then(async d => { let p = null, pl = null, g = ''; if (d) { try { p = tintFromPixels(d); } catch {} if (p) { pr.early = p; for (const f of pr.ear || []) { try { f(p); } catch {} } pr.ear = null; } try { const r = await palAsync(d); pl = r.pal; g = r.grad; } catch {} } done(p || fb, pl, g); }, () => done(fb));   // v290: the palette is worked out in a Web Worker (palAsync): the app no longer freezes while it is read
   });
@@ -4119,7 +3538,7 @@ function lyPaint(el, c) {   // the cover colours of one song onto the lyrics pag
   if (q) el.style.setProperty('--lyr-pal', q); else el.style.removeProperty('--lyr-pal');
 }
 /* v293: the colours already worked out for this song's picture (song change / reopen: no wait at all), or null. */
-function coverTintNow(t) { try { const S = tintSource(trackAlbum(t), t), c = covTint.get(S.key); return c && (!c.src0 || c.src0 === S.src) ? c : null; } catch { return null; } }   // v380: only colours of the picture shown NOW
+function coverTintNow(t) { try { const S = tintSource(trackAlbum(t), t); return covTint.get(S.key) || null; } catch { return null; } }
 async function lyApplyTint(t) {
   const el = $('#lyr'); if (!el) return; const my = ++lyTintSeq;
   lyBlurSync(el, t); lyBgSync(el, t); lyApSync(el);
@@ -4172,48 +3591,19 @@ async function lyricsLoad() {
     el.innerHTML = `${lyApHtml()}${lyBlurHtml(t)}${lyBgHtml(t)}${lyTopHtml(t)}<div class="lyr-body" id="lyrbody"><div class="empty">Loading lyrics…</div></div><button class="lyr-now" data-act="lyr-follow" aria-label="Follow the song">${I.lyrics}<span>Now</span></button>`; lyBgAdopt(el);   // v293c: a Canvas loaded ahead is used as it is
   let text = '';
   let lyFail = false;
-  try { text = (await lyricsOf(t)).text || ''; } catch (e) {   // v379: from the .lrc file or inside the music file (the place chosen in ⋯ > Choose lyrics from…), never from the app
-    lyFail = true; try { console.warn('lyrics read failed', e); } catch {} }   // BUG-15
+  text = myLyricsOf(t);   // v324: lyrics you edited / timed and saved in the app come first
+  if (!text) try { text = (await Native.getLyrics(t)).text || ''; } catch (e) { lyFail = true; try { console.warn('lyrics read failed', e); } catch {} }   // BUG-15
   if (my !== lyrSeq) return;
-  lyr = parseLrc(text); if (lyr.synced && set.lyWordFade !== false) lyr = { ...lyr, lines: fillWords(lyr.lines, lyWordSpeedNow()) };   // v298: line-timed lyrics get word timings, so the Apple word fade-in works for every synced song
+  lyr = parseLrc(text); if (lyr.synced && set.lyWordFade !== false) lyr = { ...lyr, lines: fillWords(lyr.lines, set.lyWordSpeed) };   // v298: line-timed lyrics get word timings, so the Apple word fade-in works for every synced song
   const body = $('#lyrbody'); if (!body) return;
   if (!lyr.lines.length) { body.innerHTML = lyFail ? '<div class="empty">Could not read the lyrics for this song.</div>' : '<div class="empty">No lyrics for this song.</div>'; return; }
   body.innerHTML = lyr.lines.map((l, i) => {
     const inner = l.words ? l.words.map(w => `<span class="w">${E(w.w)}</span>`).join('') : E(l.text);
     return l.t != null && lyr.synced ? `<p class="ln tap" role="button" tabindex="0" data-li="${i}" data-act="lyr-seek">${inner}</p>` : `<p class="ln" data-li="${i}">${inner}</p>`;
   }).join('');
-  syncLyrics(lyNow()); lyStart(); lyVoice(my, t);
+  syncLyrics(lyNow()); lyStart();
 }
 let lwT = 0;   // v299: re-read the lyrics shortly after the fade-in speed changes
-/* v402 Perfect sync (owner: "an option which is perfectly in sync, so the words fade in at the correct time: when 'let's go' comes out of the speakers,
-   the word fades in exactly on 'let's go'; the user can still choose a custom speed, but that turns Perfect sync off").
-   Lyrics timed per LINE start from the natural estimate (fillWords at 100 %), then the song is listened to once on the phone (VocalOnsets.java,
-   in the background, cached) and voiceWords() puts each word where the voice starts it. The line being sung when that arrives keeps its timing (no
-   word ever un-fades); every other line moves to the voice. Word-timed lyrics keep their own times. */
-const lyVoiceCache = new Map();   // song -> listened result (a few songs; the phone keeps more on disk)
-function lyVoice(my, t) {
-  if (!lyPerfectOn() || !t || !lyr || !lyr.synced || !lyr.lines.some(l => l.autoWords)) return;
-  const k = t.uri || t.id;
-  const got = env => {   // a few lines at a time (about 6 ms a slice), from the line being sung on, so the lyrics never stutter
-    if (my !== lyrSeq || !lyr || !env || !lyPerfectOn()) return;
-    const n = lyr.lines.length, from = Math.max(0, lyrIdx), order = [];
-    for (let i = from; i < n; i++) order.push(i); for (let i = 0; i < from; i++) order.push(i);
-    let q = 0;
-    const slice = () => {
-      if (my !== lyrSeq || !lyr || !lyPerfectOn()) return;
-      const t0 = performance.now(); let lines = null;
-      while (q < order.length && performance.now() - t0 < 6) {
-        const i = order[q++]; if (i === lyrIdx) continue;   // the line being sung keeps its timing: no word ever un-fades
-        const nl = voiceLine(lyr.lines, i, env); if (nl !== lyr.lines[i]) { if (!lines) lines = lyr.lines.slice(); lines[i] = nl; }
-      }
-      if (lines) lyr = { ...lyr, lines, voiced: true };
-      if (q < order.length) setTimeout(slice, 16); else syncLyrics(lyNow());
-    };
-    slice();
-  };
-  if (lyVoiceCache.has(k)) { got(lyVoiceCache.get(k)); return; }
-  Promise.resolve().then(() => Native.vocalOnsets(t)).then(r => { const env = voiceEnv(r); if (env) { lyVoiceCache.set(k, env); if (lyVoiceCache.size > 6) lyVoiceCache.delete(lyVoiceCache.keys().next().value); } got(env); }).catch(() => {});
-}
 let lyWords = null, lyWd = -1, lyWp = null;   // v286: lyWp = the last --wp written per word of the playing line
 function syncLyrics(pos) {
   if (!lyr || !lyr.synced || !$('#lyrbody')) return;
@@ -4288,12 +3678,12 @@ on('onTrackChanged', () => { const v = $('#cvv'); if (v && v.dataset.np === '1' 
   });
   /* v209: double tap on Now Playing opens the album of the song that is playing. The first tap waits 300 ms; a second tap in that time opens the album instead. Settings > Cover shortcuts > Double tap the cover. */
   let npTap = null;
-  const albumNow = () => { const t = Native.current(); if (!t) return; goFromNP('album', t.albumId); };   // v397: a fluid change from Now Playing to the album
+  const albumNow = () => { const t = Native.current(); if (!t) return; closeNP(); push('album', t.albumId); };
   const runGest = (act, art) => {   // v210: what a cover gesture does
     if (act === 'cover') return show(art);
     if (act === 'lyrics') return lyricsAction('lyrics');
     if (act === 'album') return albumNow();
-    if (act === 'artist') { const t = Native.current(); if (!t) return; goFromNP('artist', unesc(trackAlbum(t).artist)); return; }
+    if (act === 'artist') { const t = Native.current(); if (!t) return; closeNP(); push('artist', unesc(trackAlbum(t).artist)); return; }
     if (act === 'queue') return queueSheet();
   };
   const tapCover = art => {   // v210: a single tap waits 300 ms only when a double tap action is set, so a second tap can cancel it
@@ -4515,7 +3905,7 @@ async function songInfoSheet(t) {
 /* v347 (owner: "show the extra details below, and every one that can be changed must be editable, written into the file"): an editable detail is a button
    (tags -> Edit tags at that field; lyrics -> the lyrics editor; the cover -> the cover inside the file, when that is turned on in Settings); details that come from
    the music itself (quality, length, bitrate, size, path) are not. An empty one says "Not set" and, when editable, "tap to add". */
-const infoEditable = x => !!x.edit && (x.edit === 'lyrics' ? set.lyTimer !== false : x.edit === 'cover' ? coverOn() : set.tagEdit !== false);
+const infoEditable = x => !!x.edit && (x.edit === 'lyrics' ? set.lyTimer !== false : x.edit === 'cover' ? true : set.tagEdit !== false);
 const tileHtml = x => { const ed = infoEditable(x), empty = x.value === '';
   return `<${ed ? `button data-act="info-edit" data-k="${x.edit}"` : 'div'} class="itile${x.missing && !empty ? ' miss' : ''}${empty ? ' empty' : ''}${ed ? ' edit' : ''}"><span class="il">${E(x.label)}${ed ? `<i class="ied">${empty ? 'tap to add' : 'edit'}</i>` : ''}</span><span class="iv">${empty ? 'Not set' : E(x.value)}</span></${ed ? 'button' : 'div'}>`; };
 /* v346 (owner: "instead of Extra details, make everything part of Song info"): every detail on one screen, in sections (Tags, Lyrics file, Audio, File);
@@ -4567,10 +3957,10 @@ document.addEventListener('pointerdown', e => {
 
 /* ---------- events ---------- */
 /* ---------- Listening Statistics (history database in the playback service; UI in lstats.js) ---------- */
-lsx = initLStats({ Native, escH, pl, I, unesc, snapshotArtists, learnArtists, tracks: () => tracks, trackAlbum, trackArtists, byAlbum, artistCov, ownCover: snapOwnCover, artistArt: wrapArtistArt, openStats: () => openStatsPage(), header, push: (t, id) => push(t, id), rerender: () => { const top = stack[stack.length - 1]; if (top && ['lstats', 'lall', 'ldetail', 'lwrap'].includes(top.t)) renderSub(true); }, refreshHome: () => refreshHome(true), toast, tokenColour, sheet: h => { $('#sheet').innerHTML = sheetHtml(h); }, closeSheet, stack: () => stack, tab: () => tab });
+lsx = initLStats({ Native, escH, pl, I, unesc, snapshotArtists, learnArtists, tracks: () => tracks, trackAlbum, trackArtists, byAlbum, artistCov, header, push: (t, id) => push(t, id), rerender: () => { const top = stack[stack.length - 1]; if (top && ['lstats', 'lall', 'ldetail'].includes(top.t)) renderSub(true); }, refreshHome: () => refreshHome(true), toast, tokenColour, sheet: h => { $('#sheet').innerHTML = sheetHtml(h); }, closeSheet, stack: () => stack, tab: () => tab });
 Object.assign(sub, lsx.screens);
 for (const ev of ['onTrackChanged', 'onState']) on(ev, () => lsx.dirty());
-const lib = { 'mix:daily': () => push('mixAll', 'daily'), 'mix:favmix': () => push('mixAll', 'favmix'), 'mix:newmix': () => push('mixAll', 'newmix'), 'mix:because': () => push('mixAll', 'because'), 'mix:forgot': () => push('mixAll', 'forgot'), 'alb:heavy': () => push('albHome', 'heavy'), 'alb:discover': () => push('albHome', 'discover'), 'alb:dailyalb': () => push('albHome', 'dailyalb'), 'alb:added': () => push('albHome', 'added'), playlists: () => push('playlists'), favorites: () => push('favorites'), recentPlayed: () => push('recentPlayed'), topPlayed: () => push('topPlayed'), artists: () => push('artists'), albums: () => push('albumsAll'), songs: () => push('songs'), genres: () => push('genres'), folders: () => push('folder', '') };
+const lib = { 'mix:daily': () => push('mixAll', 'daily'), 'mix:favmix': () => push('mixAll', 'favmix'), 'mix:newmix': () => push('mixAll', 'newmix'), 'mix:because': () => push('mixAll', 'because'), 'mix:forgot': () => push('mixAll', 'forgot'), 'alb:heavy': () => push('albHome', 'heavy'), 'alb:discover': () => push('albHome', 'discover'), 'alb:added': () => push('albHome', 'added'), playlists: () => push('playlists'), favorites: () => push('favorites'), recentPlayed: () => push('recentPlayed'), topPlayed: () => push('topPlayed'), artists: () => push('artists'), albums: () => push('albumsAll'), songs: () => push('songs'), genres: () => push('genres'), folders: () => push('folder', '') };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.closest('.tabbar')) return;
   const d = b.dataset;
@@ -4591,13 +3981,11 @@ document.addEventListener('click', e => {
     case 'album': push('album', d.id); break;
     case 'playlist': plEdit = false; push('playlist', d.id); ppEnsure(playlists.find(x => x.id === d.id), true); break;
     case 'artist': push('artist', d.id); break;
-    case 'artcheck': push('artcheck', ''); break;   // v399
-    case 'ac-pick': { acTyped = d.n; const qi = $('#acq'); if (qi) { qi.value = acTyped; qi.blur(); } acRun(d.n); break; }
     case 'genre': push('genre', d.id); break;
     case 'folder': push('folder', d.id); break;
     case 'lib': (lib[d.k] || (() => toast('Not available yet')))(); break;
     case 'back': plEdit = false; nameEdit = false; goBack(); break;
-    case 'settings': if (!TABS.some(t => t[0] === 'settings')) { setTabTemp = true; TABS = barTabs(); buildBar(); } openSettingsPage(); barLast = null; barSync(); break;   // v325 (owner): Settings always lights its OWN gear icon in the glass bar; without a Settings icon in the bar one is added while Settings is open   // v287: with a Settings icon in the bar, the gear opens the Settings PAGE (icon lit); without it, the usual screen on top
+    case 'settings': if (!TABS.some(t => t[0] === 'settings')) { setTabTemp = true; TABS = visibleTabs({ ...set.tabs, settings: true }, set.tabOrder); buildBar(); } openSettingsPage(); barLast = null; barSync(); break;   // v325 (owner): Settings always lights its OWN gear icon in the glass bar; without a Settings icon in the bar one is added while Settings is open   // v287: with a Settings icon in the bar, the gear opens the Settings PAGE (icon lit); without it, the usual screen on top
     case 'play': { const l = listOf(d.list); let pi = +d.i; if (d.tid && l[pi] && l[pi].id !== d.tid) { const j = l.findIndex(x => x.id === d.tid); if (j >= 0) pi = j; }   /* BUG-10: library swapped since the row was drawn */ Native.play(l, pi).catch(playFail); break; }
     case 'playall': Native.play(listOf(d.list), 0).catch(playFail); break;
     case 'shuffleall': Native.playShuffled(listOf(d.list)).catch(playFail); break;
@@ -4610,7 +3998,7 @@ document.addEventListener('click', e => {
     case 'rep': Native.setRepeat({ off: 'all', all: 'one', one: 'off' }[Native.state.repeat] || 'all').catch(playFail); break;
     case 'anim-preset': { set.anim = { ...(PRESETS[d.p] || PRESETS.default) }; applySettings(); for (const i of document.querySelectorAll('input[data-ak]')) { i.value = set.anim[i.dataset.ak]; const em = document.querySelector(`[data-av="${i.dataset.ak}"]`); if (em) em.textContent = Math.round(set.anim[i.dataset.ak]) + '%'; } break; }
     case 'tabtg': { const r = toggleTab(set.tabs, d.k); if (!r.ok) { toast('Keep at least one of Home, Albums, Library or Search'); break; } set.tabs = r.tabs; applySettings(); applyTabs(); if (document.querySelector('.nvbar')) { renderSub(true); break; } b.classList.toggle('on', !!set.tabs[d.k]); b.setAttribute('aria-checked', set.tabs[d.k] ? 'true' : 'false'); break; }   // v224: Settings > Tab bar
-    case 'tg': { const dflt = ['smartPl', 'savedQ', 'tagEdit', 'coverIn', 'lyLand', 'lyTimer', 'autoOn', 'castOn', 'holdPics', 'albCount', 'artCheck', 'lyPerfect'].includes(d.k) || d.k === 'lyHead' || d.k === 'lyWordFade' || d.k === 'albumInfo' || d.k === 'smartArtists' || d.k === 'npTapOrig' || d.k === 'coverDouble'; set[d.k] = dflt ? set[d.k] === false : !set[d.k]; applySettings(); if (d.k === 'npImmersive') npApplyTint(Native.current()); if (d.k === 'lyPerfect') { lyPrevRedo(); if ($('#lyr.open')) lyricsLoad(); } b.classList.toggle('on', dflt ? set[d.k] !== false : !!set[d.k]); if (d.k === 'smartArtists') { stack = stack.filter(s => s.t !== 'artist' || artistInfo(s.id).count > 0); stack.forEach(s => { if (s.t === 'artist') s.id = unesc(artistName(E(s.id)) || E(s.id)); }); repaintAll(); toast(set.smartArtists !== false ? 'Smart artist grouping on' : 'Smart artist grouping off'); } syncPage(b); break; }   // v395: rows this switch shows / hides appear at once
+    case 'tg': { const dflt = ['smartPl', 'savedQ', 'tagEdit', 'lyTimer', 'autoOn', 'castOn', 'holdPics', 'albCount'].includes(d.k) || d.k === 'lyHead' || d.k === 'lyWordFade' || d.k === 'albumInfo' || d.k === 'smartArtists' || d.k === 'npTapOrig' || d.k === 'coverDouble'; set[d.k] = dflt ? set[d.k] === false : !set[d.k]; applySettings(); if (d.k === 'npImmersive') npApplyTint(Native.current()); b.classList.toggle('on', dflt ? set[d.k] !== false : !!set[d.k]); if (d.k === 'smartArtists') { stack = stack.filter(s => s.t !== 'artist' || artistInfo(s.id).count > 0); stack.forEach(s => { if (s.t === 'artist') s.id = unesc(artistName(E(s.id)) || E(s.id)); }); repaintAll(); toast(set.smartArtists !== false ? 'Smart artist grouping on' : 'Smart artist grouping off'); } break; }
     case 'abloop': abAction(); break;
     case 'apic-edit': apicEdit(d.id); break;
     case 'gp-edit': gpEdit(d.id); break;
@@ -4643,7 +4031,7 @@ document.addEventListener('click', e => {
     case 'bgfit': set.bgFit = cleanFit(d.v); applySettings(); renderSub(true); break;
     case 'hs-tg': set.home = toggleSectionFor(set.home, d.k, homeEditP || periodOf(new Date().getHours())); applySettings(); renderSub(true); renderMain(); break;
     case 'hs-up': case 'hs-dn': set.home = moveSection(set.home, d.k, d.act === 'hs-up' ? -1 : 1); applySettings(); renderSub(true); renderMain(); break;
-    case 'hs-opt': set.home = { ...set.home, [d.k]: !set.home[d.k] }; applySettings(); b.classList.toggle('on', !!set.home[d.k]); renderMain(); syncPage(b); break;   // v395
+    case 'hs-opt': set.home = { ...set.home, [d.k]: !set.home[d.k] }; applySettings(); b.classList.toggle('on', !!set.home[d.k]); renderMain(); break;
     case 'hs-tod': set.home = setTod(set.home, !set.home.tod); homeEditP = null; applySettings(); renderSub(true); renderMain(); break;
     case 'hs-per': homeEditP = d.v; renderSub(true); break;
     case 'hs-ren': homeRen = { kind: d.kind, k: d.k }; renderSub(true); setTimeout(() => { const i = $('#hsren'); if (i) { i.focus(); i.select(); } }, 60); break;
@@ -4665,14 +4053,8 @@ document.addEventListener('click', e => {
     case 'hs-count': set.home = cleanHome({ ...set.home, count: +d.v }); applySettings(); renderSub(true); renderMain(); break;
     case 'hs-card': set.home = cleanHome({ ...set.home, card: d.v }); applySettings(); renderSub(true); break;
     case 'hs-reset': set.home = cleanHome(null); homeEditP = null; homeRen = null; applySettings(); renderSub(true); renderMain(); toast('Home screen reset'); break;
-    case 'desk-tg': { const k = d.k, v = !(deskSet && deskSet[k]); b.classList.toggle('on', v); window.lfDesktop.setSettings({ [k]: v }).then(() => deskLoad()).then(() => { if (k === 'widget') { const el = document.getElementById('lf-desk'); if (el) el.outerHTML = deskCard((t, d2, c = '') => `<div class="setrow"><div class="tx"><b>${t}</b>${d2 ? `<span>${d2}</span>` : ''}</div>${c}</div>`); } }).catch(() => { b.classList.toggle('on', !v); toast('Could not save'); }); break; }
-    case 'desk-upd-go': window.lfDesktop.installUpdate().catch(() => {}); break;
-    case 'dmute': { const o = deskVol(); deskVolSync(window.lfDesktop.setVolume(undefined, !o.muted), false); break; }
-    case 'desk-keys': deskKeysSheet(); break;
-    case 'desk-upd-retry': if (deskU) { deskU.err = ''; deskU.pct = 0; deskUpdView(); } window.lfDesktop.retryUpdate().catch(() => {}); break;
-    case 'desk-open': window.lfDesktop.open(d.k); break;
     case 'btopen': Native.requestBluetooth().catch(() => {}).then(() => Native.openBluetooth()).then(() => toast('Opened Bluetooth settings', 2500)).catch(e => toast(String((e && e.message) || e).replace(/^Error: /, '') || 'Could not open Bluetooth', 3500)); break;
-    case 'eqopen': Native.openEqualizer().then(r => { if (Native.isDesktop) return; if (r && r.via === 'settings') toast(Native.equalizerHint(r.brand), 4500); }).catch(e => toast(String((e && e.message) || e).replace(/^Error: /, '') || 'Could not open the equalizer', 3500)); break;
+    case 'eqopen': Native.openEqualizer().then(r => { if (r && r.via === 'settings') toast(Native.equalizerHint(r.brand), 4500); }).catch(e => toast(String((e && e.message) || e).replace(/^Error: /, '') || 'Could not open the equalizer', 3500)); break;
     case 'lyricstyle': lyStyleSheet(); break;
     case 'lyricink': $('#sheet').innerHTML = sheetHtml(`<b>Lyrics text colour</b><p>The colour of the lyrics on every background style.</p>${Object.entries(LYINK).map(([v, t]) => `<button class="row" data-act="lyinkset" data-v="${v}"><span class="lbl" style="font-size:1.0625rem">${t}</span>${v === (set.lyricInk || 'auto') ? '<span class="cnt" style="color:var(--accent)">✓</span>' : ''}</button>`).join('')}<div class="actions"><button data-act="sheet-close">Close</button></div>`); break;   // v278
     case 'lyinkset': set.lyricInk = ['white', 'black'].includes(b.dataset.v) ? b.dataset.v : 'auto'; applySettings(); closeSheet(); { const sp = document.querySelector('[data-act="lyricink"] .tx span'); if (sp) sp.textContent = LYINK[set.lyricInk]; } break;
@@ -4689,25 +4071,24 @@ document.addEventListener('click', e => {
     case 'info-tags': if (infoT) tagSheet(infoT); break;   // v347
     case 'info-edit': { const t = infoT; if (!t) break; const k = d.k;   // v347: tap a detail in Song info to change it
       if (k === 'lyrics') { closeSheet(); lyTimeOpen(t); }
-      else if (k === 'cover') { if (!coverOn()) break; if (canEmbed(t)) coverPick([t], unescHtml(t.title)); else toast('The app can not write a cover into this kind of file'); }
+      else if (k === 'cover') { if (set.coverWrite) coverPick([t], unescHtml(t.title)); else toast('To change the cover inside the file, turn it on in Settings > Library > Covers inside music files', 4200); }
       else { tagSheet(t); setTimeout(() => { const i = document.querySelector(`#sheet [data-tag="${k}"]`); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 60); }
       break; }
-    case 'tm-cover': if (coverOn() && menuTrack()) coverPick([menuTrack()], unescHtml(menuTrack().title)); break;   // v347
-    case 'alc-cover': if (coverOn()) coverChoose(d.id); break;   // v356: whole album or chosen songs
-    case 'cov-all': if (coverOn() && covSel) coverPick(covSel.ok, covSel.label); break;
+    case 'tm-cover': if (menuTrack()) coverPick([menuTrack()], unescHtml(menuTrack().title)); break;   // v347
+    case 'alc-cover': coverChoose(d.id); break;   // v356: whole album or chosen songs
+    case 'cov-all': if (covSel) coverPick(covSel.ok, covSel.label); break;
     case 'cov-some': coverSongsSheet(); break;
     case 'cov-tog': if (covSel && d.tid) { covSel.ids.has(d.tid) ? covSel.ids.delete(d.tid) : covSel.ids.add(d.tid); coverSongsSheet(); } break;
     case 'cov-selall': if (covSel) { covSel.ids = new Set(covSel.ok.map(t => t.id)); coverSongsSheet(); } break;
     case 'cov-selnone': if (covSel) { covSel.ids = new Set(); coverSongsSheet(); } break;
     case 'cov-next': coverSelDone(); break;
-    case 'cov-save': if (covPending) covConfirm(); break;   // v380 (owner: "it should ask for confirmation"): Save in the preview asks "Replace the cover?" first
-    case 'cov-choose': coverChooseFile(); break;   // v380: the picture picker opens from a clear "Choose a picture" button (pictures only)
+    case 'cov-save': if (covPending) covConfirm(); break;
     case 'cov-back': if (covPending) coverPreview(covPending.list, covPending.img, covPending.label); break;
     case 'cov-ok': coverWrite(); break;
-    case 'tag-write': tagAsk(); break;   // v380: asks first (shows old -> new)
-    case 'tag-write-ok': tagSave(); break;
-    case 'tag-back': tagBack(); break;
+    case 'tag-save': tagSave(false); break;
+    case 'tag-write': tagSave(true); break;
     case 'tag-undo': tagUndo(); break;
+    case 'tag-useFile': tagUseFile(); break;
     case 'toast-undo': { const fn = toastUndo.fn; toastUndo.fn = null; $('#toast').classList.remove('show', 'act'); if (fn) fn(); break; }   // v344
     case 'tm-lytime': if (menuTrack()) { const fromLyr = document.querySelector('#lyr.open') ? 'lyr' : ''; closeSheet(); lyTimeOpen(menuTrack(), fromLyr); } break;   // v341: from the lyrics screen's ⋮, closing the editor goes back to the lyrics
     case 'lyt-tap': lytStamp(); break;   // v325: the clock button times the chosen line
@@ -4728,25 +4109,18 @@ document.addEventListener('click', e => {
     case 'lyt-close': if (lyt && lyt.dirty) { $('#sheet').innerHTML = sheetHtml(`<b>Leave without saving?</b><p>Your changes to these lyrics will be lost.</p><div class="actions"><button data-act="sheet-close">Keep editing</button><button data-act="lyt-leave">Leave</button></div>`); } else lytExit(); break;
     case 'lyt-leave': closeSheet(); if (lyt) lyt.dirty = false; lytExit(); break;
     case 'lyt-restart': lyTimeRestart(); break;
-    case 'lyt-save': lytSaveNow(); break;   // v379: ✓ saves into the file right away; v382 (owner): empty lyrics too (an empty .lrc / empty lyrics inside the file)   // v379: ✓ saves into the file right away
-    case 'lyt-overwrite': { const lt = lyt && tracks.find(x => x.id === lyt.tid), s = lt && lytSource(lt); if (s) lyTimeCommit(s.kind === 'lrc' ? true : 'embed'); break; }   // v335 / v339: the Overwrite button: the .lrc OR the lyrics inside the song   // v335: the Overwrite button in the editor
-    case 'lyt-pick': lytPickFile(false); break;   // v378: an .lrc chosen in the Files app becomes this song's lyrics file (loaded into the editor)
-    case 'lyt-unpick': { const t2 = lyt && tracks.find(x => x.id === lyt.tid); if (!t2) break; lrcPinSet(t2, ''); toast('This song uses its own .lrc file again'); lyTimeOpen(t2, lyt.from, 'lrc'); break; }
-    case 'lyt-lrcchoose': if (lyt) lrcChooseSheet(tracks.find(x => x.id === lyt.tid), true); break;   // v379
-    case 'lyt-more': if (lyt) { lyt.more = !lyt.more; renderSub(true); } break;   // v382: LRC file > More… (Choose a specific LRC file…)
-    case 'lrcc-use': case 'lrcc-new': case 'lrcc-pick': case 'lrcc-auto': lrcChooseDo(d.act, d.i); break;
-    case 'lysrc-lrc': lrcChooseSheet(tracks.find(x => x.id === d.id), false); break;
-    case 'lyt-place': lytPlace(d.pl === 'embed' ? 'embed' : 'lrc'); break;   // v379
-    case 'lyt-fdel': lytDelAsk(); break;   // v379 (lyt-del is the line delete)
-    case 'lyt-fdel-ok': lytDel(); break;
-    case 'lysrc': lySrcSheet(menuTrack()); break;   // v379 / v382: ⋯ > Choose lyrics from…
-    case 'lysrc-more': { const dp = $('#lysrcdeep'); if (dp) { dp.hidden = !dp.hidden; b.setAttribute('aria-expanded', String(!dp.hidden)); b.textContent = dp.hidden ? 'More options' : 'Fewer options'; } break; }   // v382: the specific .lrc choice is one tap deeper
-    case 'lysrc-set': { const t2 = tracks.find(x => x.id === d.id); if (!t2 || (d.v !== 'lrc' && d.v !== 'embedded')) break; lySrcSet(t2, d.v); closeSheet(); toast(d.v === 'lrc' ? 'Lyrics from the LRC file' : 'Embedded lyrics (inside the music file)'); const c = Native.current(); if (c && c.id === t2.id && $('#lyr.open')) lyricsLoad(); break; }
+    case 'lyt-save': if (lyt && !lytText().trim()) { toast('There are no words to save'); break; } lytRemember = false; lytQuickSave(); break;   // v335: straight to the chosen place when one is set
+    case 'lyt-save-ask': if (lyt && !lytText().trim()) { toast('There are no words to save'); break; } lytRemember = false; lyTimeSave(); break;
+    case 'lyt-overwrite': { if (lyt && !lytText().trim()) { toast('There are no words to save'); break; } const lt = lyt && tracks.find(x => x.id === lyt.tid), s = lt && lytSource(lt); if (s) lyTimeCommit(s.kind === 'lrc' ? true : 'embed'); break; }   // v335 / v339: the Overwrite button: the .lrc OR the lyrics inside the song   // v335: the Overwrite button in the editor
+    case 'lyt-remember': lytRemember = !lytRemember; lyTimeSave(); break;
+    case 'lyt-save-app': lytPick('app'); lyTimeCommit(false); break;
     case 'lyt-discard': lyTimeDiscard(); break;
     case 'lyt-undo': lytUndoStep(-1); break;
     case 'lyt-redo': lytUndoStep(1); break;   // v344
     case 'lyt-playit': if (lyt) { const x = tracks.find(y => y.id === lyt.tid); if (x) Native.play([x], 0).then(() => renderSub(true)).catch(playFail); } break;
     case 'lyt-ver': lyTimeVersion(d.i); break;
+    case 'lyt-save-file': lytPick('lrc'); lyTimeCommit(true); break;
+    case 'lyt-save-embed': lytPick('embed'); lyTimeCommit('embed'); break;   // v326
     case 'lyt-set': lytStamp(+d.i); break;
     case 'lyt-go': if (lyt) { const r = lyt.rows[+d.i]; lytSel(+d.i); if (!Native.current() || Native.current().id !== lyt.tid) { toast('Play this song first'); break; } if (r && r.t != null) Native.seek(Math.max(0, r.t - 0.5)); if (!Native.state.playing) Native.resume(); } break;
     case 'lyt-nudge': if (lyt) { const i = +d.i, r = lyt.rows[i]; if (!r) break; const old = r.t; r.t = r.t == null ? Math.round(lytNow() * 100) / 100 : nudge(r.t, +d.d); r.raw = shiftWords(r.raw, old == null ? 0 : r.t - old); lyt.dirty = true; const b2 = document.querySelector(`.lyedrow[data-i="${i}"] .lyedstamp b`); if (b2) b2.textContent = clockOf(r.t); const ta = document.querySelector(`.lyedrow[data-i="${i}"] textarea`); if (ta) ta.value = r.raw; const ti = document.querySelector(`[data-lytt="${i}"]`); if (ti) ti.value = clockOf(r.t); } break;
@@ -4754,14 +4128,11 @@ document.addEventListener('click', e => {
     case 'lyt-del': if (lyt) { const i = +d.i; lyt.rows.splice(i, 1); if (!lyt.rows.length) lyt.rows.push({ t: null, raw: '' }); lyt.sel = Math.min(lyt.sel, lyt.rows.length - 1); lyt.dirty = true; lytRender(); } break;
     case 'lyt-pp': Native.state.playing ? Native.pause() : Native.resume(); break;
     case 'lyt-seek': Native.seek(Math.max(0, lytNow() + (+d.d))); break;
+    case 'lyt-remove': lyTimeRemove(); break;
     case 'np-speaker': speakerSheet(); break;
     case 'spk-out': closeSheet(); Native.outputPicker().catch(() => toast('Could not open the speaker list')); break;
     case 'spk-cast': closeSheet(); Native.castPicker().catch(e => toast(String(e && e.message || e).includes('services') ? 'Casting needs Google Play services' : 'Could not open the cast list')); break;
     case 'spk-stop': closeSheet(); Native.castStop().catch(() => {}); break;
-    case 'desk-out': { const id = b.dataset.id, name = b.textContent.trim(); closeSheet(); (Native.castState().on ? Native.castStop() : Promise.resolve()).then(() => window.lfDesktop.setOutput(id)).then(() => toast('Playing on ' + name.replace(/^✓ /, ''))).catch(() => toast('Could not switch to that speaker')); break; }
-    case 'desk-cast': { const id = b.dataset.id; closeSheet(); toast('Connecting…', 4000); window.lfDesktop.castConnect(id).catch(e => toast('Could not connect: ' + String((e && e.message) || e).replace(/^Error: /, ''), 5000)); break; }
-    case 'desk-cast-scan': deskSpeakerSheet(true); break;
-    case 'npgo': if (NP_GO[d.v]) { set.npGo = d.v; applySettings(); renderSub(true); } break;   // v397: Settings > Going to the album
     case 'gearhide': set.gearHide = cleanGearHide(+b.dataset.v); applySettings(); gearGone = false; gearArm(); { const el = document.querySelector('#gearrow .tx'); if (el) el.innerHTML = gearRows(); } break;   // v304
     case 'bsplit': bsplitSheet(); break;
     case 'bshide': set.barSplit = cleanBarSplit({ ...set.barSplit, hide: +b.dataset.v }); applySettings(); { const el = document.getElementById('bsplit'); if (el) el.innerHTML = bsplitRows(); } miniIdleArm(); break;
@@ -4831,12 +4202,10 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pfname') { nameSave(); return; } if (e.key === 'Enter' && e.target.id === 'hsren') { homeRenSave(); return; } if (e.key === 'Enter' && e.target.id === 'q') { set.recent = addRecent(set.recent, e.target.value); applySettings(); e.target.blur(); } });
-document.addEventListener('input', e => { if (e.target && e.target.id === 'acq') { acTyped = e.target.value; const sg = $('#acsug'); if (sg) sg.innerHTML = acSugHtml(); if (artistName(E(acTyped.trim()))) acRun(acTyped); } });   // v399: an exact artist name checks at once
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'acq') { e.preventDefault(); acTyped = e.target.value; acRun(acTyped); e.target.blur(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'lyedq') { e.preventDefault(); lytFind(); } });   // v327: Enter in the search box finds the next match
 document.addEventListener('focusin', e => { const ta = e.target.closest && e.target.closest('.lyedline'); if (ta && lyt) lytSel(+ta.dataset.lyti); });   // v325: the line you tap is the chosen one (the clock times it)
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.lytt != null && lyt) { lytTypeTime(+e.target.dataset.lytt, e.target); return; } if (e.target.dataset && e.target.dataset.lyseek != null) { Native.seek(+e.target.value); return; } if (e.target.dataset && e.target.dataset.npnum !== undefined) { setNpCover(+e.target.value); return; } if (e.target.dataset && e.target.dataset.tabnum !== undefined) { setTabPct(+e.target.value); e.target.value = set.tabPct; } });
-document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.bgdim !== undefined) { set.bgDim = cleanDim(e.target.value); applySettings(true); const v = document.querySelector('[data-bgdimv]'); if (v) v.textContent = set.bgDim + '%'; } else if (e.target.dataset && e.target.dataset.nprange !== undefined) setNpCover(+e.target.value); else if (e.target.dataset && e.target.dataset.tabpct !== undefined) setTabPct(+e.target.value); else if (e.target.id === 'hscq') { homeCQ = e.target.value; const top = stack[stack.length - 1], pn = top && set.home.pins.find(x => x.id === top.id && x.type === 'custom'), box = $('#hscres'); if (pn && box) box.innerHTML = custResults(pn); } else if (e.target.dataset && e.target.dataset.lypx !== undefined) { set.lyricPx = cleanLyPx(e.target.value, 'Medium'); applySettings(true); const v = document.querySelector('[data-lypxv]'); if (v) v.textContent = lyName(set.lyricPx); } else if (e.target.dataset && e.target.dataset.lyk) { set.lyAnim[e.target.dataset.lyk] = +e.target.value; set.lyAnim = cleanLya(set.lyAnim); applySettings(true); const em = document.querySelector(`[data-lyv="${e.target.dataset.lyk}"]`); if (em) em.textContent = Math.round(+e.target.value) + '%'; } else if (e.target.dataset && e.target.dataset.gearh != null) { const sec = GEAR_STEPS[+e.target.value] || 10; set.gearHide = cleanGearHide(sec); applySettings(true); gearGone = false; gearArm(); e.target.setAttribute('aria-valuetext', fmtHide(sec)); const em = document.querySelector('[data-gearv]'); if (em) em.textContent = 'Hides after ' + fmtHide(set.gearHide); document.querySelectorAll('#gearrow [data-act="gearhide"]').forEach(c => c.classList.toggle('sel', +c.dataset.v === set.gearHide)); }   /* v304 */ else if (e.target.dataset && e.target.dataset.lwspeed != null) { set.lyWordSpeed = Math.max(50, Math.min(200, Math.round(+e.target.value / 5) * 5 || 100)); if (set.lyPerfect !== false) { set.lyPerfect = false; const tb = document.querySelector('.toggle[data-k="lyPerfect"]'); if (tb) tb.classList.remove('on'); const rw = document.querySelector('[data-lwrow]'); if (rw) rw.classList.remove('lwoff'); const nt = document.querySelector('[data-lwnote]'); if (nt) nt.textContent = LW_NOTE; }   /* v402: a custom speed turns Perfect sync off */ applySettings(true); const em = document.querySelector('[data-lwsv]'); if (em) em.textContent = set.lyWordSpeed + '%'; document.querySelectorAll('.lyprevbody .ln').forEach(l => { l.innerHTML = lyPrevWords(l.textContent); }); { const c = $('.lyprevbody .ln.cur'); if (c) lyPrevSweep(c); }   /* v312: the preview follows the Fade-in speed slider at once */ clearTimeout(lwT); lwT = setTimeout(() => { if ($('#lyr.open')) lyricsLoad(); }, 350); }   /* v299: word fade-in speed */ else if (e.target.dataset && e.target.dataset.bsh) { const sec = HIDE_STEPS[+e.target.value] || 8; set.barSplit = cleanBarSplit({ ...set.barSplit, hide: sec }); applySettings(true); e.target.setAttribute('aria-valuetext', fmtHide(sec)); document.querySelectorAll('[data-bsv="hide"], [data-bsv="hide2"]').forEach(em => { em.textContent = fmtHide(sec); }); document.querySelectorAll('#bsplit [data-act="bshide"]').forEach(ch => ch.classList.toggle('sel', +ch.dataset.v === sec)); miniIdleArm(); }   /* v292: custom time slider */ else if (e.target.dataset && e.target.dataset.bsph) { const sec = HIDE_STEPS[+e.target.value] || 8; set.barSplit = cleanBarSplit({ ...set.barSplit, playHide: sec }); applySettings(true); e.target.setAttribute('aria-valuetext', fmtHide(sec)); document.querySelectorAll('[data-bsv="phide"], [data-bsv="phide2"]').forEach(em => { em.textContent = fmtHide(sec); }); document.querySelectorAll('#bsplit [data-act="bsplayhide"]').forEach(ch => ch.classList.toggle('sel', +ch.dataset.v === sec)); miniIdleArm(); }   /* v318b: custom time while playing */ else if (e.target.dataset && e.target.dataset.lyti != null && lyt) { const r = lyt.rows[+e.target.dataset.lyti]; if (r) { r.raw = e.target.value.replace(/\n/g, ' '); lyt.dirty = true; } } else if (e.target.dataset && e.target.dataset.lyted != null && lyt) { lyt.text = e.target.value; lyt.dirty = true; clearTimeout(lytTypeT); lytTypeT = setTimeout(lytSnap, 700); const u = document.querySelector('[data-act=lyt-undo]'); if (u) u.disabled = false; } else if (e.target.dataset && e.target.dataset.lyseek != null) { const c = document.getElementById('lyedclock'); if (c) c.textContent = clockOf(+e.target.value); }   /* v325: Simple text box, line text kept raw, position bar */ else if (e.target.dataset && e.target.dataset.fxk) { const k = e.target.dataset.fxk; set[k] = +e.target.value; cleanExtras(); applySettings(true); const em = document.querySelector(`[data-fxv="${k}"]`); if (em) em.textContent = k === 'xfSec' ? set.xfSec + ' s' : k === 'rgPre' ? (set.rgPre > 0 ? '+' : '') + set.rgPre + ' dB' : set[k] + '×'; }   /* v324: crossfade / levelling / speed / pitch sliders */ else if (e.target.dataset && e.target.dataset.bsk) { set.barSplit = cleanBarSplit({ ...set.barSplit, [e.target.dataset.bsk]: +e.target.value }); applySettings(true); const em = document.querySelector(`[data-bsv="${e.target.dataset.bsk}"]`); if (em) em.textContent = set.barSplit[e.target.dataset.bsk] + '%'; } else if (e.target.dataset && e.target.dataset.ak) { set.anim[e.target.dataset.ak] = +e.target.value; applySettings(true); const em = document.querySelector(`[data-av="${e.target.dataset.ak}"]`); if (em) em.textContent = Math.round(+e.target.value) + '%'; } else if (e.target.id === 'q') { query = e.target.value; results(); clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (query.trim().length >= 2) { set.recent = addRecent(set.recent, query); applySettings(); } }, 1500); } else if (e.target.id === 'pq') { pickN = 60; pickList(); } });
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.bgdim !== undefined) { set.bgDim = cleanDim(e.target.value); applySettings(true); const v = document.querySelector('[data-bgdimv]'); if (v) v.textContent = set.bgDim + '%'; } else if (e.target.dataset && e.target.dataset.nprange !== undefined) setNpCover(+e.target.value); else if (e.target.dataset && e.target.dataset.tabpct !== undefined) setTabPct(+e.target.value); else if (e.target.id === 'hscq') { homeCQ = e.target.value; const top = stack[stack.length - 1], pn = top && set.home.pins.find(x => x.id === top.id && x.type === 'custom'), box = $('#hscres'); if (pn && box) box.innerHTML = custResults(pn); } else if (e.target.dataset && e.target.dataset.lypx !== undefined) { set.lyricPx = cleanLyPx(e.target.value, 'Medium'); applySettings(true); const v = document.querySelector('[data-lypxv]'); if (v) v.textContent = lyName(set.lyricPx); } else if (e.target.dataset && e.target.dataset.lyk) { set.lyAnim[e.target.dataset.lyk] = +e.target.value; set.lyAnim = cleanLya(set.lyAnim); applySettings(true); const em = document.querySelector(`[data-lyv="${e.target.dataset.lyk}"]`); if (em) em.textContent = Math.round(+e.target.value) + '%'; } else if (e.target.dataset && e.target.dataset.gearh != null) { const sec = GEAR_STEPS[+e.target.value] || 10; set.gearHide = cleanGearHide(sec); applySettings(true); gearGone = false; gearArm(); e.target.setAttribute('aria-valuetext', fmtHide(sec)); const em = document.querySelector('[data-gearv]'); if (em) em.textContent = 'Hides after ' + fmtHide(set.gearHide); document.querySelectorAll('#gearrow [data-act="gearhide"]').forEach(c => c.classList.toggle('sel', +c.dataset.v === set.gearHide)); }   /* v304 */ else if (e.target.dataset && e.target.dataset.lwspeed != null) { set.lyWordSpeed = Math.max(50, Math.min(200, Math.round(+e.target.value / 5) * 5 || 100)); applySettings(true); const em = document.querySelector('[data-lwsv]'); if (em) em.textContent = set.lyWordSpeed + '%'; document.querySelectorAll('.lyprevbody .ln').forEach(l => { l.innerHTML = lyPrevWords(l.textContent); }); { const c = $('.lyprevbody .ln.cur'); if (c) lyPrevSweep(c); }   /* v312: the preview follows the Fade-in speed slider at once */ clearTimeout(lwT); lwT = setTimeout(() => { if ($('#lyr.open')) lyricsLoad(); }, 350); }   /* v299: word fade-in speed */ else if (e.target.dataset && e.target.dataset.bsh) { const sec = HIDE_STEPS[+e.target.value] || 8; set.barSplit = cleanBarSplit({ ...set.barSplit, hide: sec }); applySettings(true); e.target.setAttribute('aria-valuetext', fmtHide(sec)); document.querySelectorAll('[data-bsv="hide"], [data-bsv="hide2"]').forEach(em => { em.textContent = fmtHide(sec); }); document.querySelectorAll('#bsplit [data-act="bshide"]').forEach(ch => ch.classList.toggle('sel', +ch.dataset.v === sec)); miniIdleArm(); }   /* v292: custom time slider */ else if (e.target.dataset && e.target.dataset.bsph) { const sec = HIDE_STEPS[+e.target.value] || 8; set.barSplit = cleanBarSplit({ ...set.barSplit, playHide: sec }); applySettings(true); e.target.setAttribute('aria-valuetext', fmtHide(sec)); document.querySelectorAll('[data-bsv="phide"], [data-bsv="phide2"]').forEach(em => { em.textContent = fmtHide(sec); }); document.querySelectorAll('#bsplit [data-act="bsplayhide"]').forEach(ch => ch.classList.toggle('sel', +ch.dataset.v === sec)); miniIdleArm(); }   /* v318b: custom time while playing */ else if (e.target.dataset && e.target.dataset.lyti != null && lyt) { const r = lyt.rows[+e.target.dataset.lyti]; if (r) { r.raw = e.target.value.replace(/\n/g, ' '); lyt.dirty = true; } } else if (e.target.dataset && e.target.dataset.lyted != null && lyt) { lyt.text = e.target.value; lyt.dirty = true; clearTimeout(lytTypeT); lytTypeT = setTimeout(lytSnap, 700); const u = document.querySelector('[data-act=lyt-undo]'); if (u) u.disabled = false; } else if (e.target.dataset && e.target.dataset.lyseek != null) { const c = document.getElementById('lyedclock'); if (c) c.textContent = clockOf(+e.target.value); }   /* v325: Simple text box, line text kept raw, position bar */ else if (e.target.dataset && e.target.dataset.fxk) { const k = e.target.dataset.fxk; set[k] = +e.target.value; cleanExtras(); applySettings(true); const em = document.querySelector(`[data-fxv="${k}"]`); if (em) em.textContent = k === 'xfSec' ? set.xfSec + ' s' : k === 'rgPre' ? (set.rgPre > 0 ? '+' : '') + set.rgPre + ' dB' : set[k] + '×'; }   /* v324: crossfade / levelling / speed / pitch sliders */ else if (e.target.dataset && e.target.dataset.bsk) { set.barSplit = cleanBarSplit({ ...set.barSplit, [e.target.dataset.bsk]: +e.target.value }); applySettings(true); const em = document.querySelector(`[data-bsv="${e.target.dataset.bsk}"]`); if (em) em.textContent = set.barSplit[e.target.dataset.bsk] + '%'; } else if (e.target.dataset && e.target.dataset.ak) { set.anim[e.target.dataset.ak] = +e.target.value; applySettings(true); const em = document.querySelector(`[data-av="${e.target.dataset.ak}"]`); if (em) em.textContent = Math.round(+e.target.value) + '%'; } else if (e.target.id === 'q') { query = e.target.value; results(); clearTimeout(window.__rq); window.__rq = setTimeout(() => { if (query.trim().length >= 2) { set.recent = addRecent(set.recent, query); applySettings(); } }, 1500); } else if (e.target.id === 'pq') { pickN = 60; pickList(); } });
 
 /* scrubber drag (v56): the knob follows the finger and the song jumps ONCE, on release (no seek storm, no stale reports pulling the knob back) */
 document.addEventListener('pointerdown', e => {
@@ -4898,32 +4267,15 @@ initLiquidGroups();  // the tab bar's liquid pill on the other button rows (tran
 /* v224: the tab bar is built by buildBar() so Settings > Tab bar can add / remove icons live. The Settings icon is not a page: letting the pill go on it opens Settings and the pill springs back to the page that is still underneath. */
 let bar = null;
 const tabIdx = () => TABS.findIndex(t => t[0] === tab);
-/* v380 (owner: "inside Settings pages the glass bar shows the Home tab: everything in Settings, and what you open from it, should light Settings"): Settings is lit
-   while ANY page in the open stack is Settings (its sub pages: Lyrics animation, Phone info, Background, Widgets, Home screen …, and what they open). */
-/* v381 (owner: "a separate tab for the listening stats which can be enabled and disabled like the Settings icon; View stats on the Home screen takes you to that tab"):
-   Listening Stats is its own page too. The page under the stack decides the lit icon: Settings (and everything opened from it) lights Settings, Listening Stats
-   (and its All / detail pages) lights Stats. The first of them in the stack wins. */
-const LS_PAGES = ['lstats', 'lall', 'ldetail', 'lwrap'];   // v385: Wrapped is inside Listening Stats too (Stats stays lit)
-const pageKey = () => { for (const s of stack) { if (!s) continue; if (s.t === 'settings') return 'settings'; if (LS_PAGES.includes(s.t)) return 'stats'; } return ''; };
-const inSettings = () => pageKey() === 'settings';
-const barIdx = () => { const k = pageKey(), si = k ? TABS.findIndex(t => t[0] === k) : -1; return si >= 0 ? si : tabIdx(); };   // v284 (owner: "in Settings the Home icon is red, not the Settings icon"): with the Settings screen open and a Settings icon in the bar, that icon is the lit one
+const barIdx = () => { const top = stack[stack.length - 1], si = TABS.findIndex(t => t[0] === 'settings'); return top && top.t === 'settings' && si >= 0 ? si : tabIdx(); };   // v284 (owner: "in Settings the Home icon is red, not the Settings icon"): with the Settings screen open and a Settings icon in the bar, that icon is the lit one
 /* v325: the gear icon added for Settings goes away again once Settings is left (when the bar has no Settings icon of its own). */
-var setTabTemp = false, statTabTemp = false;   // v381: the same for the Stats icon while Listening Stats is open
-const barTabs = () => visibleTabs({ ...set.tabs, ...(setTabTemp ? { settings: true } : {}), ...(statTabTemp ? { stats: true } : {}) }, set.tabOrder);
-function setTabSync() { const k = pageKey(); let ch = false; if (setTabTemp && k !== 'settings') { setTabTemp = false; ch = true; } if (statTabTemp && k !== 'stats') { statTabTemp = false; ch = true; } if (ch) { TABS = barTabs(); buildBar(); } }
-/* v381: open Listening Stats as its own page (the Stats icon, Home's "Your Listening Stats", a stats widget). Without a Stats icon in the bar one is added while it is open. */
-function openStatsPage() {
-  if (!TABS.some(t => t[0] === 'stats')) { statTabTemp = true; TABS = barTabs(); buildBar(); }
-  const top = stack[stack.length - 1]; if (!(stack.length === 1 && top && top.t === 'lstats')) { rememberScroll(); try { lsx.fresh(); } catch {} stack = [{ t: 'lstats' }]; renderSub(); }
-  barLast = null; barSync();
-}
+var setTabTemp = false;
+function setTabSync() { const top = stack[stack.length - 1]; if (setTabTemp && !(top && top.t === 'settings')) { setTabTemp = false; TABS = visibleTabs(set.tabs, set.tabOrder); buildBar(); } }
 let barLast = null;
 function barSync() { if (!bar) return; const i = barIdx(); if (i === barLast) return; barLast = i; try { bar.set(i, true); } catch {} }
 const onBarPick = i => {
   const k = TABS[i] && TABS[i][0]; if (!k) return;
-  if (lsx && lsx.wrapOpen && lsx.wrapOpen()) lsx.wrapClose();   // v385: another icon closes a running Wrapped story
   if (k === 'settings') { openSettingsPage(); barLast = null; barSync(); return; }   // v287: its own page
-  if (k === 'stats') { openStatsPage(); return; }   // v381: Listening Stats, its own page too
   tab = k; stack = []; renderSub(); renderMain();
 };
 function buildBar() {
@@ -4957,7 +4309,7 @@ function buildBar() {
     const n = el.parentElement.querySelectorAll('.nvi').length, i = +el.dataset.i, j = i + (e.key === 'ArrowLeft' ? -1 : 1); if (j < 0 || j >= n) return; e.preventDefault();
     set.tabOrder = reorderShown(set.tabOrder, set.tabs, i, j); applySettings(); applyTabs(); renderSub(true); const nb = document.querySelector(`.nvbar .nvi[data-i="${j}"]`); if (nb) nb.focus(); }); }
 function applyTabs() {
-  TABS = barTabs();   // v325: the gear sits where your icon order puts it (default: far right)
+  TABS = visibleTabs(set.tabs, set.tabOrder); if (setTabTemp && !TABS.some(t => t[0] === 'settings')) TABS = visibleTabs({ ...set.tabs, settings: true }, set.tabOrder);   // v325: the gear sits where your icon order puts it (default: far right)
   if (!TABS.some(t => t[0] === tab)) { tab = TABS[0][0]; renderMain(); }
   buildBar();
 }
@@ -4982,8 +4334,7 @@ if (Native.isNative) import('@capacitor/app').then(({ App }) => { App.addListene
 if (!Native.isNative) { Promise.all([loadPlaylists(), loadFavs(), loadStats()]).then(() => { renderMain(); renderSub(); }); restoreSession(); }   // browser: demo playlists unless saved ones exist
 /* ---------- dialogs (D3/D4): the layer on top is the only one reachable; focus moves in and goes back; Escape closes the top layer ---------- */
 function closeTop() {
-  if ((updPending || deskU) && updSheetOpen()) return true;   // v138: the update screen swallows Back / Escape (v405g: on the PC too)
-  if (lsx && lsx.wrapOpen && lsx.wrapOpen()) { lsx.wrapClose(); return true; }   // v385: Back closes the Wrapped story first
+  if (updPending && updSheetOpen()) return true;   // v138: the update screen swallows Back / Escape
   if (assistCardOpen()) return assistBack();   // v214: Back / Escape on an Accessibility card = Not now (this open only), as before it did nothing useful
   if (document.getElementById('lf-bgallow')) return bgAllowClose();   // v214: Escape closes the background card too (= Later)
   if ($('#ppv')) { ppClose(); return true; }   // v132
@@ -5027,12 +4378,11 @@ document.addEventListener('keydown', e => {
   run();
 }
 // test hooks for screenshots / debugging (harmless)
-if (!Native.isNative || (Native.isDesktop && window.lfDesktop.test)) window.__lf = { Native, setLyQuick: v => { set.lyQuick = v; applySettings(); if (lyt && stack.length && stack[stack.length - 1].t === 'lytime') renderSub(true); },   // v378: browser check: the Settings choice, without leaving the editor
-  setLyHead: on => { set.lyHead = on; applySettings(); const el = document.querySelector('#lyr .lyr-top'), c = Native.current(); if (el && c) el.outerHTML = lyTopHtml(c); },   // v341: browser check: both lyrics headers
-  libCovers, refreshItems, trackIds: () => tracks.map(t => t.id), tracksAll: () => tracks, setFx: o => { Object.assign(set, o); applySettings(); }, scanDemo: us => { scanView.start({ instant: true, minMs: 2600, covers: us || libCovers() }); setTimeout(() => scanView.finish({ tracks }), 300); }, picDemo: (k, n, u) => { if (k === 'artist') { const m = apicMap(); m[n] = 'gif:' + n; localStorage.setItem('lf.apics', JSON.stringify(m)); agUrls[n] = u; } else if (k === 'genre') gpUrls[n] = u; else if (k === 'profile') pfSetUrl(u); else if (k === 'album') alpUrls.set(n, u); else if (k === 'bg') { document.documentElement.style.setProperty('--bgimg', `url("${u}")`); document.documentElement.dataset.bg = '1'; } else if (k === 'playlist') { if (!playlists.length) playlists.push({ id: newPid(), name: 'Road trip', ids: tracks.slice(0, 6).map(t => t.id) }); const id = 'demo-' + Date.now(); playlists[0].pics = [{ id, name: 'Demo' }]; ppUrl.set(id, u); return playlists[0].id; } }, demoNames: () => ({ album: albums[0] && albums[0].id, album2: albums[1] && albums[1].id, artist: albums[0] && albums[0].artist, genre: (albums.find(a => a.genre) || {}).genre }), libRaw: raw => { setLibrary(raw); renderMain(); renderSub(true); }, flyDemo: async us => { scanView.startArt('Reloading pictures and GIFs', ''); await artFly(us.map(u => ({ u, n: 'Song pictures' }))); scanView.artFinish({}); }, artDemoShow: async k => { const it = refreshItems(k); scanView.startArt('Reloading pictures and GIFs', ''); await artFly(it); scanView.artFinish({ title: 'Rescan art finished', count: it.length + ' pictures and GIFs reloaded' }); },   // v334: the art card for one choice (browser check)
+if (!Native.isNative) window.__lf = { Native, setLyHead: on => { set.lyHead = on; applySettings(); const el = document.querySelector('#lyr .lyr-top'), c = Native.current(); if (el && c) el.outerHTML = lyTopHtml(c); },   // v341: browser check: both lyrics headers
+  libCovers, refreshItems, trackIds: () => tracks.map(t => t.id), scanDemo: us => { scanView.start({ instant: true, minMs: 2600, covers: us || libCovers() }); setTimeout(() => scanView.finish({ tracks }), 300); }, picDemo: (k, n, u) => { if (k === 'artist') { const m = apicMap(); m[n] = 'gif:' + n; localStorage.setItem('lf.apics', JSON.stringify(m)); agUrls[n] = u; } else if (k === 'genre') gpUrls[n] = u; else if (k === 'profile') pfSetUrl(u); else if (k === 'album') alpUrls.set(n, u); else if (k === 'bg') { document.documentElement.style.setProperty('--bgimg', `url("${u}")`); document.documentElement.dataset.bg = '1'; } else if (k === 'playlist') { if (!playlists.length) playlists.push({ id: newPid(), name: 'Road trip', ids: tracks.slice(0, 6).map(t => t.id) }); const id = 'demo-' + Date.now(); playlists[0].pics = [{ id, name: 'Demo' }]; ppUrl.set(id, u); return playlists[0].id; } }, demoNames: () => ({ album: albums[0] && albums[0].id, album2: albums[1] && albums[1].id, artist: albums[0] && albums[0].artist, genre: (albums.find(a => a.genre) || {}).genre }), libRaw: raw => { setLibrary(raw); renderMain(); renderSub(true); }, flyDemo: async us => { scanView.startArt('Reloading pictures and GIFs', ''); await artFly(us.map(u => ({ u, n: 'Song pictures' }))); scanView.artFinish({}); }, artDemoShow: async k => { const it = refreshItems(k); scanView.startArt('Reloading pictures and GIFs', ''); await artFly(it); scanView.artFinish({ title: 'Rescan art finished', count: it.length + ' pictures and GIFs reloaded' }); },   // v334: the art card for one choice (browser check)
     artDemo: async () => { const it = refreshItems(); scanView.startArt('Reloading pictures and GIFs', ''); await artFly(it); scanView.artFinish({}); }, renderMini, queueSheet, miniHide, miniShow, hideSteps: HIDE_STEPS, palMainOnly: () => { palWBad = true; }, palWorkerOn: () => !!palW, demoPlay: () => Native.play(albumTracks('a5'), 0), demoStop: async () => { await Native.pause(); Native.state.index = -1; renderMini(); }, banDemo: src => { banPic = { src, stamp: 'demo' }; banShow(); }, bgAllowDemo, notifSheet, updSheet, updPicSet: src => { updPic = { ...updPic, src, stamp: 'demo' }; if (updSheetOpen()) updSheet(); }, go: k => { const i = TABS.findIndex(t => t[0] === k); bar.set(i); tab = k; stack = []; renderSub(); renderMain(); }, push, openNP: () => $('#np').classList.add('open'), setQuery: q => { query = q; const i = $('#q'); if (i) i.value = q; results(); }, lyTest: {   // v275: browser checks of the lyrics backgrounds (Cover colour palette / Cover blur) for every picture source: album cover, the song's own (embedded) picture, a picture / GIF you set for the album or the song, a Canvas video / GIF
     style: v => { set.lyricStyle = v === 'classic' ? 'classic' : 'cover'; set.lyricBlur = v === 'blur'; set.lyricPal = v === 'palette'; set.lyricApple = v === 'apple'; set.lyricBg = ['home', 'pic'].includes(v) ? v : ''; applySettings(); lyApplyTint(Native.current() || {}); },
-    ink: v => { set.lyricInk = v; applySettings(); }, homeBg: u => { if (u instanceof Blob) bgSetMedia(u); else if (u) bgSetUrl(u); else bgSetMedia(null); },   // v277 (v404: a Blob = like a chosen file)
+    ink: v => { set.lyricInk = v; applySettings(); }, homeBg: u => { if (u) bgSetUrl(u); else bgSetMedia(null); },   // v277
     albumCover: u => { const t = Native.current(); if (t) { trackAlbum(t).cover = u || undefined; covTint.clear(); } },   // the cover read from the music file (embedded / album art)
     albumPic: (id, u) => { if (u) alpUrls.set(id, u); else alpUrls.delete(id); covTint.clear(); },
     songPic: (id, u) => { if (u) spUrls.set(id, u); else spUrls.delete(id); covTint.clear(); },
@@ -5064,7 +4414,7 @@ if (!Native.isNative || (Native.isDesktop && window.lfDesktop.test)) window.__lf
 })();
 // v107: a home screen widget tap opens the right screen (or shuffles everything)
 const doLaunch = (k, n = 0) => {
-  if (k === 'lstats') { closeTop(); openStatsPage(); return; }   // v145: a listening-stats widget was tapped
+  if (k === 'lstats') { const i = TABS.findIndex(x => x[0] === 'home'); closeTop(); bar.set(i); tab = 'home'; stack = []; renderSub(); renderMain(); lsx.fresh(); push('lstats'); return; }   // v145: a listening-stats widget was tapped
   if (k === 'genres' || k.startsWith('genre:')) {   // v148: the Genres widget (title = all genres, a chip = that genre)
     if (!tracks.length && n < 20) return setTimeout(() => doLaunch(k, n + 1), 500);   // the library is still loading
     const i = TABS.findIndex(x => x[0] === 'library'); closeTop(); bar.set(i); tab = 'library'; stack = []; renderSub(); renderMain(); push('genres');

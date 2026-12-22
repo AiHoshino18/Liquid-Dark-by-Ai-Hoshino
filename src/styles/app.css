@@ -185,12 +185,6 @@ html .np .glow{background:radial-gradient(120% 70% at 15% 0%,var(--np-glow-1),tr
 .gbtn[disabled]{opacity:.35;pointer-events:none}
 #sheet .sheetbox .searchpill.field{margin:12px 0 4px}
 #sheet .sheetbox .row{margin-bottom:8px}
-/* v393: a sheet row with a label and a description under it (the picture sheets: Back to default, Back to original cover, Cover inside the files…, Use an album
-   cover, Whole album, Choose songs…). The description used to sit BESIDE the label and squeezed it to one letter a line ("C o v e r i n s i d e…"). Now it goes
-   under the label. (The song picker's rows, .covsel, keep their short one-line text beside the title.) */
-#sheet .sheetbox .row:not(.covsel){flex-wrap:wrap;row-gap:3px}
-#sheet .sheetbox .row:not(.covsel)>.lbl{min-width:0}
-#sheet .sheetbox .row:not(.covsel)>.s{flex:1 1 100%;color:var(--text-2);font-size:.875rem;line-height:1.35}
 .picklist{max-height:44vh;overflow:auto;margin:10px -6px 0;padding:0 6px;overscroll-behavior:contain}
 .row .chk{width:34px;height:34px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;color:var(--accent);font-weight:700;background:var(--sheen),var(--glass-fill);box-shadow:var(--spec-lite)}
 .row.on .chk{background:var(--accent);color:var(--text)}
@@ -817,7 +811,7 @@ html[data-motion="reduce"] .ppv{animation:none}
    The picture is painted as a CSS background (it keeps moving if it is a GIF) on the three full-screen bases that already exist: the app (behind Home, every tab and every Settings page),
    Now Playing and the lyrics. All three have the same size, so the picture lines up and never jumps. The pages themselves turn see-through, so no layer sits on top of a button,
    a row or the tab bar; the dim layer is part of the same background, not an extra element. Nothing here applies until a picture is chosen (html[data-bg="1"]). */
-html[data-bg="1"]{--bgpaint:linear-gradient(var(--bgdimc),var(--bgdimc)),var(--bgimg) center/var(--bgsize,cover) no-repeat,var(--bgblurv,none) center/cover no-repeat,#000;--bgpaint-fit:linear-gradient(var(--bgdimc),var(--bgdimc)),var(--bgimg) center/contain no-repeat,var(--bgblurv,none) center/cover no-repeat,#000;--row-fill:rgba(0,0,0,.30)}
+html[data-bg="1"]{--bgpaint:linear-gradient(var(--bgdimc),var(--bgdimc)),var(--bgimg) center/var(--bgsize,cover) no-repeat,#000;--bgpaint-fit:linear-gradient(var(--bgdimc),var(--bgdimc)),var(--bgimg) center/contain no-repeat,#000;--row-fill:rgba(0,0,0,.30)}
 html[data-bg="1"] #app{background:var(--bgpaint)}
 html[data-bg="1"] #main,html[data-bg="1"] .screen.sub{background:transparent}
 html[data-bg="1"] .np:not(.hascv){background:var(--bgpaint)}
@@ -842,7 +836,7 @@ html[data-bg="1"] #app::before{background:linear-gradient(to bottom,rgba(0,0,0,.
 .lsh3 b,.mystats b{display:block;font-size:1.25rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lsh3 span,.lshl2 em{font-size:0.75rem;color:var(--text-2);font-style:normal}
 .lshl2{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
-.lshl2>div{min-width:0}.lshl2 b{display:block;font-size:0.875rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lshl2>div{min-width:0}.lshl2 b{overflow-wrap:anywhere;display:block;font-size:0.875rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lsbars{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px;align-items:end;height:110px;margin:10px 0 18px;padding-bottom:16px}
 .lsbar{position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center;background:none;border:0;box-shadow:none;padding:0;color:inherit}
 .lsbar i{display:block;width:100%;max-width:26px;border-radius:6px 6px 3px 3px;background:var(--accent-soft)}
@@ -867,7 +861,7 @@ html[data-bg="1"] #app::before{background:linear-gradient(to bottom,rgba(0,0,0,.
 .lstop{display:flex;align-items:center;gap:12px;padding:10px;border-radius:20px;background:var(--sheen-lite),var(--row-fill);box-shadow:var(--spec-lite);text-align:left;width:100%}
 .lstop .cover,.lstop .lsbigart{width:56px;flex:0 0 56px}
 .lstop em,.lshlc em{display:block;font-size:0.75rem;font-style:normal;color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
-.lstop b{display:block;font-size:1rem}
+.lstop b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:1rem}
 .lstop .meta{min-width:0;flex:1}.lstop .meta span{font-size:0.8125rem;color:var(--text-2)}
 .lslist{display:grid;gap:2px;margin:6px 0 16px}
 .lsrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
@@ -878,7 +872,7 @@ html[data-bg="1"] #app::before{background:linear-gradient(to bottom,rgba(0,0,0,.
 .lsh{padding:8px 4px}
 .lshl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px}
 .lshlc{padding:12px;border-radius:18px;background:var(--sheen-lite),var(--row-fill);box-shadow:var(--spec-lite);min-width:0}
-.lshlc b{display:block;font-size:1rem;margin:2px 0;overflow:hidden;text-overflow:ellipsis}.lshlc span{font-size:0.75rem;color:var(--text-2)}
+.lshlc b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:1rem;margin:2px 0;overflow:hidden;overflow-wrap:anywhere}.lshlc span{font-size:0.75rem;color:var(--text-2)}
 .lscal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0 16px}
 .lscal em{text-align:center;font-size:0.625rem;font-style:normal;color:var(--text-2)}
 .lscell{aspect-ratio:1;border-radius:10px;border:0;box-shadow:none;color:inherit;font-size:0.75rem;background:var(--row-fill);background:color-mix(in srgb,var(--accent) calc(var(--v)*80%),var(--row-fill))}
@@ -955,9 +949,8 @@ html .gtile.hasp small{color:rgba(255,255,255,.85)}
 /* Glass edge colour fringe: the pill under every button row (transport, Play / Shuffle, Cancel / Save) gets the same red / blue edge as the tab-bar lens */
 .lens::after{box-shadow:inset 0 0 0 1px rgba(255,255,255,calc(.28 + .3*var(--pop))),inset 1px 1px 2px rgba(255,255,255,calc(.5 + .3*var(--pop))),inset -1px -1px 2px rgba(255,255,255,.18),inset 0 0 calc(0.875rem*var(--pop)) rgba(255,255,255,calc(.18*var(--pop))),inset calc(var(--fringe,1.2px) * var(--pop)) 0 0 rgba(255,40,70,.30),inset calc(-1 * var(--fringe,1.2px) * var(--pop)) 0 0 rgba(40,190,255,.28)}
 /* Scrub thumb: swells under the finger with the Pill size / Squash sliders and springs back with Bounciness + Spring speed */
-/* v392 (owner: "the small glass circle on the playing line flies off when I click on the line, add no animations to it"): the knob used to swell 1.3x with a springy
-   transition when pressed, and the swell also multiplied its place on the line (it jumped out past the red line and sprang back). Now no swell, no spring: it sits under your finger. */
-.scrub .thumb,.scrub:active .thumb{transition:none!important;scale:none!important;animation:none!important}
+.scrub .thumb{transition:scale calc(.35s * var(--dur-k,1)) var(--spring)}
+.scrub:active .thumb{scale:calc(1 + .3 * var(--lq-amp,1))}
 html[data-motion="reduce"] .scrub .thumb{transition:none}
 html[data-motion="reduce"] .scrub:active .thumb{scale:1}
 
@@ -1332,33 +1325,6 @@ html.typing .screen{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 24px)!
 #sheet .sheetbox{max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px);overflow-y:auto;overscroll-behavior:contain}
 /* v343: the editor banner says what ✓ will do (ask / overwrite / app) */
 .lyedfile .lyedwhat{flex:1 1 100%;font-size:.75rem;color:var(--text2,rgba(255,255,255,.62));line-height:1.35}
-/* v379 (owner): the two real places for lyrics, side by side in the editor: the .lrc file and inside the music file */
-.lyedplaces{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1 1 100%}
-.lyedplace{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:9px 11px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.03);color:var(--text);text-align:left;font:inherit}
-.lyedplace b{font-size:.875rem;color:var(--text)}.lyedplace small{font-size:.75rem;line-height:1.3;color:var(--text-2,rgba(255,255,255,.62));overflow-wrap:anywhere}
-.lyedplace.sel{border-color:var(--accent);background:rgba(255,59,92,.10)}.lyedplace.sel b{color:var(--accent)}
-/* v378 (owner): choose the exact .lrc for a song */
-.lyedpick{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%}.lyedpickrow{display:flex;margin:0 4px 10px}.lyedpickrow .lyedpick{flex:1 1 auto}
-.lyedmore .lyeddanger,#sheet .actions .lyeddanger{color:var(--accent,#ff3b5c);border-color:rgba(255,59,92,.45)}
-/* v382 (owner): Lyrics: two big choices (LRC file / Embedded lyrics), "More options" hides the specific .lrc choice; the editor's Delete / Remove is a big, clear button */
-#sheet .lysrcopts{display:flex;flex-direction:column;gap:10px;margin:6px 0 12px}
-#sheet .lysrcopt{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:14px 16px;border-radius:18px;border:1.5px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:var(--text);font:inherit;text-align:left;cursor:pointer}
-#sheet .lysrcopt.on{border-color:var(--accent);background:rgba(250,36,60,.12)}
-#sheet .lysrcopt:focus-visible,.lyedbigdel:focus-visible,.lyedmorebtn:focus-visible,#sheet .lysrcmore:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#sheet .lysrcic{flex:0 0 auto;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
-#sheet .lysrcic svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8}#sheet .lysrcic svg.fill{fill:currentColor;stroke:none}
-#sheet .lysrcopt.on .lysrcic{background:var(--accent);color:#fff}
-#sheet .lysrctx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}#sheet .lysrctx b{font-size:1.125rem;font-weight:700}#sheet .lysrctx small{font-size:.875rem;color:var(--text-2);line-height:1.3;overflow-wrap:anywhere}
-#sheet .lysrcck{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.3);display:grid;place-items:center;font-size:.9rem;font-weight:800;color:#fff}
-#sheet .lysrcopt.on .lysrcck{background:var(--accent);border-color:var(--accent)}
-#sheet .lysrcmore,.lyedmorebtn{display:block;margin:12px auto 4px;padding:8px 16px;min-height:40px;border-radius:999px;border:0;background:transparent;color:var(--text-2);font:inherit;font-size:.875rem;font-weight:600;text-decoration:underline;text-underline-offset:3px}
-#sheet .lysrcdeep{margin-top:6px}#sheet .lysrcdeep[hidden],.lyedmorebox[hidden]{display:none}
-.lyedbigdel{display:flex;align-items:center;gap:12px;flex:1 1 100%;width:100%;min-height:60px;margin-top:4px;padding:12px 14px;border-radius:16px;border:1.5px solid rgba(250,36,60,.6);background:rgba(250,36,60,.12);color:var(--accent);font:inherit;text-align:left;cursor:pointer}
-.lyedbigdel svg{flex:0 0 auto;width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.9}
-.lyedbigdel span{display:flex;flex-direction:column;gap:2px;min-width:0}.lyedbigdel b{font-size:1.0625rem;font-weight:700;color:var(--accent)}.lyedbigdel small{font-size:.8125rem;color:var(--text-2);overflow-wrap:anywhere}
-.lyedmorebtn{margin:4px 0 0;flex:0 0 auto}.lyedmorebox{flex:1 1 100%}.lyedmorebox .row{width:100%;text-align:left;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);padding:12px 14px;color:var(--text);font:inherit}
-.lyedmorebox .row b{display:block;font-size:1rem}.lyedmorebox .row span span{font-size:.8125rem;color:var(--text-2)}
-#sheet .lysrcdeep .row{width:100%;text-align:left}#sheet .lysrcdeep .row b{font-size:1.0625rem;font-weight:700}#sheet .lysrcdeep .row .meta span{font-size:.8125rem;color:var(--text-2)}
 /* v344: Edit tags buttons show their whole label (they were cut off: four in one row), two a row; the explanation reads well */
 #sheet .tagacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #sheet .tagacts button{width:100%;min-width:0;white-space:normal;line-height:1.25;padding:12px 10px;height:auto;min-height:48px}
@@ -1389,54 +1355,6 @@ html #sheet .sheetbox .actions.tagacts button.primary{background:var(--accent);c
 #sheet .covsel.on .covtick{background:var(--accent);border-color:var(--accent)}
 #sheet .covsel.on .covtick::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);margin-top:-2px}
 #sheet .row.covsel[disabled]{opacity:.45}
-/* ===== v395 (owner: "long song names, artist names and album names get cut off with dots; fix it in the player and in all the other parts of the UI, and for all
-   the normal text"): no name is cut with "…" any more. Every name wraps onto more lines (break-word only breaks a word that is longer than its line, and it
-   never narrows a column the way overflow-wrap:anywhere can). The mini player has a fixed height: there a long name slides across (.mq below). ===== */
-.card .t,.card .s,.row .meta b,.row .meta span,.np .titles b,.np .titles span,.lyr-t b,.lyr-t span,.lyh-t b,.lyh-t span,.btchip .btn,.btbanner .btt b,
-.scanv-file,.resume .rt b,.resume .rt span,.mystats b,.profile .pfnamebtn b,.pp-cap b,.pp-cap span,.lsh3 b,.lshl2 b,.lsrow .meta b,.lsmini,.lshlc b,
-.qnowcard b,.qnowcard span,.devcore em,.devcore small,.npuiprev .pv-n b,.npuiprev .pv-n span,.lytacts button,#sheet .row.covsel .lbl,#sheet .row.covsel .s{
-  white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;word-break:normal}
-.btchip .btn{max-width:none}
-#sheet .row.covsel .s{max-width:45%}
-.np .titles b{line-height:1.15}
-.np .titles .t.long b{font-size:1.375rem}       /* a long title: a little smaller, so it fits in two lines */
-.np .titles .t.xlong b{font-size:1.2rem}        /* a very long title: smaller still */
-.np .titles span{line-height:1.3}
-/* the mini player: one line each. v396 (owner: "the mini player still shows the dots; a smooth scroll that keeps going, start to end, song and artist / album"):
-   a name that does not fit scrolls endlessly: the text, a gap, the same text again, moving at one steady speed, so the loop never jumps. The scrolling copy is
-   never styled as the artist line any more (.mini .meta span used to match it: grey, one line and cut with "…" = the "Wand…" in the owner's screenshot). */
-.mini .meta b,.mini .meta>span{text-overflow:clip}
-.mini .meta .mqon{text-overflow:clip;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 14px),transparent)}
-.mini .meta .mq{display:inline-flex;gap:var(--mqg,44px);white-space:nowrap;overflow:visible;text-overflow:clip;font:inherit;color:inherit;will-change:transform;animation:lf-mq var(--mqs,9s) linear infinite}
-.mini .meta .mq>span{display:inline;flex:none;white-space:nowrap;overflow:visible;text-overflow:clip;font:inherit;color:inherit}
-@keyframes lf-mq{0%,12%{transform:translate3d(0,0,0)}100%{transform:translate3d(var(--mq,0px),0,0)}}
-html[data-motion="reduce"] .mini .meta .mq{animation-duration:calc(var(--mqs,9s) * 2)}
-
-
-/* v401: Now Playing -> the album page (main.js goFromNP). The animations are Web Animations in main.js; the album page is drawn .still (never its slide-in).
-   While it runs the player must not slide down. The flying cover keeps the cover's own look (no extra shadow that would vanish at the end). */
-html.npgo .np{transition:none!important}
-.npgo-fly{will-change:transform}
-
-
-/* v399 Artist Check: the button under the Search box (Settings > Artist Check button hides it) and its page */
-.accheck{margin:12px 2px 2px;padding:8px 14px;font-size:0.875rem;color:var(--text)}
-.accheck svg{width:17px;height:17px;color:var(--accent);flex:none}
-html[data-artcheck="0"] .accheck{display:none}
-.acintro{margin:10px 4px 6px;color:var(--text-2);font-size:0.9375rem;line-height:1.4}
-.acsug{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
-.acsug .chip{font-size:0.875rem;padding:7px 13px;color:var(--text)}
-.acsum{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:14px 0 6px;padding:14px 16px;border-radius:22px;background:var(--sheen),var(--glass-fill);box-shadow:var(--spec)}
-.acsum b{font-size:1.25rem;overflow-wrap:anywhere}
-.acsum span{color:var(--text-2);font-size:0.9375rem}
-.acsum em{font-style:normal;font-weight:700;color:var(--accent)}
-.acsum .chip{margin-top:6px;font-size:0.8125rem;padding:7px 13px;color:var(--text)}
-.acwhy{margin:-2px 8px 10px 12px;color:var(--text-2);font-size:0.8125rem;line-height:1.35;overflow-wrap:anywhere}
-/* v402: with Perfect sync on, the Fade-in speed slider is shown dimmed (moving it chooses a custom speed and turns Perfect sync off) */
-.animrow.lwoff input[type=range]{opacity:.5}
-.animrow.lwoff em{color:var(--accent)}
-/* v404: the Smart fit line under Background > Look */
-.bgfithint{color:var(--text-2);font-size:.85rem;line-height:1.35}
 /* ===== v222 (third pass): LANDSCAPE for Settings and Listening Stats (Stats, View All, song / artist / album details, the Snapshot sheet).
    Portrait is not touched: .lsw / .lshd / .lsbd / .setcols are display:contents, so in portrait the markup lays out exactly as before. ===== */
 .lsw,.lshd,.lsbd,.setcols{display:contents}
@@ -1554,32 +1472,4 @@ html[data-artcheck="0"] .accheck{display:none}
 }
 @media (orientation:landscape) and (max-height:520px) and (max-width:780px){
   html .tabbar .tab{font-size:clamp(.5rem,calc(.6875rem * var(--tabk,1)),.8125rem)}
-}
-
-/* ===== v392 (owner: "a landscape mode for the lyrics screen too, like the player, when I rotate my phone"): Settings > Lyrics > Landscape mode (on by default).
-   Sideways: the cover, song, artist, heart and ⋯ in a column on the left, the lyrics on the right with the whole height of the screen. Off = the upright layout. ===== */
-@media (orientation:landscape) and (max-height:520px){
-  html[data-lyland="1"] .lyr.open{display:grid;grid-template-columns:minmax(190px,34%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);column-gap:clamp(18px,4vw,48px);padding:calc(var(--sat) + 6px) calc(var(--gr) + 10px) 0 calc(var(--gl) + 10px)}
-  html[data-lyland="1"] .lyr-top{grid-column:1;grid-row:1;align-self:center;min-width:0;padding:0 0 max(8px,var(--sab))}
-  html[data-lyland="1"] .lyr-top.lyh{display:grid;grid-template-columns:1fr auto auto 1fr;grid-template-areas:"art art art art" "t t t t" ". fav more .";justify-items:center;align-content:center;gap:12px 14px;padding:0 0 max(8px,var(--sab))}
-  html[data-lyland="1"] .lyh-art{grid-area:art;--lw:min(100%,calc(100vh - var(--sat) - var(--sab) - 172px),280px);width:var(--lw);height:var(--lw);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-  html[data-lyland="1"] .lyh-art .cover{border-radius:14px}
-  html[data-lyland="1"] .lyh-t{grid-area:t;width:100%;text-align:center}
-  html[data-lyland="1"] .lyh-t b,html[data-lyland="1"] .lyh-t span,html[data-lyland="1"] .lyr-t b,html[data-lyland="1"] .lyr-t span{white-space:normal;overflow-wrap:anywhere}
-  html[data-lyland="1"] .lyh-t b{font-size:1.1rem}
-  html[data-lyland="1"] .lyh-fav{grid-area:fav}
-  html[data-lyland="1"] .lyh-btn[data-act="lyh-more"]{grid-area:more}
-  html[data-lyland="1"] .lyh-btn{width:42px;height:42px}
-  html[data-lyland="1"] .lyh-btn svg{width:20px;height:20px}
-  html[data-lyland="1"] .lyr-top:not(.lyh){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}
-  html[data-lyland="1"] .lyr-body{grid-column:2;grid-row:1;min-height:0;height:100%;margin:0;padding:18px 10px 70vh 6px}
-  html[data-lyland="1"] .lyr-now{grid-column:2;grid-row:1;align-self:end;justify-self:end;right:0;bottom:0;margin:0 6px calc(max(10px,var(--sab)) + 6px) 0}   /* sits inside the lyrics column (it is in the flow, so it must not make a second row) */
-}
-
-/* v394: phone held sideways: the lyrics editor's player bar is one row (slider, then the buttons beside it), so more lyric lines fit above it */
-@media (orientation:landscape) and (max-height:520px){
-  .lyedplay{display:flex;align-items:center;gap:12px;padding:6px 10px;margin-top:8px}
-  .lyedplay input[type=range]{flex:1;min-width:0}
-  .lyedplay .lyedctl{margin-top:0;flex:none}
-  .lyedplay .lyedctl .gbtn{height:40px}
 }

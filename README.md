@@ -1,4 +1,4 @@
-# Liquid Dark ❤︎⁠ ★ — local music player for Android with an Apple Music UI and Liquid Glass UI
+# Liquid Dark ★ — local music player for Android with an Apple Music UI and Liquid Glass UI
 
 **Liquid Dark is a free, offline, local music player for Android with an Apple Music UI and a Liquid Glass UI.** It is an Apple Music style player (an iOS / iPhone style music player) for the music files you own: FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV, with Apple Music style synced lyrics, a lyrics editor and a tag editor. No subscription, no account, no ads, no streaming.
 
@@ -43,14 +43,14 @@ The project also has a one-page website ([`docs/index.html`](docs/index.html)), 
 | **Android version** | Android 5.1 (API 22) and newer |
 | **Audio formats** | FLAC (16-bit, 24-bit, Hi-Res), MP3, AAC and ALAC (.m4a, also raw .aac), Opus, Ogg Vorbis, WAV |
 | **Lyrics** | Synced .lrc (line by line, word by word with enhanced LRC), embedded lyrics, plain text; size 14–48 px |
-| **Lyrics editor** | Simple and Synced modes, for .lrc files and lyrics inside the music file, with step-by-step Undo / Redo; save into the .lrc you choose or a new one |
+| **Lyrics editor** | Simple and Synced modes, for .lrc files and lyrics inside the music file, with step-by-step Undo / Redo |
 | **Tag editor** | 12 fields written into the file: title, artist, album, album artist, genre, year, track, disc, composer, lyricist, label, comment |
 | **Cover editor** | Optional: replaces the album art inside FLAC, MP3, M4A, Ogg / Opus and WAV files, for one song, a whole album or the songs you tick, with Undo |
 | **Playback** | Gapless, crossfade 1–12 s, volume levelling (ReplayGain), speed and pitch 0.5–2×, skip silence, A-B loop, sleep timer |
 | **Extras** | Android Auto, casting, smart playlists, saved queues, listening stats, Canvas videos, your own pictures and GIFs |
 | **Safety** | Every file write checks the music stays byte for byte the same, keeps a safety copy, and can be undone |
 | **Download** | Free APK on the Releases page of this repository |
-| **Tested by** | 1,150+ automated tests, plus 34 phone-size browser checks of the real app screens |
+| **Tested by** | 1,150+ automated tests, plus 22 phone-size browser checks of the real app screens |
 
 ## Liquid Dark compared
 
@@ -75,7 +75,7 @@ Apple began bringing a Liquid Glass design to its own Apple Music app for Androi
 - **1–12 seconds** of crossfade, **0.5–2×** speed and pitch, lyrics text from **14 to 48 px**.
 - **Android 5.1 (API 22)** and newer, which covers phones from 2015 onwards.
 - **0** ads, **0** accounts, **0** trackers, **0** subscriptions.
-- **1,150+ automated tests** and **34 browser checks** of the real app screens are part of the project.
+- **1,150+ automated tests** and **22 browser checks** of the real app screens are part of the project.
 
 ## What "Apple Music UI" and "Liquid Glass UI" mean here
 
@@ -142,10 +142,6 @@ Android 5.1 (API 22) and newer. It also works with Android Auto and casting.
 
 Open the **Releases** page of this repository on your phone, download `liquid-dark.apk` and open it. Pick your music folder once and your library is ready, and updates arrive inside the app. Details are in [Get the app](#get-the-app).
 
-### Is there a Windows version?
-
-Yes. Liquid Dark also runs on Windows 10 and 11, with a desktop layout (the liquid glass bar as a sidebar, wide pages and a player bar) that follows your settings, every format including ALAC, true gapless playback, separate speed and pitch, casting to Chromecast and Google / Nest speakers, a desktop widget, media keys, keyboard shortcuts (press ? to see them), a volume slider, drag and drop from File Explorer, taskbar buttons, the tray and automatic updates that download and install by themselves, like on the phone. Download `Liquid-Dark-Setup.exe` from the same **Releases** page. The PC keeps its own library and history.
-
 ### Is it free and open source?
 
 Yes. Liquid Dark is free and open source under the MIT license.
@@ -197,7 +193,7 @@ It plays the music you already own. Lossless **FLAC** is the star (16-bit, 24-bi
 ### Your library
 
 - **Four tabs** in a floating glass bar: **Home**, **Albums**, **Library** and **Search**.
-- **Home** is your start page. It has no big "Home" title: the greeting is the first thing under the top bar. It has a greeting for the time of day, quick buttons and rows such as Playlists, Recommended Today, Recommended Albums, Recently Played, Your Top Artists, Recently Added and Browse by Genre. Every row has **See All**. Settings > Home screen decides what shows, in what order and in which part of the day, and you can pin your own playlists, artists and albums to it.
+- **Home** is your start page. It has no big "Home" title: the greeting is the first thing under the top bar. It has a greeting for the time of day, quick buttons and rows such as Playlists, Recommended Today, Recently Played, Your Top Artists, Recently Added and Browse by Genre. Every row has **See All**. Settings > Home screen decides what shows, in what order and in which part of the day, and you can pin your own playlists, artists and albums to it.
 - **Albums** shows a list with small covers. Each album page has a large cover, Play and Shuffle, and the song list, with disc headers for multi-disc albums.
 - **Library** holds Playlists, Favorites, Recently Played, Most Played, Artists, Albums, Songs, Genres and Folders.
 - **Artists** are split sensibly. Separators such as `feat.`, `ft.`, `;`, ` / ` and ` x ` are recognised, and `,` or `&` only split names that are known artists, so "Tyler, The Creator" stays whole. Various Artists albums are handled, and **Go to Artist** is available from any song menu. Press and hold an artist card on Home or in Library to change its photo.
@@ -216,7 +212,7 @@ It plays the music you already own. Lossless **FLAC** is the star (16-bit, 24-bi
 Home is the first thing you see, so I made it yours and tried to keep it out of your way. Like a good backup dancer.
 
 - **A greeting for every hour.** Each hour of the day has its own set of 210 messages, 5,040 in all, and a new one each time Home is built. Add your name in Settings > Profile, next to your picture, and it appears in the greeting. (I wrote a lot of them. I may have gotten carried away. 5,040 small hellos, and I'm very good at hellos.)
-- **Calm by default.** Nine rows are on at first: Jump back in, Playlists, Recommended Today, Recommended Albums, Recently Played, Your Top Artists, Recently Added, Browse by Genre and Your Listening Stats. Everything else is one switch away.
+- **Calm by default.** Eight rows are on at first: Jump back in, Playlists, Recommended Today, Recently Played, Your Top Artists, Recently Added, Browse by Genre and Your Listening Stats. Everything else is one switch away.
 - **Heavy Rotation, Favorites Mix and New Music Mix** are made from your own listening and shuffled fresh. Tap **See All** on any row to see the whole list, with Play and Shuffle.
 - **Your own sections.** Create a section, name it, and fill it with any mix of albums, artists and songs, in the order you choose.
 - **Pins.** Pin up to 12 playlists, artists or albums to Home.

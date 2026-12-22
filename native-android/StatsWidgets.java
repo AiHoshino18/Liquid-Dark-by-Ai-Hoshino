@@ -60,8 +60,7 @@ public class StatsWidgets {
   private static final Pattern STRONG = Pattern.compile("\\s*;\\s*|\\s+(?:feat\\.?|ft\\.?|featuring)\\s+", Pattern.CASE_INSENSITIVE);
   private static final Pattern FEAT_OPEN = Pattern.compile("\\s*[(\\[]\\s*(?:feat\\.?|ft\\.?|featuring)\\s+", Pattern.CASE_INSENSITIVE);
   private static final Pattern FEAT_TITLE = Pattern.compile("[(\\[]\\s*(?:feat\\.?|ft\\.?|featuring)\\s+([^)\\]]+)[)\\]]", Pattern.CASE_INSENSITIVE);
-  private static final Pattern WEAK = Pattern.compile("\\s*,\\s*|\\s+&\\s+|\\s+and\\s+|\\s*/\\s*|\\s+\\+\\s+|\\s+(?:with|vs\\.?)\\s+|\\s+(?:x|\u00d7)\\s+", Pattern.CASE_INSENSITIVE);   // v398: "A/B" and "A + B" too (as artistnames.js)
-  private static final Pattern WITH_TITLE = Pattern.compile("[(\\[]\\s*(?:with|w/)\\s+([^)\\]]+)[)\\]]", Pattern.CASE_INSENSITIVE);   // v398: "(with The Weeknd)" when a name in it is a known artist
+  private static final Pattern WEAK = Pattern.compile("\\s*,\\s*|\\s+&\\s+|\\s+and\\s+|\\s+/\\s+|\\s+(?:with|vs\\.?)\\s+|\\s+(?:x|\u00d7)\\s+", Pattern.CASE_INSENSITIVE);
   private static void addArtist(Map<String, String> out, String n) {
     if (n == null) return; n = n.replaceAll("\\s+", " ").trim();
     if (n.isEmpty() || n.equalsIgnoreCase("Unknown Artist")) return;
@@ -121,9 +120,8 @@ public class StatsWidgets {
       List<String> pieces = new ArrayList<>();
       for (String p : WEAK.split(part.trim())) if (!p.trim().isEmpty()) pieces.add(p.trim());
       int known = 0; for (String p : pieces) if (knownKeys.contains(keyOf(p))) known++;
-      boolean protectedAct = knownProtect.contains(artistKey(part));   // v398: one-name acts are never split (as artistnames.js)
-      boolean list = pieces.size() >= 3 && part.contains(",");   // v398: "Metro Boomin, The Weeknd & 21 Savage" is a credit list: one known artist is enough
-      if (pieces.size() > 1 && !knownKeys.contains(keyOf(part)) && !protectedAct && known > 0 && (known * 2 >= pieces.size() || list)) out.addAll(pieces);
+      boolean protectedAct = knownSmart && knownProtect.contains(artistKey(part));
+      if (pieces.size() > 1 && !knownKeys.contains(keyOf(part)) && !protectedAct && known > 0 && known * 2 >= pieces.size()) out.addAll(pieces);
       else out.add(part);
     }
     return out;
@@ -137,7 +135,6 @@ public class StatsWidgets {
       if (!s.isEmpty() && !s.equalsIgnoreCase("Unknown Artist")) for (String part : splitKnown(s)) addArtist(out, part);
     }
     if (title != null) { Matcher m = FEAT_TITLE.matcher(title); while (m.find()) for (String n : WEAK.split(m.group(1))) addArtist(out, n); }
-    if (title != null) { Matcher w = WITH_TITLE.matcher(title); while (w.find()) { String[] ps = WEAK.split(w.group(1)); boolean any = false; for (String n : ps) if (knownKeys.contains(keyOf(n.trim()))) any = true; if (any) for (String n : ps) addArtist(out, n); } }   // v398
     if (albumArtist != null && knownSmart) { if (!VARIOUS.matcher(albumArtist.trim()).matches()) for (String n : splitKnown(albumArtist)) addArtist(out, n); }
     else addArtist(out, albumArtist);
     return new ArrayList<>(out.values());
@@ -199,7 +196,7 @@ public class StatsWidgets {
   }
 
   static String dur(long ms) { long s = Math.round(ms / 1000.0); if (s < 60) return s + " s"; long m = Math.round(s / 60.0); if (m < 60) return m + " min"; return (m / 60) + " h " + String.format(Locale.US, "%02d", m % 60) + " min"; }
-  static String shortDur(long ms) { long m = Math.round(ms / 60000.0); if (m < 1) return Math.round(ms / 1000.0) + "s"; if (m < 60) return m + "m"; return (m / 60) + "h " + String.format(Locale.US, "%02d", m % 60) + "m"; }
+  static String shortDur(long ms) { long m = Math.round(ms / 60000.0); if (m < 1) return Math.round(ms / 1000.0) + "s"; if (m < 60) return m + "m"; if (m / 60 >= 100) return (m / 60) + "h"; return (m / 60) + "h " + String.format(Locale.US, "%02d", m % 60) + "m"; }   // 100 h and more: "512h", so the all-time tile is never cut to "512h 0…"
   static String nz(String s, String d) { return s == null || s.isEmpty() ? d : s; }
   static String dn(St s) { return s.total <= 0 ? "No listening yet" : "Day " + s.solar() + "% · Night " + (100 - s.solar()) + "%"; }
 
@@ -219,7 +216,10 @@ public class StatsWidgets {
   }
 
   /** v148: today's 24 hours as bars (this hour in red, the other hours with music soft red, empty hours a thin line), labelled 0 / 6 / 12 / 18. */
-  static Bitmap hourBars(long[] v, int nowHour) {
+  static Bitmap hourBars(long[] v, int nowHour) { return hourBars(v, nowHour, true); }
+  /** h24 = the phone uses the 24-hour clock: 0 6 12 18; otherwise 12a 6a 12p 6p, like the hour chart in the app. */
+  static String hourLabel(int h, boolean h24) { return h24 ? String.valueOf(h) : (h % 12 == 0 ? 12 : h % 12) + (h < 12 ? "a" : "p"); }
+  static Bitmap hourBars(long[] v, int nowHour, boolean h24) {
     int w = 720, h = 150; Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); Canvas g = new Canvas(b);
     long mx = 1; for (long x : v) mx = Math.max(mx, x);
     Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), t = new Paint(Paint.ANTI_ALIAS_FLAG); t.setColor(0xB3FFFFFF); t.setTextSize(24); t.setTextAlign(Paint.Align.CENTER);
@@ -228,7 +228,7 @@ public class StatsWidgets {
       float x = i * cw + (cw - bw) / 2, bh = v[i] <= 0 ? 0 : Math.max(6, (bot - top) * v[i] / mx);
       if (bh > 0) { p.setColor(i == nowHour ? 0xFFFA243C : 0x80FA243C); g.drawRoundRect(new RectF(x, bot - bh, x + bw, bot), 5, 5, p); }
       else { p.setColor(i == nowHour ? 0x66FA243C : 0x22FFFFFF); g.drawRoundRect(new RectF(x, bot - 4, x + bw, bot), 2, 2, p); }
-      if (i % 6 == 0) g.drawText(String.valueOf(i), i * cw + cw / 2, h - 6, t);
+      if (i % 6 == 0) g.drawText(hourLabel(i, h24), i * cw + cw / 2, h - 6, t);
     }
     return b;
   }
@@ -249,7 +249,7 @@ public class StatsWidgets {
     v.setTextViewText(R.id.lfs_big, s.total <= 0 ? "0 min today" : dur(s.total) + " today");
     v.setTextViewText(R.id.lfs_vs, vsYesterday(s.total, ys.total));
     v.setTextViewText(R.id.lfs_a, String.valueOf(s.plays)); v.setTextViewText(R.id.lfs_b, String.valueOf(s.songs.size())); v.setTextViewText(R.id.lfs_c, String.valueOf(s.artists.size()));
-    v.setImageViewBitmap(R.id.lfs_chart, hourBars(s.hours, Calendar.getInstance().get(Calendar.HOUR_OF_DAY)));
+    v.setImageViewBitmap(R.id.lfs_chart, hourBars(s.hours, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), android.text.format.DateFormat.is24HourFormat(c)));   // the phone's own clock style
     v.setTextViewText(R.id.lfs_t1, s.total <= 0 ? "Play a song to start" : "Top artist: " + nz(best(s, s.artistAgg, "a"), "\u2013"));
     v.setTextViewText(R.id.lfs_t2, s.total <= 0 ? "" : "Top song: " + nz(best(s, s.songAgg, "s"), "\u2013"));
     v.setProgressBar(R.id.lfs_bar, 100, s.solar(), false); v.setTextViewText(R.id.lfs_dn, dn(s));

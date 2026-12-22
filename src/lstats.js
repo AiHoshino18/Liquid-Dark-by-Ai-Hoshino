@@ -1,8 +1,7 @@
 // Listening Statistics UI (home section, Daily/Weekly/Monthly/Yearly/Overall dashboard, lists, details, shareable Snapshot picture). All numbers come from listenstats.js over the stored segments.
-import { rangeOf, shiftRef, isCurrent, isFuture, aggregate, rank, SORTS, bestDay, streaks, obsession, personality, dayNight, hoursOf, hourSummary, hour12, hour12s, fmtShort, discoveries, pctChange, sumMs, fmtDur, dayNum, dayKey, addDays } from './listenstats.js';
+import { rangeOf, shiftRef, isCurrent, isFuture, aggregate, rank, SORTS, bestDay, streaks, obsession, personality, dayNight, hoursOf, hourSummary, hour12, hour12s, fmtShort, discoveries, pctChange, pctLabel, daysElapsed, sumMs, fmtDur, dayNum, dayKey, addDays } from './listenstats.js';
 import { buildSnapshot, makeSnapshotPng, shareText, snapshotName } from './snapshot.js';
 import { toBase64 } from './transfer.js';
-import { wrappedModel, playWrapped, prepareArt } from './wrapped.js';
 
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -16,23 +15,9 @@ export function initLStats(D) {
   /* ---------- metadata: library first, the snapshot stored with the playback otherwise (never invented) ---------- */
   let idMap = null, idN = -1, idArr = null;
   const byId = id => { const arr = D.tracks(); if (!idMap || idArr !== arr || idN !== arr.length) { idMap = new Map(arr.map(t => [t.id, t])); idN = arr.length; idArr = arr; } return idMap.get(id); };   // BUG-244: a replaced library rebuilds the map too
-  /* v381 (owner: "make the listening stats more accurate"): a song whose id changed (the music folder was picked again, the file was moved or renamed) used to show
-     twice: once under its old id (no cover, no genre, the stored names) and once under its new one. A history row whose id is no longer in the library is matched
-     to the library song with the same title + artist + album (or the same title + artist, when only one song has them), so its plays, time, cover and genres
-     count for that one song. No match (or more than one) = the stored names, as before. */
-  let twinMap = null, twinArr = null, twinN = -1;
-  const twinKey = (...p) => p.map(x => fold(unesc(String(x || ''))).replace(/[^\p{L}\p{N}]+/gu, '')).join('|');
-  const twinOf = g => {
-    const arr = D.tracks(); if (!arr || !arr.length || !g || !g.t) return null;
-    if (!twinMap || twinArr !== arr || twinN !== arr.length) {
-      twinMap = new Map(); twinArr = arr; twinN = arr.length; const add = (k, t) => twinMap.set(k, twinMap.has(k) && twinMap.get(k) !== t ? false : t);
-      for (const t of arr) { add('3:' + twinKey(t.title, t.trackArtist, (D.trackAlbum(t) || {}).title), t); add('2:' + twinKey(t.title, t.trackArtist), t); }
-    }
-    return twinMap.get('3:' + twinKey(g.t, g.a, g.al)) || twinMap.get('2:' + twinKey(g.t, g.a)) || null;
-  };
   const meta = g => {
-    const t = byId(g.i) || twinOf(g), al = t ? D.trackAlbum(t) : null;
-    if (t) return { id: t.id, title: t.title, artists: [...new Set(D.trackArtists(t))], albumKey: t.albumId || 'x:' + (g.al || ''), album: al && al.title || escH(g.al || 'Unknown Album'), genres: (t.genres || []).filter(n => n && !/^unknown$/i.test(n)) };
+    const t = byId(g.i), al = t ? D.trackAlbum(t) : null;
+    if (t) return { id: g.i, title: t.title, artists: D.trackArtists(t), albumKey: t.albumId || 'x:' + (g.al || ''), album: al && al.title || escH(g.al || 'Unknown Album'), genres: (t.genres || []).filter(n => n && !/^unknown$/i.test(n)) };
     return { id: g.i, title: escH(g.t || 'Unknown song'), artists: D.snapshotArtists ? D.snapshotArtists(g.a, g.t, g.aa) : [escH(g.a || 'Unknown Artist')], albumKey: 'x:' + (g.al || ''), album: escH(g.al || 'Unknown Album'), genres: [] };   // v158: same grouping rules as the library
   };
   const albumObj = (key, name) => (key && D.byAlbum(key)) || { g: 'var(--row-fill)', title: name };
@@ -48,7 +33,7 @@ export function initLStats(D) {
   async function seenBefore(from) {
     if (seenCache.has(from)) return seenCache.get(from);
     let r = []; try { r = (await Native.getListenSeen(from)).seen || []; } catch { }
-    const ms = r.map(x => meta({ i: x.i, a: x.a, al: x.al, aa: x.aa, t: x.t })), v = { songs: new Set(ms.map(m => m.id)), artists: new Set(ms.flatMap(m => m.artists)) };   // v381: the same song ids as the lists (a song whose id changed is not a new discovery)
+    const v = { songs: new Set(r.map(x => x.i)), artists: new Set(r.flatMap(x => meta({ i: x.i, a: x.a, al: x.al, aa: x.aa, t: x.t }).artists)) };
     seenCache.set(from, v); if (seenCache.size > 8) seenCache.delete(seenCache.keys().next().value); return v;
   }
   const keyOf = () => S.period + ':' + rangeOf(S.period, S.ref).from;
@@ -114,7 +99,7 @@ export function initLStats(D) {
   const list = (kind, A, n, title) => { const r = rank(A[MAPS[kind]], 'plays'); if (!r.length) return ''; return `<div class="sechead"><h2 class="sec">${title}</h2><button class="seeall" data-act="ls-all" data-k="${kind}">View All</button></div><div class="lslist">${r.slice(0, n).map(ROWS[kind]).join('')}</div>`; };
   const topCard = (cap, kind, e) => !e ? '' : `<button class="lstop" data-act="${kind === 'songs' ? 'ls-song' : kind === 'artists' ? 'ls-artist' : 'ls-album'}" data-id="${escH(e.id)}">${kind === 'songs' ? cov(songCover(e.id), 'lsbigart') : kind === 'albums' ? cov(albumObj(e.id, e.name), 'lsbigart') : origArtistCov(e.id)}<span class="meta"><em>${cap}</em><b>${e.name}</b><span>${pl(e.plays, 'play')} · ${fmtDur(e.ms)}</span></span></button>`;
   const tops = (A, ap = 'Top') => `<div class="lstops">${topCard(ap + ' song', 'songs', rank(A.songs)[0])}${topCard(ap + ' artist', 'artists', rank(A.artists)[0])}${topCard(ap + ' album', 'albums', rank(A.albums)[0])}</div>`;
-  const cmp = (cur, prev, what) => { const p = pctChange(cur, prev); return `<span class="lscmp ${p == null ? '' : p >= 0 ? 'up' : 'down'}">${p == null ? (cur ? `New: no ${what} before` : 'No listening') : (p >= 0 ? '▲ ' : '▼ ') + Math.abs(p) + '%'}</span>`; };
+  const cmp = (cur, prev, what) => { const p = pctChange(cur, prev); return `<span class="lscmp ${p == null ? '' : p >= 0 ? 'up' : 'down'}">${p == null ? (cur ? `New: no ${what} before` : 'No listening') : pctLabel(p)}</span>`; };
   const genreBlock = A => { const g = rank(A.genres, 'time'); if (!g.length) return `${head('Genres')}<div class="empty">No genre tags found for what you played.</div>`; const tot = g.reduce((n, x) => n + x.ms, 0) || 1; return `${head('Genres')}<div class="lslist">${g.slice(0, 8).map((x, i) => `<div class="row lsrow"><span class="lsrank">${i + 1}</span><span class="meta"><b>${x.name}</b><span class="lsmini">${Math.round(x.ms / tot * 100)}% · ${fmtDur(x.ms)} · ${pl(x.plays, 'play')}</span></span></div>`).join('')}</div>`; };
 
   const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
@@ -155,7 +140,7 @@ export function initLStats(D) {
     const d = S.data; if (!d) return `<div class="empty">${S.loading ? 'Loading…' : 'Could not read listening history.'}</div>`;
     const { A, P, segs, r } = d, p = S.period;
     if (!A.totalMs) return `<div class="empty">No listening recorded ${p === 'daily' ? 'for this day' : p === 'weekly' ? 'for this week' : p === 'monthly' ? 'for this month' : 'for this year'}.<br>Play a song and it appears here, even with the app closed.</div>`;
-    const nd = Math.ceil((Math.min(r.to, Date.now()) - r.from - 36e5) / 864e5 - 1e-9) || 1;
+    const nd = daysElapsed(r.from, r.to);   // calendar days so far (Tuesday 00:30 = 2 days)
     const sk = streaks(d.dn, dayNum(Date.now()));
     let h = '';
     if (p === 'daily') {
@@ -203,60 +188,14 @@ export function initLStats(D) {
     if (S.follow) S.ref = Date.now();   // showing "now": the day / week / month rolls over by itself (midnight) while the screen is open
     const key = keyOf(); if (S.period !== 'overall' && (!S.data || S.key !== key || S.stale)) load(S.stale); ensureAll();
     const ov = S.period === 'overall', cur = ov || isCurrent(S.period, S.ref), fut = ov || isFuture(S.period, shiftRef(S.period, S.ref, 1));
-    return `<div class="lsw"><div class="lshd">${D.header(D.stack && D.stack().length <= 1 ? { back: 0 } : { back: 1, right: 'none' })}<h1 class="large">Listening Stats</h1>
+    return `<div class="lsw"><div class="lshd">${D.header({ back: 1, right: 'none' })}<h1 class="large">Listening Stats</h1>
     <div class="hsseg lsper">${PERIODS.map(([v, l]) => `<button class="chip ${S.period === v ? 'sel' : ''}" data-act="ls-period" data-v="${v}">${l}</button>`).join('')}</div>
     ${ov ? '' : `<div class="lsnav"><button class="gbtn sm" data-act="ls-prev" aria-label="Previous">${I.back}</button><b>${label(S.period, S.ref)}</b><button class="gbtn sm" data-act="ls-next" aria-label="Next" ${fut ? 'disabled' : ''}>${I.chev}</button></div>`}
     ${cur ? '' : `<button class="chip lstoday" data-act="ls-today">Back to today</button>`}
-    ${wrapBanner(ov ? 'overall' : S.period, ov ? 'All time' : label(S.period, S.ref))}
     <button class="lssnap" data-act="ls-snap"><span class="lssnapic">${SNAPIC}</span><span class="meta"><b>Share snapshot</b><span>${ov ? 'All time' : label(S.period, S.ref)} · your top albums, songs and artists as a picture</span></span></button></div>
     <div class="lsbd">${ov ? overallBody() : S.data && S.key === key ? body() : '<div class="empty">Loading…</div>'}
     <div class="lsclrwrap"><button class="chip lsclr" data-act="ls-clear-menu">Clear data…</button></div></div></div>`;
   };
-
-  /* ---------- v385 (owner): Liquid Dark Wrapped — an animated story of any stretch of time (src/wrapped.js). Its page is inside Listening Stats (the Stats icon stays lit). ---------- */
-  const WP = [['daily', 'Day'], ['weekly', 'Week'], ['monthly', 'Month'], ['yearly', 'Year'], ['overall', 'Overall'], ['custom', 'Custom timeline']];   // v386 (owner): Day, Week, Month, Year, Overall and a Custom timeline
-  const W = { period: 'monthly', ref: Date.now(), from: 0, to: 0, busy: false, player: null };
-  const wrapRange = () => W.period === 'custom' ? { from: W.from, to: W.to } : W.period === 'overall' ? { from: 0, to: Date.now() + 864e5 } : rangeOf(W.period, W.ref);
-  const wrapLabel = () => { if (W.period === 'custom') { const a = new Date(W.from), b = new Date(W.to - 1), o = { day: 'numeric', month: 'short', year: 'numeric' }; return a.toLocaleDateString(undefined, o) + ' – ' + b.toLocaleDateString(undefined, o); } return W.period === 'overall' ? 'Overall' : label(W.period, W.ref); };
-  /* v386 (owner: "for Wrapped too: our custom pictures / GIFs or the original embedded song / album covers"): like the Snapshot, but its own choice (lf.wrapown).
-     "My pictures & GIFs" = your own song / album picture or GIF (GIFs keep moving in the story), else the original cover; "Original covers" = the art from the music files. */
-  const wrapOwn = () => { try { return localStorage.getItem('lf.wrapown') === '1'; } catch { return false; } };
-  const wrapCover = (kind, e) => {
-    if (kind === 'artist' && D.artistArt) { const r = D.artistArt(e.id, wrapOwn()); if (r) return r; }   // v387: the artist picture the Home screen shows (yours only with My pictures & GIFs)
-    if (wrapOwn() && D.ownCover) { let own = ''; try { own = D.ownCover(kind, e) || ''; } catch { own = ''; } if (own) return { url: own, g: '', own: true }; }
-    let a = null;
-    if (kind === 'album') a = D.byAlbum(e.id); else if (kind === 'song') { const t = byId(e.id); a = t ? D.trackAlbum(t) : null; } else { const t = D.tracks().find(x => D.trackArtists(x).includes(e.id)); a = t ? D.trackAlbum(t) : null; }
-    return { url: (a && a.cover) || '', g: (a && (a.g0 || a.g)) || '' };
-  };
-  const wrapBanner = (period, lbl) => `<button class="wrhero" data-act="wr-open" data-p="${period}"><span class="wrhk">Liquid Dark</span><span class="wrht">Wrapped</span><span class="wrhs">${escH(lbl)} · your listening as an animated story</span><span class="wrplay" aria-hidden="true">▶</span></button>`;
-  const screenWrap = () => {
-    const cust = W.period === 'custom', ov = W.period === 'overall', fut = cust || ov || isFuture(W.period, shiftRef(W.period, W.ref, 1));
-    return `<div class="lsw wrpage">${D.header({ back: 1, right: 'none' })}<h1 class="large">Wrapped</h1>
-      <button class="wrhero" data-act="wr-play" ${W.busy ? 'disabled' : ''}><span class="wrhk">Liquid Dark</span><span class="wrht">Wrapped</span><span class="wrhs">${escH(wrapLabel())}</span><span class="wrplay" aria-hidden="true">${W.busy ? '…' : '▶'}</span></button>
-      <div class="hsseg wrpick" role="group" aria-label="Which time">${WP.map(([v, l]) => `<button class="chip ${W.period === v ? 'sel' : ''}" data-act="wr-period" data-v="${v}" aria-pressed="${W.period === v}">${l}</button>`).join('')}</div>
-      ${cust ? `<div class="wrnav"><b>${escH(wrapLabel())}</b><button class="chip" data-act="wr-custom">Change dates…</button></div>` : ov ? '' : `<div class="wrnav"><button data-act="wr-prev" aria-label="Earlier">‹</button><b>${escH(wrapLabel())}</b><button data-act="wr-next" aria-label="Later" ${fut ? 'disabled' : ''}>›</button></div>`}
-      <div class="wrcovpick"><b>Covers in the story</b><div class="hsseg gearseg" role="group" aria-label="Covers in the story"><button class="chip ${wrapOwn() ? '' : 'sel'}" data-act="wr-cov" data-v="orig" aria-pressed="${!wrapOwn()}">Original covers</button><button class="chip ${wrapOwn() ? 'sel' : ''}" data-act="wr-cov" data-v="own" aria-pressed="${wrapOwn()}">My pictures &amp; GIFs</button></div><small>${wrapOwn() ? 'Your own song and album pictures and GIFs (GIFs keep moving). Songs without one show their original cover.' : 'The covers inside your music files.'}</small></div>
-      <button class="wrstart" data-act="wr-play" ${W.busy ? 'disabled' : ''}>${W.busy ? 'Getting your story ready…' : 'Play my Wrapped'}</button>
-      <p class="wrnote">Pick Day, Week, Month, Year, Overall (all your listening) or a Custom timeline (any first and last day), and ‹ › for an earlier day / week / month / year. An animated story of your listening: minutes, a quiz, your top song, artists, album, genre, when you listen, your days and your listening personality. Tap the right side to go on, the left side to go back, hold to pause. The Snapshot (a still picture to share) stays on Listening Stats.</p></div>`;
-  };
-  const wrapDates = () => { const t = dayKey(Date.now()), f = dayKey(W.from || rangeOf('monthly', Date.now()).from), e = dayKey((W.to || Date.now() + 1) - 1);
-    D.sheet(`<b>Custom timeline</b><p>First and last day of your Wrapped (both included).</p><div class="lsdates"><input id="wrfrom" type="date" value="${f}" max="${t}" aria-label="First day"><input id="wrto" type="date" value="${e}" max="${t}" aria-label="Last day"></div><div class="actions"><button data-act="sheet-close">Cancel</button><button data-act="wr-custom-ok">Use these dates</button></div>`); };
-  async function wrapPlay() {
-    if (W.busy || W.player) return; W.busy = true; D.rerender();
-    try {
-      const r = wrapRange(), segs = await readSegs(r.from, r.to), A = aggregate(segs, r.from, r.to, meta);
-      const seen = W.period !== 'overall' && r.from > 0 ? await seenBefore(r.from) : null;
-      let streak = null; try { streak = streaks((await Native.getListenDays()).days || [], dayNum(Date.now())); } catch { }
-      const M = wrappedModel(A, { label: wrapLabel(), period: W.period, cover: wrapCover, seen, streak, from: r.from, to: r.to });
-      const art = await prepareArt(M);   // v388: every picture read once, made small and decoded before the story starts (no blinking)
-      const bar = document.querySelector('.tabbar'), br = bar ? bar.getBoundingClientRect() : null, inset = {};
-      if (br && br.height && br.width) { if (br.width >= br.height && br.top > innerHeight / 2) inset.bottom = Math.max(0, Math.round(innerHeight - br.top + 8)); else if (br.width < br.height && br.left < innerWidth / 2) inset.left = Math.round(br.right + 8); }   // the glass bar stays visible (Stats lit)
-      W.player = playWrapped(document.body, M, { reduced: document.documentElement.dataset.motion === 'reduce', inset, art, onClose: () => { W.player = null; } });
-    } catch { D.toast('The listening history could not be read. Try again.'); }
-    W.busy = false; D.rerender();
-  }
-  const wrapClose = () => { if (W.player) W.player.close(); };
-  const wrapOpen = () => !!W.player;
 
   /* ---------- View All (songs / artists / albums / genres) ---------- */
   const screenAll = kind => {
@@ -342,10 +281,8 @@ export function initLStats(D) {
     if (kind === 'album') a = D.byAlbum(e.id);
     else if (kind === 'song') { const t = byId(e.id); a = t ? D.trackAlbum(t) : null; }
     else { const t = D.tracks().find(x => D.trackArtists(x).includes(e.id)); a = t ? D.trackAlbum(t) : null; }
-    let own = ''; if (snapOwn() && D.ownCover) { try { own = D.ownCover(kind, e) || ''; } catch { own = ''; } }   // v380 (owner): the snapshot can show your own pictures / GIFs (first frame) instead of the original covers
-    return { url: own || (a && a.cover) || '', g: (a && (a.g0 || a.g)) || '', seed: String(e.name || e.id || '') };
+    return { url: (a && a.cover) || '', g: (a && (a.g0 || a.g)) || '', seed: String(e.name || e.id || '') };
   };
-  const snapOwn = () => { try { return localStorage.getItem('lf.snapown') === '1'; } catch { return false; } };
   const snapRange = (period, ref, A) => {
     if (period === 'overall') return 'Since ' + fdate(A.first.at);
     const r = rangeOf(period, ref), t = period === 'daily' ? new Date(r.from).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : label(period, ref);
@@ -374,7 +311,7 @@ export function initLStats(D) {
       if (!snapAlive(job)) return;
       if (snapOut && snapOut.url) { try { URL.revokeObjectURL(snapOut.url); } catch { } }
       snapOut = { blob: png.blob, url: URL.createObjectURL(png.blob), name: snapshotName(period, r.from, r.now), text: shareText(r.model), title: r.model.title };
-      snapBox(`<b>${escH(r.model.title)}</b><p>${escH(r.model.rangeText)}</p><img class="snapimg" src="${snapOut.url}" alt="${escH(r.model.title)}"><div class="hsseg gearseg snapcov" role="group" aria-label="Covers on the picture"><button class="chip ${snapOwn() ? '' : 'sel'}" data-act="ls-snap-cov" data-v="orig" aria-pressed="${!snapOwn()}">Original covers</button><button class="chip ${snapOwn() ? 'sel' : ''}" data-act="ls-snap-cov" data-v="own" aria-pressed="${snapOwn()}">Your pictures &amp; GIFs</button></div><div class="actions"><button data-act="ls-snap-save">Save image</button><button data-act="ls-snap-share">Share</button></div><div class="actions"><button data-act="sheet-close">Close</button></div>`);
+      snapBox(`<b>${escH(r.model.title)}</b><p>${escH(r.model.rangeText)}</p><img class="snapimg" src="${snapOut.url}" alt="${escH(r.model.title)}"><div class="actions"><button data-act="ls-snap-save">Save image</button><button data-act="ls-snap-share">Share</button></div><div class="actions"><button data-act="sheet-close">Close</button></div>`);
     } catch (e) {
       if (snapAlive(job)) snapBox(`<b>Could not create the snapshot</b><p>${escH((e && e.message) || 'Unknown error')}</p><div class="actions"><button data-act="sheet-close">Close</button><button data-act="ls-snap">Try again</button></div>`);
     }
@@ -419,7 +356,7 @@ export function initLStats(D) {
     if (act.startsWith('ls-day:')) { S.period = 'daily'; S.ref = +act.slice(7); S.follow = isCurrent('daily', S.ref); S.key = ''; D.rerender(); load(); return true; }
     if (act.startsWith('ls-month:')) { S.period = 'monthly'; S.ref = +act.slice(9); S.follow = isCurrent('monthly', S.ref); S.key = ''; D.rerender(); load(); return true; }
     switch (act) {
-      case 'ls-open': if (D.openStats) { D.openStats(); return true; } fresh(); D.push('lstats'); return true;   // v381: Listening Stats opens as its own page (the Stats icon of the glass bar is lit)
+      case 'ls-open': fresh(); D.push('lstats'); return true;
       case 'ls-period': S.period = d.v; S.ref = Date.now(); S.follow = true; S.key = ''; D.rerender(); load(); return true;
       case 'ls-prev': case 'ls-next': { const n = shiftRef(S.period, S.ref, act === 'ls-prev' ? -1 : 1); if (isFuture(S.period, n)) return true; S.ref = n; S.follow = isCurrent(S.period, n); S.key = ''; D.rerender(); load(); return true; }
       case 'ls-today': S.ref = Date.now(); S.follow = true; S.key = ''; D.rerender(); load(); return true;
@@ -430,14 +367,6 @@ export function initLStats(D) {
       case 'ls-artist': D.push('ldetail', 'artist:' + d.id); return true;
       case 'ls-album': D.push('ldetail', 'album:' + d.id); return true;
       case 'ls-snap': openSnap(); return true;
-      case 'wr-open': { const p = d.p || S.period; W.period = p === 'overall' ? 'overall' : p; W.ref = S.ref; D.push('lwrap'); return true; }   // v385: from the banner on Listening Stats (same time as the screen shows)
-      case 'wr-period': if (d.v === 'custom') { if (!W.from) { const r = rangeOf('monthly', Date.now()); W.from = r.from; W.to = Math.min(r.to, rangeOf('daily', Date.now()).to); } W.period = 'custom'; D.rerender(); wrapDates(); return true; } W.period = d.v; W.ref = Date.now(); D.rerender(); return true;
-      case 'wr-prev': case 'wr-next': { if (W.period === 'custom' || W.period === 'overall') return true; const n = shiftRef(W.period, W.ref, act === 'wr-prev' ? -1 : 1); if (isFuture(W.period, n)) return true; W.ref = n; D.rerender(); return true; }
-      case 'wr-custom': wrapDates(); return true;
-      case 'wr-custom-ok': { const a = document.getElementById('wrfrom').value, b = document.getElementById('wrto').value; if (!a || !b) { D.toast('Pick both days'); return true; } let f = new Date(a + 'T00:00:00').getTime(), t = new Date(b + 'T00:00:00').getTime(); if (t < f) [f, t] = [t, f]; W.from = f; W.to = addDays(new Date(t), 1).getTime(); W.period = 'custom'; D.closeSheet(); D.rerender(); return true; }
-      case 'wr-play': wrapPlay(); return true;
-      case 'wr-cov': try { localStorage.setItem('lf.wrapown', d.v === 'own' ? '1' : '0'); } catch { } D.rerender(); return true;   // v386
-      case 'ls-snap-cov': try { localStorage.setItem('lf.snapown', d.v === 'own' ? '1' : '0'); } catch {} openSnap(); return true;   // v380
       case 'ls-snap-share': snapShare(); return true;
       case 'ls-snap-save': snapSave(); return true;
       case 'ls-clear-menu': clearMenu(); return true;
@@ -451,5 +380,5 @@ export function initLStats(D) {
     return false;
   }
   const releaseSnap = () => { if (snapOut && snapOut.url) { try { URL.revokeObjectURL(snapOut.url); } catch { } } snapOut = null; };   // BUG-261: the picture is released when its sheet closes
-  return { releaseSnap, homeSection, screens: { lstats: screenLStats, lall: screenAll, ldetail: screenDetail, lwrap: screenWrap }, wrapClose, wrapOpen, action, dirty, fresh, state: S, _test: { load, snapshotModel, openSnap, snapShare, snapSave } };
+  return { releaseSnap, homeSection, screens: { lstats: screenLStats, lall: screenAll, ldetail: screenDetail }, action, dirty, fresh, state: S, _test: { load, snapshotModel, openSnap, snapShare, snapSave } };
 }

@@ -5,50 +5,8 @@
 # Liquid Dark: HANDOFF [v148]  (lives at `docs/HANDOFF.md` since v45; read this first; old long notes: docs/archive/HISTORY_v25.md, incl. the full v27 / v28 / v29 / v30 notes at the end)
 
 
-## Session: v405e Windows upload step - version stays 0.210.0
-Windows.yml: the clean-up of older installers no longer fails the step when there is none (|| true inside the pipeline; the job shell uses pipefail).
-
-## Session: v405h Recommended Albums + Bluetooth row fix - version stays 0.210.0
-New Home row "Recommended Albums" (src/albumreco.js, homecfg 'dailyalb'); the phone's Settings > Bluetooth devices row no longer shows raw template code. See HANDOFF_STATUS.md v405h. npm test: fail 0, skipped 0.
-
-## Session: v405g Windows app improvements - version stays 0.210.0
-Volume control (engine volNode, desktop.json, cast volume), keyboard shortcuts (DESK_KEYS + Settings > Windows row), File Explorer drag and drop (desktop/lib/drop.cjs), song in the window title, update card not dismissable on the PC. See HANDOFF_STATUS.md v405g. npm test: fail 0, skipped 0.
-
-## Session: v405f Windows auto updates like the phone - version stays 0.210.0
-main.cjs downloadUpdate (starts by itself) / installUpdate (--updated /S --force-run); the card says Downloading in the background / Update ready + Install / Download failed + Retry download, no Later. Checks: start, 6 h, window focus (30 min).
-
-## Session: v405e Windows app follows the customization options - version stays 0.210.0
-glidebar.js vertical mode (sidebar clicks went to Home; lens now glides up and down); desktop.css scaled by Glass bar size (--dk), scoped to #tabs, clear mini player, cover size, Immersive, Lyrics landscape, Home card sizes; main.cjs overrides prefers-reduced-motion (Windows Animation effects off) unless Settings > Windows > Follow Windows animation effects; library bits / kHz restored (CACHE_V 3); Song info: no Block size (phone + PC), LRC encoding on the PC (desktop/lib/lrctext.cjs = the phone's detection). Details: HANDOFF_STATUS.md v405e.
-
-## Session: v405d Windows release upload fix - version stays 0.210.0
-Windows.yml: GH_REPO set in both jobs (the upload step runs gh outside the checkout). The GitHub windows.yml is no longer required to equal desktop/Windows.yml (only to be the Liquid Dark Windows recipe), so the order of pasting and uploading does not matter.
-
-## Session: v405c Windows build fix - version stays 0.210.0
-desktop/package.json build.publish = null: with GH_TOKEN set (release upload), electron-builder tried to publish to GitHub, could not find the repository and crashed after building the installer. The app's own updater does not need latest.yml.
-
-## Session: v405b Windows app without limits - version stays 0.210.0
-Player rewritten on ffmpeg streaming (desktop/lib/pcm.cjs main process, pcmwork.cjs worker, engine.cjs AudioWorklet queue "lf-stream"): true gapless, ALAC, separate pitch (rubberband or asetrate + atempo), sample-exact skip silence. Casting (cast.cjs + castctl.cjs: mDNS + castv2 Default Media Receiver + local http server), speakers (setSinkId), desktop widget (widget.html, sandboxed), update card with the Update Popup picture (deskUpd in main.js). Android Auto stays phone-only. Windows.yml: ubuntu check job + windows job, on the default branch. Details: HANDOFF_STATUS.md v405b.
-
-## Session: v405 Liquid Dark for Windows - version stays 0.210.0
-desktop/ = the Windows app (Electron 45): main.cjs (window, app:// protocol with ranges, thumbar, tray, start with Windows, updater from the GitHub "latest" release), preload.cjs (window.lfDesktop), lib/ (engine = player, library, tags, backend, listendb, audioedges, vocalonsets, paths). It answers the LiquidNative calls exactly like the Android plugin, so src/ runs unchanged apart from native.js (isDesktop bridge), main.js (data-desk, Settings > Windows, Android-only rows hidden, updater routing) and src/styles/desktop.css (desktop layout, only html[data-desk="1"] at 900 px+). Built by .github/workflows/windows.yml (Windows.yml; copy in desktop/Windows.yml, kept identical by the test) after each successful Android build; the installer goes on the same "latest" release. Tests: tests/desktop-core.test.mjs. Dev run: cd desktop && npm install && copy dist to desktop/app && npx electron . (LF_DATA_DIR, LF_TEST_FOLDERS, LF_TEST=1 for checks). Details: HANDOFF_STATUS.md v405.
-
-## Session: v385 Liquid Dark Wrapped - version stays 0.210.0
-src/wrapped.js (wrappedModel = slides from aggregate(), rhythmOf, playWrapped = the animated player), src/styles/wrapped.css, lstats.js page lwrap + banner (wr-* actions), main.js LS_PAGES lwrap, closeTop / onBarPick close the story. Tests: tests/wrapped-v385.test.mjs, tests/wrapped-check.py (WRAP_VIDEO=1 = MP4).
-
-## Session: v383 - version stays 0.210.0
-Lyrics sheet = choice only (no lysrc-edit); More options = Choose a specific LRC file… only. relinkSaved moves lf.lysrc / lf.lrcpin with picMoves. README title heart.
-
-## Session: v382 lyrics choice - version stays 0.210.0
-⋯ > Lyrics: two places only (lf.lysrc 'lrc' | 'embedded', none = what the song has); lyricsOf() uses a chosen place alone (empty = No lyrics). lySrcSheet: big radio buttons, "More options" > Choose a specific LRC file… (also sets lrc). Editor: .lyedbigdel Delete / Remove button, lyt-more hides lyt-lrcchoose. Empty saves: writeLrc accepts '', writeTags emptyLyrics -> TagWriter.EMPTY_LYRICS (an empty lyrics entry in every format). Checks: tests/lyrics-choice-v382.test.mjs, tests/lyrics-choice-v382-check.py, java-probe-allformats (empty lyrics).
-
-## Session: v381 lyrics search + Stats tab - version stays 0.210.0
-Lyrics search text = embedded + .lrc (LiquidNative.joinLy, scan marker lv 2; JS lySearchSet after editor reads / saves / undo / file choice / pinned .lrc). Matching: lyNorm (case, accents, apostrophes, punctuation). Glass bar: TAB_DEFS stats (off by default), pageKey() / barIdx(), openStatsPage() + statTabTemp (like setTabTemp for Settings), barTabs(); lstats ls-open -> D.openStats; widgets -> openStatsPage. Stats meta(): twinOf() maps a dead song id to the library song with the same title + artist (+ album). Tests: lyrics-search-stats-tab-v381.test.mjs, stats-tab-search-check.py.
-
-## Session: v380 final checks - version stays 0.210.0
-Tags: tagAsk (confirmation, old -> new) -> tagSave; tagBack. Cover inside the file: coverPick ("Choose a picture", images only, GIF refused) -> coverPreview -> covConfirm -> coverWrite -> afterCoverChange (re-read, drop colours, repaint, artwork, widgets, lyrics). covTint entries carry src0 (the picture they came from). Snapshot: lstats snapCover uses D.ownCover (main.js snapOwnCover) when lf.snapown = '1'. Genres: data.js genresOf(genre, label) drops the record label (scan: labelOf, cache marker "lv"). Glass bar: inSettings() (any Settings page in the stack lights Settings).
-
-## Session: v378 + v379 lyrics, tags and covers only in the real files - version stays 0.210.0
-Owner: no data saved in the app for lyrics, tags or covers (custom pictures / GIFs / backgrounds are a different feature and stay). lf.mylyrics and lf.tagedits are removed at start and never written. Lyrics editor = two places (lyt.place 'lrc' | 'embed'), read fresh by lyScan(t) (Native.lrcFiles + Native.getLyrics(t, 'lrc' | 'embedded')); ✓ = lytSaveNow (no list, no setting) -> lyTimeCommit(true | 'embed' | 'new' | { lrc }); lrcChooseSheet = which .lrc (editor and ⋯ > Lyrics from…); delete = lytDel (Native.deleteLrc / writeTags lyrics ''). Native: getLyrics only, writeLrc fresh (exact song name via childNamed, rejects "lrc-missing"), deleteLrc, lrcFiles (same folder, same version, other songs excluded), pickLrc. lf.lrcpin = a chosen .lrc per song; lf.lysrc = ⋯ > Lyrics from… per song. Tags: only "Overwrite the file" (tagEditsNow is a memory bridge). Cover inside the file: no Settings switch. Tests: tests/lrc-files-v378.test.mjs, browser check tests/lrc-files-v378-check.py.
+## Session: listening stats checked again - version stays 0.210.0
+Daily average counts calendar days (`daysElapsed()` in `src/listenstats.js`), "vs last period" is capped (`pctLabel()`), long names on the top cards are clamped to two lines (`.lstop b`, `.lshlc b`), the widgets fit 100+ hours and follow the 12 / 24 hour clock (`StatsWidgets.hourLabel`). Test: `tests/stats-lessons-v211.test.mjs`. Details and DO NOT REDO: HANDOFF_STATUS.md (v361).
 
 ## Session: v292-v302 - version stays 0.208.0
 Landscape mini player hide time = any 3 s-10 min or Never (`set.barSplit.hide`). Lyrics: background follows the song at once (lyPrefetch / lyNear / lyPrepOne: next, previous, Up Next, Canvas), NEW Apple gradient style (`set.lyricApple`, .lyr-apl), word fade-in for line-timed lyrics (lrc.js fillWords) with Fade-in speed (`set.lyWordSpeed`), a tapped line jumps at once (.lysnap), big jumps fade in as one block (.lyjump), no glow / halo on lyric text. Settings: Look / Home / Now Playing / Shortcuts / Lyrics / Playback / Accessibility / Library / Backup / More / About; all glass bar + animation settings on "Liquid glass & animation"; Customize navigation = drag-to-reorder page (tabbar.js reorderShown). Export also holds `lf.songorig`. Android: highest refresh rate (MainActivity.maxRefresh). New browser checks: lyrics-switch-check.py, landscape-rotate-hide-check.py.
