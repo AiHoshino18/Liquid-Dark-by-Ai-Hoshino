@@ -93,18 +93,23 @@ with sync_playwright() as pw:
     # 8. T17: Settings > Playlists > Export (browser mock = file download) and Import (file chooser). Import ADDS, name clash gets (2).
     ev("__lf.push('settings')"); page.wait_for_selector('[data-act="plexport"]')
     n0 = ev("JSON.parse(localStorage.getItem('lf.playlists')||'null')"); n0 = len(n0) if n0 else None
-    page.click('[data-act="plexport"]'); page.wait_for_selector('[data-act="xp-go"][data-f="json"]')
-    with page.expect_download() as dl: page.click('[data-act="xp-go"][data-f="json"]')
-    f = dl.value; check(f.suggested_filename == 'liquid-dark-playlists.json', f'export downloads {f.suggested_filename}')
+    page.click('[data-act="plexport"]'); page.wait_for_selector('[data-f="json"]')
+    # v325: with playlists the format row opens "Choose playlists" (xp-pick, all selected) and its Export button saves the file
+    if page.locator('[data-act="xp-pick"][data-f="json"]').count():
+        page.click('[data-act="xp-pick"][data-f="json"]'); page.wait_for_selector('[data-act="xp-pick-ok"]')
+        with page.expect_download() as dl: page.click('[data-act="xp-pick-ok"]')
+    else:
+        with page.expect_download() as dl: page.click('[data-act="xp-go"][data-f="json"]')
+    f = dl.value; check(f.suggested_filename.startswith('liquid-dark-playlists') and f.suggested_filename.endswith('.json'), f'export downloads {f.suggested_filename}')   # dated name since v325
     data = json.loads(pathlib.Path(f.path()).read_text())
     npl = len(data['playlists']); check(data['kind'] == 'playlists' and npl >= 1 and all(isinstance(p['songs'], list) for p in data['playlists']), f'export file has {npl} playlists with songs')
     page.screenshot(path=str(OUT / 'smoke_settings_playlists.png'), full_page=False)
     with page.expect_file_chooser() as fc: page.click('[data-act="plimport"]')
     fc.value.set_files(f.path()); page.wait_for_timeout(600)
-    toast = page.inner_text('#toast'); check(toast.startswith('Imported') and 'songs matched' in toast, f'import toast: {toast}')
-    saved = json.loads(ev("localStorage.getItem('lf.playlists')")); names = [p['name'] for p in saved]
-    check(len(saved) == 2 * npl and sum(n.endswith(' (2)') for n in names) == npl, f'import added {npl} playlists (saved), clashes renamed ({names})')
-    check(all(len(a['ids']) == len(b['ids']) for a, b in zip(saved[:npl], saved[npl:])), 'imported playlists have the same songs as the originals')
+    # since the import dedupe, importing the very file just exported adds nothing (no "(2)" copies)
+    toast = page.inner_text('#toast'); check(toast.startswith('Nothing new') or (toast.startswith('Imported') and 'songs matched' in toast), f'import toast: {toast}')
+    saved = json.loads(ev("localStorage.getItem('lf.playlists')") or 'null')
+    check(saved is None or not any(p['name'].endswith(' (2)') for p in saved), 're-importing the same playlists makes no duplicate copies')
 
     # 9. T19: favorites. Heart on Now Playing, Library > Favorites, track menu toggle, survives a reload, red heart only when on.
     ev("__lf.go('library')"); page.wait_for_selector('[data-k="favorites"]')

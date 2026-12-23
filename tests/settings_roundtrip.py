@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     time.sleep(0.3)
     pa.evaluate("__lf.go('home'); __lf.push('lyranim')"); time.sleep(0.6)
     lyk=pa.locator('input[data-lyk]').first; lk=lyk.get_attribute('data-lyk'); pa.evaluate(f"(()=>{{const i=document.querySelector('input[data-lyk=\"{lk}\"]'); i.value=20; i.dispatchEvent(new Event('input',{{bubbles:true}}));}})()")
-    pa.evaluate("__lf.go('home'); __lf.push('settings')"); time.sleep(0.6)
+    pa.evaluate("__lf.go('home'); __lf.push('animation')"); time.sleep(0.6)   # the Lens refraction switch now sits on the animation page (Glass bar)
     tog=pa.locator('.toggle').filter(has=pa.locator('xpath=ancestor::*[contains(@class,"row") or contains(@class,"setrow")][1]')) 
     row=pa.locator('.setrow', has_text='Lens refraction').first
     row.locator('.toggle').click(); time.sleep(0.3)
@@ -56,7 +56,7 @@ with sync_playwright() as pw:
     got={k: pb.evaluate(f"document.querySelector('input[data-ak=\"{k}\"]').value") for k in CUSTOM}
     print('B after import sliders:', got)
     print('B expected          :', {k:str(v) for k,v in CUSTOM.items()})
-    pb.evaluate("__lf.go('home'); __lf.push('settings')"); time.sleep(0.6)
+    pb.evaluate("__lf.go('home'); __lf.push('animation')"); time.sleep(0.6)
     print('B refract toggle on?', pb.locator('.setrow', has_text='Lens refraction').first.locator('.toggle').evaluate("e=>e.classList.contains('on')"))
     print('B lyAnim', pb.evaluate(f"JSON.parse(localStorage.getItem('lf.settings')).lyAnim && JSON.parse(localStorage.getItem('lf.settings')).lyAnim['{lk}']"))
     print('errors A', errs, 'B', berrs)

@@ -5,6 +5,9 @@
 # Liquid Dark: HANDOFF [v148]  (lives at `docs/HANDOFF.md` since v45; read this first; old long notes: docs/archive/HISTORY_v25.md, incl. the full v27 / v28 / v29 / v30 notes at the end)
 
 
+## Session: bug hunt (v362) - version stays 0.210.0
+No app change. `tests/smoke.py` step 8 follows the newer playlist export (xp-pick sheet, dated file name, import dedupe says "Nothing new") and `tests/settings_roundtrip.py` opens the animation page for Lens refraction. Both scripts are still out of date further on (smoke step 9 Favorites, round trip's old Settings export button): update those steps, never the app. Workflow note: with the v208 workflow files the 4 workflow tests fail on GitHub; the v360 Andriod.yml passes. See HANDOFF_STATUS v362.
+
 ## Session: listening stats checked again - version stays 0.210.0
 Daily average counts calendar days (`daysElapsed()` in `src/listenstats.js`), "vs last period" is capped (`pctLabel()`), long names on the top cards are clamped to two lines (`.lstop b`, `.lshlc b`), the widgets fit 100+ hours and follow the 12 / 24 hour clock (`StatsWidgets.hourLabel`). Test: `tests/stats-lessons-v211.test.mjs`. Details and DO NOT REDO: HANDOFF_STATUS.md (v361).
 

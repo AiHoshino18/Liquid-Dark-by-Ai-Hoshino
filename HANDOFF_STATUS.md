@@ -7,6 +7,17 @@
 
 
 
+## v362 Bug hunt (owner: "improve dark too") - version stays 0.210.0
+WHAT:
+- Full check of the app: npm test 1175 pass / 0 fail (4 workflow tests skip in a zip, as always); app-crawl-check.py ALL PASS (every screen, portrait and landscape, no page or console errors); monkey.py seeds 1-3 x 300 clicks: 0 errors; text-cut, tab-lit, mini-info, player-screen, undo checks ALL PASS; java-probe, java-probe-v324, java-probe-update, java-probe-scan OK; vite build OK. Scanned src/*.js and native-android/*.java for code hidden behind a // comment on the same line (a bug found today in Liquid Stats and Liquid Notch): none.
+- No app bug found. Two browser test scripts were out of date with the app (not the app with them):
+  - tests/smoke.py step 8: with playlists, the export format row is xp-pick (v325 "Choose playlists"), the file name is dated, and re-importing the file just exported says "Nothing new" (import dedupe). The step now follows that. The script still stops later at step 9 (Favorites moved off the Library row): out of date, not an app bug.
+  - tests/settings_roundtrip.py: the Lens refraction switch lives on the animation page (Glass bar), not on Settings. It now opens that page; it still stops later at the old Settings export button: out of date, not an app bug.
+- Liquid Stats fixes that were checked here and are ALREADY in Liquid Dark: GIF profile picture (v105), artist pictures (artistpics.js), delete history by range, Smart artist grouping, the credits GIF in a dashed frame, pictures read by "name" in latest.json (popup.js manifestName).
+FOUND (not changed, owner must know): the two Liquid Dark workflow files uploaded in this chat are v208. With either of them as .github/workflows/android.yml, npm test FAILS 4 workflow tests (signing alias loop "ai hoshino" "liquid dark", website job, website build step, website-deploy job), and the build stops before the APK. The v360 Andriod.yml (see the v360 entry) passes them. If phones stop getting updates, check which workflow file is on GitHub.
+FILES: tests/smoke.py, tests/settings_roundtrip.py, HANDOFF_STATUS.md, docs/HANDOFF.md.
+DO NOT REDO: do not "fix" the app to match the old smoke steps (xp-go for playlists, undated file name, "(2)" copies on re-import): the app's behaviour is the newer, intended one.
+
 ## v361 Listening stats checked again (lessons from Liquid Notch) - version stays 0.210.0
 WHAT:
 - Daily average (Weekly / Monthly): the day count was `Math.ceil((now - from - 1 h) / 1 day)`, so in the first hour of every day (Tuesday 00:30) it counted one day too few and the average came out too high (Monday's listening divided by 1 instead of 2). Now `daysElapsed()` in `src/listenstats.js` counts calendar days with `dayNum` (also right on 23 / 25 hour DST days).
