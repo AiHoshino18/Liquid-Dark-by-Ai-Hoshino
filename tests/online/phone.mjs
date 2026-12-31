@@ -23,7 +23,9 @@ const click = s => js(`(() => { const e = [...document.querySelectorAll(${JSON.s
 const fill = (id, v) => js(`(document.getElementById('${id}').value = ${JSON.stringify(v)}, 1)`), text = s => js(`(document.querySelector(${JSON.stringify(s)}) || {}).innerText || ''`);
 const item = x => ({ id: x.uri, uri: x.uri, title: x.title, artist: x.artist, album: x.album, albumArtist: x.albumArtist || '', no: 1, cover: x.cover || '' });
 const songs = async sid => (await call('getLibrary')).tracks.filter(x => x.src === sid);
+const quiet = async () => { await call('pause'); await wait(700); await js('(E.pos = 0, E.err = null, 1)'); };   // the song before must not speak any more
 async function plays(x, label) {
+  await quiet();
   await js('(E.pos = 0, E.err = null, 1)'); await call('play', { items: [item(x)], index: 0 }); const a = await until(() => js('E.pos > 1.5 && E.pos < 12'), 25000); let b = null;
   if (a) { const to = Math.floor(x.dur * .7); await call('seek', { sec: to }); b = await until(() => js(`E.pos > ${to + 1} && E.pos < ${to + 9}`), 20000); }
   return t(a && b, `${label}: plays and jumps to 70 %${a ? '' : ' (no sound)'}${a && b ? '' : ' ' + JSON.stringify(await js('E')) + ' dur ' + x.dur}`);
@@ -57,7 +59,7 @@ const jl = (await songs(S.Jellyfin)).find(x => x.title === 'Song in mp3');
 for (const type of ['http', 'socks5']) { await call('onlineProxy', { on: true, type, host: '10.0.2.2', port: 3128, user: 'u', pass: 'p' }); const h = await fails('onlineProxyTest'); t(h === 'no error', `${type} proxy: test (${h})`); await plays(jl, `${type} proxy`); await call('onlineProxy', { on: true, type, host: '10.0.2.2', port: 3128, user: 'u', pass: 'bad' }); t(/proxy|unreachable/.test(await fails('onlineProxyTest')), `${type} proxy: wrong password is refused`); }
 await call('onlineProxy', { on: false, type: 'http', host: '', port: 0, user: '', pass: '' });
 // 6. the server goes away for a moment, then for good
-const long = (await songs(S.Navidrome)).find(x => x.title === 'Long One'); await js('(E.pos = 0, E.err = null, 1)'); await call('play', { items: [item(long)], index: 0 }); await until(() => js('E.pos > 1')); execSync('docker pause nd'); await wait(6000); execSync('docker unpause nd'); const p0 = await js('E.pos'); t(await until(() => js(`E.pos > ${p0} + 2`)), 'a short cut in the connection does not stop the song');
+const long = (await songs(S.Navidrome)).find(x => x.title === 'Long One'); await quiet(); await call('play', { items: [item(long)], index: 0 }); await until(() => js('E.pos > 1')); execSync('docker pause nd'); await wait(6000); execSync('docker unpause nd'); const p0 = await js('E.pos'); t(await until(() => js(`E.pos > ${p0} + 2`)), 'a short cut in the connection does not stop the song');
 execSync('docker stop -t 1 nd'); await call('seek', { sec: 290 }); await js('(E.err = null, 1)'); const nv = (await songs(S.Navidrome)).find(x => x.title === 'Song in wav'); await call('play', { items: [item(nv)], index: 0 }); const er = await until(() => js('E.err && JSON.stringify(E.err)'), 80000); t(er && /unreachable/.test(er), 'server off: the app says so: ' + er);
 t(/unreachable/.test(await fails('onlineSync', { id: S.Navidrome })), 'server off: check says so'); t((await songs(S.Navidrome)).length >= 9, 'server off: its songs stay in the library'); execSync('docker start nd'); await wait(6000); await js('(E.pos = 0, 1)'); await call('resume'); t(await until(() => js('E.pos > 1'), 30000), 'server back: play goes on');
 // 7. closed and opened again: everything is still there, the saved sign-in works
