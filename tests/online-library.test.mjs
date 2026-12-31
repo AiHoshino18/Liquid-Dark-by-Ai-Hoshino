@@ -15,7 +15,7 @@ test('status, progress and result lines', () => {
   const now = 1e12, s = { type: 'jellyfin', on: true, count: 1234, at: now - 5 * 60000 };
   assert.equal(statusText(s, null, now), 'Jellyfin · 1,234 songs · checked 5 minutes ago'); assert.equal(statusText({ ...s, on: false }, null, now), 'Jellyfin · off'); assert.equal(ago(0), 'not read yet');
   assert.equal(progressText({ phase: 'songs', done: 5, total: 2000 }), 'Reading songs… 5 of 2,000');
-  assert.equal(doneText({ added: 1, removed: 0, skipped: 2, failed: 0, count: 9 }, 'NAS'), 'NAS: 1 new song, 2 songs in a format this phone can not play'); assert.equal(doneText({ count: 0 }, 'NAS'), 'NAS: no songs found');
+  assert.equal(doneText({ added: 1, removed: 0, skipped: 2, failed: 0, count: 9 }, 'NAS'), 'NAS: 1 new song, 2 songs in a format the app can not play'); assert.equal(doneText({ count: 0 }, 'NAS'), 'NAS: no songs found');
   assert.equal(proxyText({ on: false }), 'Off - using a direct connection'); assert.equal(proxyText({ on: true, type: 'socks5', host: 'h', port: 1 }), 'SOCKS5 · h:1');
 });
 test('the quiet check: only servers that are on, due, and not waiting for a sign-in', () => {
@@ -40,3 +40,13 @@ test('certificates: the phone decides, only a fingerprint the person accepted is
 test('the Android project gets the libraries, the provider and http for home servers', () => { const sh = rd('scripts/install-native.sh'), v = rd('scripts/verify-native-patches.py'); for (const x of ['com.squareup.okhttp3:okhttp:', 'com.hierynomus:smbj:', '.OnlineProvider', 'usesCleartextTraffic']) { assert.ok(sh.includes(x), x); assert.ok(v.includes(x), 'verified: ' + x); } assert.match(sh, /OnlineProvider"[^>]*android:exported="false"/); });
 test('every native call answers: they all go through online(), which resolves or rejects', () => { const m = plug.match(/private void online\(final PluginCall call[\s\S]*?\n  }/)[0]; assert.match(m, /call\.resolve\(o\)/); assert.match(m, /catch \(Throwable t\)[\s\S]*call\.reject\(/); });
 test('browser preview works without a phone', async () => { const d = demoOnline(), r = await d('Connect', { type: 'jellyfin', url: 'x', user: 'u', pass: 'p' }); assert.equal(r.sources.length, 1); await assert.rejects(d('Connect', { type: 'jellyfin', url: 'x', pass: 'wrong' }), /auth:/); });
+test('Windows app: the same calls as the phone, encrypted sign-ins, http only for home servers', () => {
+  const pre = rd('desktop/preload.cjs'), on = rd('desktop/lib/online.cjs'); for (const [, m] of plug.matchAll(/public void (online\w+)\(PluginCall/g)) { assert.ok(pre.includes("'" + m + "'"), 'preload: ' + m); assert.match(on, new RegExp('async ' + m + '\\(')); }
+  assert.match(on, /safeStorage/); assert.ok(!/isDesktop \?[^\n]*data-sub="online"/.test(main)); assert.match(rd('desktop/lib/engine.cjs'), /emit\('onPlayError', seg\.why\)/);
+});
+test('Windows server code: the same rules for addresses as the phone', async () => {
+  const { createRequire } = await import('node:module'), C = createRequire(import.meta.url)('../desktop/lib/onlinecore.cjs');
+  assert.deepEqual(C.addresses('192.168.1.5:8096'), ['http://192.168.1.5:8096', 'https://192.168.1.5:8096']); assert.deepEqual(C.addresses('music.example.com/x/'), ['https://music.example.com/x']); assert.throws(() => C.addresses('ftp://x'), /http/); assert.throws(() => C.addresses(' '), /address/);
+});
+test('the phone log never holds a password: the bridge does not log calls', () => assert.equal(JSON.parse(rd('capacitor.config.json')).android.loggingBehavior, 'none'));
+test('Windows installer is published from the main branch only', () => { for (const f of ['.github/workflows/windows.yml', 'desktop/Windows.yml']) assert.match(rd(f), /head_branch == github\.event\.repository\.default_branch/); });

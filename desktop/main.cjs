@@ -20,7 +20,7 @@ const APP_DIR = [path.join(__dirname, 'app'), path.join(__dirname, '..', 'dist')
 const BUILD = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'build-info.json'), 'utf8')); } catch { return {}; } })();
 const lines = [];
 const log = s => { const l = new Date().toISOString() + ' ' + s; lines.push(l); if (lines.length > 400) lines.shift(); try { fs.appendFileSync(path.join(dataDir(), 'log.txt'), l + '\n'); } catch { } };
-let win = null, tray = null, widget = null, quitting = false, np = { title: '', artist: '', playing: false, has: false }, backend = null, pendingUpd = null;
+let win = null, tray = null, widget = null, quitting = false, np = { title: '', artist: '', playing: false, has: false }, backend = null, online = null, pendingUpd = null;
 const deskFile = () => path.join(dataDir(), 'desktop.json');
 const DESK_DEF = { followOsMotion: false, trayOnClose: false, startWithWindows: false, startHidden: false, updates: true, widget: false, widgetTop: true, widgetBounds: null };
 const desk = () => { try { return { ...DESK_DEF, ...JSON.parse(fs.readFileSync(deskFile(), 'utf8')) }; } catch { return { ...DESK_DEF }; } };
@@ -31,7 +31,7 @@ const icon = n => nativeImage.createFromPath(path.join(__dirname, 'build', n));
 let picked = new Set();
 function allowed(p) {
   const f = path.resolve(p).toLowerCase(), under = d => { const r = path.resolve(d).toLowerCase(); return f === r || f.startsWith(r.endsWith(path.sep) ? r : r + path.sep); };
-  return under(dataDir()) || (backend && backend.__folders().some(under)) || picked.has(f);
+  return under(dataDir()) || (backend && backend.__folders().some(under)) || (online && online.roots().some(under)) || picked.has(f);
 }
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.m4v': 'video/mp4',
@@ -222,27 +222,30 @@ app.whenReady().then(() => {
   app.setAppUserModelId('com.liquid.dark.desktop');
   const emit = (ev, data) => { if (win && !win.isDestroyed()) win.webContents.send('lf-ev', ev, data); };
   const library = require('./lib/library.cjs').create({ dataDir: dataDir(), emit, log });
+  if (process.env.LF_TEST === '1' && process.platform === 'linux') electron.safeStorage.setUsePlainTextEncryption(true);   // the checks on Linux only: no key store there
+  online = require('./lib/online.cjs').create({ dataDir: dataDir(), electron, emit, log, library, getWindow: () => win });   // online library: Jellyfin, Navidrome, WebDAV, shared folders, Google Drive
+  if (process.env.LF_TEST === '1' && process.env.LF_TEST_DRIVE) Object.assign(require('./lib/onlinecore.cjs').G, { api: process.env.LF_TEST_DRIVE, token: process.env.LF_TEST_DRIVE + '/token' });   // tests only: a pretend Google Drive
   const tags = require('./lib/tags.cjs').create({ dataDir: dataDir(), library, log });
   const db = require('./lib/listendb.cjs').open(path.join(dataDir(), 'listening.db'));
   try { db.repairOpen(); } catch (e) { log('history repair: ' + e.message); }
-  backend = require('./lib/backend.cjs').create({ dataDir: dataDir(), electron, library, tags, db, emit, log, logLines: () => lines.slice(), getWindow: () => win, allowFile: f => { if (f === null) picked = new Set(); else picked.add(path.resolve(f).toLowerCase()); } });
+  backend = require('./lib/backend.cjs').create({ dataDir: dataDir(), electron, library, tags, db, emit, log, online, logLines: () => lines.slice(), getWindow: () => win, allowFile: f => { if (f === null) picked = new Set(); else picked.add(path.resolve(f).toLowerCase()); } });
   backend.__folders = () => library.folders();
   if (process.env.LF_TEST_FOLDERS) library.setFolders(process.env.LF_TEST_FOLDERS.split(path.delimiter).filter(Boolean));   // tests only: no folder dialog
   ipcMain.handle('lf', async (e, name, args) => {
     const fn = backend[name]; if (typeof fn !== 'function') return { __err: 'unknown call ' + name };
     try { return { __ok: (await fn(args || {})) ?? null }; } catch (err) { const msg = (err && err.message) || String(err); if (msg !== 'cancelled' && msg !== 'busy') log(name + ' failed: ' + msg); return { __err: msg }; }
   });
-  const pcm = require('./lib/pcm.cjs').create({ log, allowed, durOf: f => library.durOf(f), send: (ch, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); } });
+  const pcm = require('./lib/pcm.cjs').create({ log, allowed, durOf: f => library.durOf(f), online, send: (ch, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); } });
   const safe = fn => async (e, a) => { try { return await fn(a || {}); } catch (err) { return { __err: (err && err.message) || String(err) }; } };
   ipcMain.handle('pcm-open', safe(a => pcm.open(a)));
   ipcMain.handle('pcm-edges', safe(a => pcm.edges(a)));
   ipcMain.handle('pcm-vocal', safe(a => pcm.vocal(a)));
   ipcMain.handle('pcm-dur', safe(a => pcm.duration(a)));
   const cast = require('./lib/cast.cjs').create({ log, dataDir: dataDir(), allowed, ffmpeg: pcm.ffmpeg, onStatus: s => { if (win && !win.isDestroyed()) win.webContents.send('cast-status', s); } });
-  const { fileOf } = require('./lib/paths.cjs');
+  const { fileOf } = require('./lib/paths.cjs'), { isOnline } = require('./lib/online.cjs');
   ipcMain.handle('cast-scan', safe(async () => ({ devices: await cast.scan() })));
   ipcMain.handle('cast-connect', safe(a => cast.connect(a.id)));
-  ipcMain.handle('cast-load', safe(a => cast.load({ ...a, file: fileOf(a.uri) || a.uri, cover: a.cover ? (fileOf(a.cover) || a.cover) : '' })));
+  ipcMain.handle('cast-load', safe(async a => cast.load({ ...a, file: isOnline(a.uri) ? await online.wholeFile(a.uri) : fileOf(a.uri) || a.uri, cover: a.cover ? (fileOf(a.cover) || a.cover) : '' })));
   ipcMain.handle('cast-play', safe(() => cast.play()));
   ipcMain.handle('cast-pause', safe(() => cast.pause()));
   ipcMain.handle('cast-seek', safe(a => cast.seek(a.sec)));

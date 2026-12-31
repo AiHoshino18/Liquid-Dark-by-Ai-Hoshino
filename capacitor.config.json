@@ -3,5 +3,5 @@
   "appName": "Liquid Dark",
   "webDir": "dist",
   "backgroundColor": "#000000",
-  "android": { "allowMixedContent": false }
+  "android": { "allowMixedContent": false, "loggingBehavior": "none" }
 }

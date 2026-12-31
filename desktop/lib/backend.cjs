@@ -5,8 +5,10 @@
  * the way a phone that already allows them would, or say "not on Windows" where the app shows an error. */
 const fs = require('node:fs'), fsp = require('node:fs/promises'), path = require('node:path'), os = require('node:os'), crypto = require('node:crypto');
 const { fileOf } = require('./paths.cjs');
+const { isOnline } = require('./online.cjs');
 
-function create({ dataDir, electron, library, tags, db, emit, log, logLines, getWindow, allowFile }) {
+function create({ dataDir, electron, library, tags, db, emit, log, logLines, getWindow, allowFile, online }) {
+  const net = u => !!online && isOnline(u), withNet = r => (online ? { ...r, tracks: [...r.tracks, ...online.tracks()] } : r);   // online library: the servers' songs come with the PC's own
   const { dialog, shell, clipboard, nativeImage } = electron;
   const P = (...a) => path.join(dataDir, ...a);
   for (const d of ['json', 'lfpics', 'canvas', 'stage', 'vocal', 'shared']) fs.mkdirSync(P(d), { recursive: true });
@@ -28,8 +30,8 @@ function create({ dataDir, electron, library, tags, db, emit, log, logLines, get
       if (r.canceled || !r.filePaths.length) throw cancelled();
       library.setFolders(r.filePaths); return { uri: r.filePaths[0], folders: r.filePaths };
     },
-    async getLibrary() { return library.getLibrary(); },
-    async scan(o = {}) { return library.scan(o); },
+    async getLibrary() { return withNet(library.getLibrary()); },
+    async scan(o = {}) { return withNet(await library.scan(o)); },
     async allFilesStatus() { return { granted: true }; }, async requestAllFiles() { return { granted: true }; },
     async allowWrite() { return {}; },
     async setAutoLibrary() { return {}; },
@@ -131,7 +133,7 @@ function create({ dataDir, electron, library, tags, db, emit, log, logLines, get
       return { shared: true };
     },
     /* ---------- tags, lyrics, Song Info, .lrc files ---------- */
-    readTags: o => tags.readTags(o), writeTags: o => tags.writeTags(o), getLyrics: o => tags.getLyrics(o), getSongInfo: o => tags.getSongInfo(o),
+    readTags: o => tags.readTags(o), writeTags: o => tags.writeTags(o), getLyrics: o => (net(o.uri) ? online.song.getLyrics(o) : tags.getLyrics(o)), getSongInfo: async o => (net(o.uri) ? tags.infoOf(await online.tagsOf(o.uri), { size: 0 }) : tags.getSongInfo(o)),
     async lrcFiles(o) { return tags.lrcFiles(o); }, async writeLrc(o) { return tags.writeLrc(o); }, async deleteLrc(o) { return tags.deleteLrc(o); },
     async pickLrc({ uri = '' } = {}) {
       const f = fileOf(uri), r = await dialog.showOpenDialog(win(), { title: 'Choose the .lrc file for this song', defaultPath: f ? path.dirname(f) : undefined, properties: ['openFile'], filters: [{ name: 'Lyrics (.lrc)', extensions: ['lrc', 'txt'] }, { name: 'All files', extensions: ['*'] }] });
@@ -163,7 +165,7 @@ function create({ dataDir, electron, library, tags, db, emit, log, logLines, get
     async outputPicker() { await shell.openExternal('ms-settings:sound'); return {}; },
     async castPicker() { throw new Error('Casting is not available on Windows yet'); }, async castStop() { return {}; },
     /* ---------- used by the player (engine.cjs) ---------- */
-    async gainText({ uri }) { return tags.gainText(uri); },
+    async gainText({ uri }) { return net(uri) ? online.song.gainText({ uri }) : tags.gainText(uri); },
     async listen(o) {
       if (o.op === 'insert') return db.insertSegment(o) || db.insertSegment(o);
       if (o.op === 'update') { const ok = db.updateSegment(o); return ok; }
@@ -190,6 +192,7 @@ function create({ dataDir, electron, library, tags, db, emit, log, logLines, get
     if (r.canceled || !r.filePaths.length) throw cancelled();
     return r.filePaths[0];
   }
+  if (online) Object.assign(m, online.calls);
   return m;
 }
 module.exports = { create };

@@ -19,7 +19,7 @@ function world({ withMarks = false } = {}) {
   let ab = { id: 's1', a: withMarks ? 50 : null, b: withMarks ? 150 : null };
   let captured;
   const document = { addEventListener: (n, f) => { if (n === 'pointerdown') captured = f; } };
-  const deps = { document, Native, scr, ab, $: () => sc, paintScrub: () => {}, scrubKick: () => {}, scrubPos: () => 0, abSave: () => log.push('abSave'), renderNP: () => {}, progress: () => {},
+  const deps = { performance: { now: () => 10 }, document, Native, scr, ab, $: () => sc, paintScrub: () => {}, scrubKick: () => {}, scrubPos: () => 0, abSave: () => log.push('abSave'), renderNP: () => {}, progress: () => {},
     addEventListener: (n, f) => { (listeners[n] = listeners[n] || new Set()).add(f); }, removeEventListener: (n, f) => { listeners[n] && listeners[n].delete(f); } };
   new Function(...Object.keys(deps), handlerSrc)(...Object.values(deps));
   const fire = (n, ev) => [...(listeners[n] || [])].forEach(f => f(ev));

@@ -14,7 +14,7 @@ export const KINDS = {
 };
 /** Which form a connected server uses. */
 export const formOf = s => (s.type === 'gdrive' ? (s.user ? 'gdrive' : 'gdrivelink') : s.type);
-export const kindName = t => (t === 'files' ? 'Copied to this phone' : t === 'gdrive' ? 'Google Drive' : (KINDS[t] || { name: t }).name);
+export const kindName = t => (t === 'files' ? 'Copied into the app' : t === 'gdrive' ? 'Google Drive' : (KINDS[t] || { name: t }).name);
 
 /** "auth: The server refused" -> { code, text } */
 export const splitErr = e => { const m = String((e && e.message) || e || '').replace(/^Error:\s*/, ''), x = m.match(/^(auth|unreachable|cert|notfound|server|input|proxy|busy|tokenauth):\s*([\s\S]*)$/); return x ? { code: x[1], text: x[2] } : { code: '', text: m }; };
@@ -23,7 +23,7 @@ export function errText(code, text, name = 'The server') {
   const t = String(text || '').trim();
   switch (code) {
     case 'auth': return 'Wrong user name or password, or this account may not open it.';
-    case 'unreachable': return `${name} can not be reached. Is it switched on, and is the phone on the right Wi-Fi or VPN?`;
+    case 'unreachable': return `${name} can not be reached. Is it switched on, and are you on the right Wi-Fi or VPN?`;
     case 'cert': return `${name} now shows a different security certificate. Sign in again to check it.`;
     case 'notfound': return t || 'That is not on the server.';
     case 'proxy': return 'The proxy did not work. Check Online library > Proxy.';
@@ -50,14 +50,14 @@ export function statusText(s, prog, now = Date.now()) {
 }
 export function doneText(r, name) {
   const a = []; if (r.added) a.push(n(r.added, 'new song')); if (r.removed) a.push(`${n(r.removed, 'song')} gone`); if (!a.length) a.push(r.count ? 'no new songs' : 'no songs found');
-  if (r.skipped) a.push(`${n(r.skipped, 'song')} in a format this phone can not play`); if (r.failed) a.push(`${n(r.failed, 'song')} could not be read`);
+  if (r.skipped) a.push(`${n(r.skipped, 'song')} in a format the app can not play`); if (r.failed) a.push(`${n(r.failed, 'song')} could not be read`);
   return `${name}: ${a.join(', ')}`;
 }
 /** Which servers the quiet check reads: on, not busy, not refused, last read over `every` ago. */
 export const dueForCheck = (list, now, tried = {}, every = 30 * 60000) => (list || []).filter(s => s.type !== 'files' && s.on && !s.syncing && !/^(auth|cert):/.test(s.error || '') && now - (s.at || 0) > every && now - (tried[s.id] || 0) > 10 * 60000).map(s => s.id);
 export const proxyText = p => (p && p.on ? `${p.type === 'socks5' ? 'SOCKS5' : 'HTTP'} · ${p.host}:${p.port}` : 'Off - using a direct connection');
 
-export function makeOnline({ Native, $, sheetHtml, closeSheet, toast, I, redraw, isOpen, reload, autoOn, log }) {
+export function makeOnline({ Native, pc = false, $, sheetHtml, closeSheet, toast, I, redraw, isOpen, reload, autoOn, log }) {
   let st = null, form = null, asked = false; const prog = {}, tried = {};
   const src = id => ((st && st.sources) || []).find(s => s.id === id);
   const take = r => { if (r && r.sources) st = r; return r; };
@@ -71,11 +71,11 @@ export function makeOnline({ Native, $, sheetHtml, closeSheet, toast, I, redraw,
     const l = (st && st.sources) || [], ok = !st || st.supported !== false;
     const row = s => { const e = splitErr(s.error); return btn('onl-open', esc(s.name), `<span id="onl-${esc(s.id)}">${esc(statusText(s, prog[s.id]))}</span>${s.on && s.error && !prog[s.id] ? `<span class="onlbad">${esc(errText(e.code, e.text, s.name))}</span>` : ''}`, `data-id="${esc(s.id)}"`); };
     return `<div class="top"><button class="gbtn" data-act="back">${I.back}</button><b style="font-size:1.25rem">Online library</b><span style="width:44px"></span></div>
-    ${l.length ? `<div class="sethead">Connected</div><div class="setcard">${l.map(row).join('')}</div>` : '<div class="setrow"><div class="tx"><span>Songs on your own server or cloud show up in your library next to the ones on this phone: albums, artists, search, playlists, lyrics and widgets all work the same.</span></div></div>'}
+    ${l.length ? `<div class="sethead">Connected</div><div class="setcard">${l.map(row).join('')}</div>` : '<div class="setrow"><div class="tx"><span>Songs on your own server or cloud show up in your library next to the ones on this ' + (pc ? 'PC' : 'phone') + ': albums, artists, search, playlists, lyrics and widgets all work the same.</span></div></div>'}
     ${ok ? `<div class="sethead">Connect a server</div><div class="setcard">${adds(false)}</div>` : '<div class="setrow"><div class="tx"><span>Servers need Android 8 or newer. Adding songs from Google Drive works on this phone.</span></div></div>'}
-    <div class="sethead">Google Drive and other apps</div><div class="setcard">${ok ? adds(true) : ''}${btn('onl-files', 'Pick songs', 'No set-up. Pick songs from Google Drive, OneDrive, Dropbox or any app in Android\'s file picker, one by one or many at once. They are copied to this phone, so they also play without internet.')}</div>
+    <div class="sethead">Google Drive and other apps</div><div class="setcard">${ok ? adds(true) : ''}${btn('onl-files', 'Pick songs', pc ? 'Pick songs from the Google Drive, OneDrive or Dropbox folder on this PC, or any other place. They are copied into the app. Tip: a whole Drive folder that Google Drive for desktop keeps on this PC can simply be a music folder.' : 'No set-up. Pick songs from Google Drive, OneDrive, Dropbox or any app in Android\'s file picker, one by one or many at once. They are copied to this phone, so they also play without internet.')}</div>
     ${ok ? `<div class="sethead">Network</div><div class="setcard">${btn('onl-proxy', 'Proxy', esc(proxyText(st && st.proxy)))}</div>` : ''}
-    <div class="setrow"><div class="tx"><span>Songs on a server are played from there, so they need a connection. Passwords are stored encrypted on this phone and are never part of an export. Tags, covers and lyrics of these songs can not be changed from here.</span></div></div>`;
+    <div class="setrow"><div class="tx"><span>Songs on a server are played from there, so they need a connection. Passwords are stored encrypted on this ${pc ? 'PC' : 'phone'} and are never part of an export. Tags, covers and lyrics of these songs can not be changed from here.</span></div></div>`;
   }
 
   /* ---------- sheets ---------- */
@@ -99,7 +99,7 @@ export function makeOnline({ Native, $, sheetHtml, closeSheet, toast, I, redraw,
       const r = take(await Native.online(k.google ? 'Google' : 'Connect', { ...form })); if (form === mine && ($('#onlmsg') || pin !== undefined)) closeSheet(); if (form === mine) form = null; draw(); sync(r.id, true);
     } catch (e) {
       const x = splitErr(e); if (form !== mine) return;
-      if (x.code === 'cert') $('#sheet').innerHTML = sheetHtml(`<b>Trust this server?</b><p>The phone can not check who made this server's security certificate. That is normal for a server at home that made its own. On the internet it can mean someone is in between.</p><p class="onlfp">${esc((x.text.match(/.{1,4}/g) || []).join(' '))}</p><div class="actions"><button data-act="sheet-close">Cancel</button><button data-act="onl-trust" data-pin="${esc(x.text)}">Trust it</button></div>`);
+      if (x.code === 'cert') $('#sheet').innerHTML = sheetHtml(`<b>Trust this server?</b><p>It is not possible to check who made this server's security certificate. That is normal for a server at home that made its own. On the internet it can mean someone is in between.</p><p class="onlfp">${esc((x.text.match(/.{1,4}/g) || []).join(' '))}</p><div class="actions"><button data-act="sheet-close">Cancel</button><button data-act="onl-trust" data-pin="${esc(x.text)}">Trust it</button></div>`);
       else { if (!$('#onlmsg')) connectSheet(form.kind, form.id ? src(form.id) : null, form); msg(x.code === 'unreachable' ? errText(x.code, x.text) + ' ' + x.text + '.' : errText(x.code, x.text), true); }
     } finally { if (going === mine) going = null; }
   }
@@ -107,7 +107,7 @@ export function makeOnline({ Native, $, sheetHtml, closeSheet, toast, I, redraw,
     const it = (act, label, d = '') => `<button class="row" data-act="${act}" data-id="${esc(s.id)}" ${d}><span class="lbl" style="font-size:1.0625rem">${label}</span></button>`, e = splitErr(s.error), f = s.type === 'files';
     const note = [f ? 'Songs you picked. They are copies inside the app.' : `${s.type === 'gdrive' ? (s.user ? 'Signed in with Google' : 'Shared folder link') + (s.url ? ' · ' + esc(s.url) : '') : esc(s.url) + (s.user ? ' · ' + esc(s.user) : '')}`];
     if (s.error) note.push(`<span class="onlbad">${esc(errText(e.code, e.text, s.name))}</span>`);
-    if (s.skipped) note.push(`${n(s.skipped, 'song is', 'songs are')} in a format this phone can not play (WMA, APE and similar) and left out.`);
+    if (s.skipped) note.push(`${n(s.skipped, 'song is', 'songs are')} in a format the app can not play (WMA, APE and similar) and left out.`);
     if (s.failed) note.push(`${n(s.failed, 'song')} could not be read; the next check tries again.`);
     if (s.plainHttp) note.push('This address starts with http, so your password and music travel unprotected over the internet. Use an https address if the server has one.');
     $('#sheet').innerHTML = sheetHtml(`<b>${esc(s.name)}</b>${note.map(x => `<p>${x}</p>`).join('')}
@@ -119,7 +119,7 @@ export function makeOnline({ Native, $, sheetHtml, closeSheet, toast, I, redraw,
       <div class="setrow onlsw"><div class="tx"><b>Use a proxy</b></div><button class="toggle ${p.on ? 'on' : ''}" id="onl-pon" data-act="onl-pon" aria-label="Use a proxy"></button></div>
       <div class="hsseg gearseg" id="onl-pty">${[['http', 'HTTP'], ['socks5', 'SOCKS5']].map(([v, l]) => `<button class="chip ${ty === v ? 'sel' : ''}" data-act="onl-pty" data-v="${v}">${l}</button>`).join('')}</div>
       ${field('onl-ph', 'Host', p.host || '', { hint: 'Like 10.0.0.2' })}${field('onl-pp', 'Port', p.port || '', { mode: 'numeric', hint: 'Like 8080' })}${field('onl-pu', 'User name (optional)', p.user || '')}${field('onl-pw', 'Password (optional)', '', { type: 'password', hint: p.hasPass ? 'Saved. Type to change it' : '' })}
-      <p id="onlmsg" role="status" aria-live="polite">The password is stored encrypted on this phone.</p>
+      <p id="onlmsg" role="status" aria-live="polite">The password is stored encrypted on this ${pc ? 'PC' : 'phone'}.</p>
       <div class="actions"><button data-act="onl-ptest">Test</button><button data-act="onl-preset">Reset</button><button data-act="onl-psave">Save</button></div>`);
   }
   const proxyVals = () => { const w = val('onl-pw'), u = val('onl-pu').trim(), o = { on: $('#onl-pon').classList.contains('on'), type: ($('#onl-pty .sel') || { dataset: {} }).dataset.v || 'http', host: val('onl-ph').trim(), port: Math.floor(+val('onl-pp')) || 0, user: u }; if (w) o.pass = w; else if (!u) o.pass = ''; return o; };
@@ -164,7 +164,7 @@ export function makeOnline({ Native, $, sheetHtml, closeSheet, toast, I, redraw,
       case 'onl-edit': if (s) connectSheet(formOf(s), s); break;
       case 'onl-sync': closeSheet(); sync(d.id, true); break;
       case 'onl-toggle': if (s) change('Change', { id: s.id, on: !s.on }); break;
-      case 'onl-rm': if (s) $('#sheet').innerHTML = sheetHtml(`<b>Remove ${esc(s.name)}?</b><p>${s.type === 'files' ? 'The copies on this phone are deleted. The songs in Google Drive or the other app stay.' : 'Its songs leave this library. Nothing on the server is deleted. Favorites and playlists come back when you connect it again.'}</p><div class="actions"><button data-act="sheet-close">Cancel</button><button data-act="onl-rm-ok" data-id="${esc(s.id)}">Remove</button></div>`); break;
+      case 'onl-rm': if (s) $('#sheet').innerHTML = sheetHtml(`<b>Remove ${esc(s.name)}?</b><p>${s.type === 'files' ? 'The copies in the app are deleted. The songs in Google Drive or the other app stay.' : 'Its songs leave this library. Nothing on the server is deleted. Favorites and playlists come back when you connect it again.'}</p><div class="actions"><button data-act="sheet-close">Cancel</button><button data-act="onl-rm-ok" data-id="${esc(s.id)}">Remove</button></div>`); break;
       case 'onl-rm-ok': change('Remove', { id: d.id }, 'Removed'); break;
       case 'onl-rmsong': change('RemoveSong', { uri: d.uri }, 'Song removed'); break;
       case 'onl-files': addFiles(); break;

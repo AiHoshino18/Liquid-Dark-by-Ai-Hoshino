@@ -12,6 +12,7 @@ const { spawn, execFile } = require('node:child_process');
 const path = require('node:path');
 const { Worker } = require('node:worker_threads');
 const { fileOf } = require('./paths.cjs');
+const { isOnline } = require('./online.cjs');
 
 function ffmpegPath() {
   if (process.env.LF_FFMPEG) return process.env.LF_FFMPEG;   // tests / development
@@ -37,18 +38,21 @@ function ffArgs({ file, start = 0, len = 0, speed = 1, pitch = 1, rate = 48000, 
   return a;
 }
 
-function create({ log = () => {}, allowed = () => true, send, durOf = () => 0 }) {
+function create({ log = () => {}, allowed = () => true, send, durOf = () => 0, online = null }) {   // online: lib/online.cjs (songs on a server)
   const FF = ffmpegPath();
   let capsP = null;
   const caps = () => capsP || (capsP = new Promise(res => execFile(FF, ['-hide_banner', '-filters'], { maxBuffer: 4 << 20, windowsHide: true }, (e, out) => res({ rubberband: !e && process.env.LF_NO_RUBBERBAND !== '1' && /\brubberband\b/.test(String(out)), ok: !e }))));
   const streams = new Map();   // id -> { proc, rest, paused }
+  const isNet = uri => !!online && isOnline(uri), srcOf = async uri => (isNet(uri) ? online.playable(uri) : resolveFile(uri)), lenOf = (uri, file) => (isNet(uri) ? online.durOf(uri) : durOf(file));
+  const env = { ...process.env, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' };   // ffmpeg reads a server's song from this PC, never through a proxy
   const resolveFile = uri => { const f = fileOf(uri) || uri; if (!f || !path.isAbsolute(f)) throw new Error('not a file'); if (!allowed(f)) throw new Error('not allowed'); return f; };
 
   async function open({ id, uri, start = 0, len = 0, speed = 1, pitch = 1, rate = 48000 }) {
     close({ id });
-    let file; try { file = resolveFile(uri); } catch (e) { send('pcm-end', id, false, e.message); return { ok: false }; }
-    const c = await caps();
-    const proc = spawn(FF, ffArgs({ file, start, len, speed, pitch, rate, caps: c }), { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let file; const st0 = { closed: false, proc: { kill() { }, stdout: { resume() { }, pause() { } } } }; streams.set(id, st0);
+    try { file = await srcOf(uri); } catch (e) { if (streams.get(id) === st0) streams.delete(id); if (st0.closed) return { ok: false }; const w = isNet(uri) && online.why(uri); send('pcm-end', id, false, e.message, w || null); return { ok: false }; }
+    const c = await caps(); if (st0.closed || streams.get(id) !== st0) return { ok: false };   // closed while the server was asked
+    const proc = spawn(FF, ffArgs({ file, start, len, speed, pitch, rate, caps: c }), { windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe'] });
     const st = { proc, rest: null, err: '', got: 0, closed: false }; streams.set(id, st);
     proc.stdout.on('data', b => {
       if (st.closed) return;
@@ -58,8 +62,8 @@ function create({ log = () => {}, allowed = () => true, send, durOf = () => 0 })
     });
     proc.stderr.on('data', b => { st.err = (st.err + b).slice(-600); });
     proc.on('error', e => { st.err += ' ' + e.message; });
-    proc.on('close', code => { if (streams.get(id) === st) streams.delete(id); if (st.closed) return; const ok = st.got > 0 || code === 0; if (!ok) log('decoder: ' + path.basename(file) + ': ' + (st.err.trim() || 'exit ' + code)); send('pcm-end', id, ok, ok ? '' : (st.err.trim() || 'could not decode')); });
-    return { ok: true, rubberband: c.rubberband, durMs: durOf(file) };
+    proc.on('close', code => { if (streams.get(id) === st) streams.delete(id); if (st.closed) return; const ok = st.got > 0 || code === 0; if (!ok) log('decoder: ' + path.basename(file) + ': ' + (st.err.trim() || 'exit ' + code)); const w = !ok && isNet(uri) ? online.why(uri) : null; send('pcm-end', id, ok, ok ? '' : w ? w.message : (st.err.trim() || 'could not decode'), w); });
+    return { ok: true, rubberband: c.rubberband, durMs: lenOf(uri, file) };
   }
   function flow({ id, go }) { const st = streams.get(id); if (!st) return; try { if (go) st.proc.stdout.resume(); else st.proc.stdout.pause(); } catch { } }
   function close({ id }) { const st = streams.get(id); if (!st) return; st.closed = true; streams.delete(id); try { st.proc.kill(); } catch { } }
@@ -76,9 +80,9 @@ function create({ log = () => {}, allowed = () => true, send, durOf = () => 0 })
     }
     return new Promise((res, rej) => { const n = ++seq; waiting.set(n, { res, rej }); worker.postMessage({ n, kind, args }); });
   }
-  const edges = async ({ uri, durMs }) => { const file = resolveFile(uri); return work('edges', { file, durMs: +durMs || durOf(file) }); };
-  const duration = ({ uri }) => { try { return { durMs: durOf(resolveFile(uri)) }; } catch { return { durMs: 0 }; } };
-  const vocal = async ({ uri }) => work('vocal', { file: resolveFile(uri) });
+  const edges = async ({ uri, durMs }) => { const file = await srcOf(uri); return work('edges', { file, durMs: +durMs || lenOf(uri, file) }); };
+  const duration = ({ uri }) => { try { return { durMs: isNet(uri) ? online.durOf(uri) : durOf(resolveFile(uri)) }; } catch { return { durMs: 0 }; } };
+  const vocal = async ({ uri }) => work('vocal', { file: await srcOf(uri) });
   return { open, flow, close, closeAll, caps, edges, vocal, duration, ffmpeg: FF };
 }
 module.exports = { create, filterChain, atempoChain, ffArgs, ffmpegPath };

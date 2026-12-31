@@ -90,27 +90,35 @@ function create({ dataDir, emit, log = () => {} }) {
   }
   const readText = require('./lrctext.cjs').readLrcText;   // v405e: the phone's encoding detection
 
-  async function readTrack(file, root, dirFiles) {
-    const { parseFile } = await meta();
-    const ext = path.extname(file).toLowerCase();
-    const r = await parseFile(file, { duration: true, skipPostHeaders: true });
+  /** What music-metadata read -> { t: the song record, pic: its embedded picture or null }; null = a format the player can not play. Also used by the online library (lib/online.cjs). */
+  function recordOf(r, { uri, name, size = 0 }) {
+    const ext = path.extname(name).toLowerCase();
     const f = r.format || {}, c = r.common || {};
-    const fmt = fmtOf(f, ext); if (!PLAYS.has(fmt)) { log('skip (Windows can not play ' + fmt + '): ' + file); return null; }
+    const fmt = fmtOf(f, ext); if (!PLAYS.has(fmt)) { log('skip (Windows can not play ' + fmt + '): ' + name); return null; }
     const tagAA = c.albumartist && String(c.albumartist).trim();
-    const dir = path.dirname(file), title = c.title && String(c.title).trim() ? String(c.title) : stripExt(path.basename(file));
+    const title = c.title && String(c.title).trim() ? String(c.title) : stripExt(name);
     const artist = c.artist && String(c.artist).trim() ? String(c.artist) : 'Unknown Artist';
     const t = {
-      uri: uriOf(root, file), title, artist, albumArtist: tagAA || (c.compilation ? 'Various Artists' : ''), aaTag: !!tagAA,
+      uri, title, artist, albumArtist: tagAA || (c.compilation ? 'Various Artists' : ''), aaTag: !!tagAA,
       album: c.album && String(c.album).trim() ? String(c.album) : 'Unknown Album', genre: join(c.genre), label: join(c.label), composer: join(c.composer),
       year: c.year || num(c.date || c.originaldate), track: (c.track && c.track.no) || 0, disc: (c.disk && c.disk.no) || 0,
       dur: Math.round(f.duration || 0), durMs: Math.round((f.duration || 0) * 1000),   // v405b: durMs = the exact length, for the player (skip silence ends the song where its sound ends)
       bits: fmt === 'FLAC' || fmt === 'WAV' ? f.bitsPerSample || 0 : 0, khz: f.sampleRate ? Math.round(f.sampleRate / 100) / 10 : 0, fmt,
       kbps: f.bitrate ? Math.round(f.bitrate / 1000) : 0,
     };
-    if (!t.kbps && t.dur > 0) { try { t.kbps = Math.round(fs.statSync(file).size * 8 / t.dur / 1000); } catch { } }
+    if (!t.kbps && t.dur > 0) t.kbps = Math.round(size * 8 / t.dur / 1000);
     const emb = lyricsText(c, r.native); t.lyricEmb = plainLyrics(emb); t.lyric = t.lyricEmb;
     const pics = c.picture || [], pic = pics.find(p => /front/i.test(p.type || '')) || pics[0];
-    if (pic && pic.data && pic.data.length) { t.cover = await saveCover(Buffer.from(pic.data), pic.format || ''); t.coverSrc = 'file'; }
+    return { t, pic: pic && pic.data && pic.data.length ? Buffer.from(pic.data) : null, picFmt: pic && pic.format || '' };
+  }
+
+  async function readTrack(file, root, dirFiles) {
+    const { parseFile } = await meta();
+    const r = await parseFile(file, { duration: true, skipPostHeaders: true });
+    let size = 0; try { size = fs.statSync(file).size; } catch { }
+    const o = recordOf(r, { uri: uriOf(root, file), name: path.basename(file), size }); if (!o) return null;
+    const { t } = o, dir = path.dirname(file), { title, artist } = t;
+    if (o.pic) { t.cover = await saveCover(o.pic, o.picFmt); t.coverSrc = 'file'; }
     else { const fc = folderCover(dirFiles, dir); if (fc) { t.cover = fc; t.coverSrc = 'folder'; } }
     const lr = lrcFor(dirFiles, dir, file, title, artist);
     if (lr) { t.lrc = lr; t.lyric = joinLy(t.lyricEmb, plainLyrics(readText(lr))); t.lyricLrc = lr; }
@@ -205,6 +213,6 @@ function create({ dataDir, emit, log = () => {} }) {
     try { const m = fs.statSync(cacheFile).mtimeMs; if (!durMap || m !== durAt) { durAt = m; durMap = new Map(); const c = loadCache(); for (const [k, v] of Object.entries(c.files)) if (v && v.t) durMap.set(path.normalize(k).toLowerCase(), v.t.durMs || (v.t.dur || 0) * 1000); } } catch { return 0; }
     return durMap.get(path.normalize(file).toLowerCase()) || 0;
   }
-  return { scan, getLibrary, folders, durOf, setFolders, refresh, readTrack, lyricsText, plainLyrics, isScanning: () => scanning, fileOf };
+  return { scan, getLibrary, folders, durOf, setFolders, refresh, readTrack, recordOf, lyricsText, plainLyrics, isScanning: () => scanning, fileOf };
 }
 module.exports = { create, lyricsText, lyricsFromNative, plainLyrics, fmtOf, AUDIO };

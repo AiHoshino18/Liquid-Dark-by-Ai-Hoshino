@@ -2,13 +2,13 @@
 name: Online library test
 on:
   push:
-    paths: ['native-android/Online*.java', 'src/online.js', 'tests/online/**', '.github/workflows/online-library-test.yml']
+    paths: ['native-android/Online*.java', 'desktop/lib/online*.cjs', 'src/online.js', 'tests/online/**', '.github/workflows/online-library-test.yml']
 permissions: { contents: read }
 jobs:
   phone:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { api: [29, 34] } }
+    strategy: { fail-fast: false, matrix: { api: [34, 35] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +27,7 @@ jobs:
           javac -nowarn -cp "/tmp/lib/*" -d /tmp/out native-android/OnlineCore.java tests/online/*.java
           java -cp "/tmp/out:/tmp/lib/*" com.liquid.flacplayer.OnlineProbe music | tail -8
           java -cp "/tmp/out:/tmp/lib/*" com.liquid.flacplayer.DriveProbe music | tail -8
+          node tests/online/desktop-probe.cjs music 3128 | tail -8
       - name: Build
         env: { LF_VERSION_CODE: '1' }
         run: |
@@ -45,3 +46,32 @@ jobs:
           script: adb install -g android/app/build/outputs/apk/debug/app-debug.apk && node tests/online/phone.mjs
       - if: always()
         run: grep -c used proxy.log || true
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    env: { PYTHONUTF8: '1' }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The app
+        run: |
+          npm ci && npm run build
+          cd desktop && npm ci && node node_modules/electron/install.js
+      - name: Songs and a pretend Google Drive
+        run: |
+          cp "$(cd desktop && node -p "require('ffmpeg-static')")" "$RUNNER_TEMP/ffmpeg.exe"; export PATH="$RUNNER_TEMP:$PATH"
+          python tests/online/make_music.py
+      - name: A real shared folder with its own user (a test account that lives as long as this machine)
+        shell: pwsh
+        run: |
+          New-LocalUser -Name lfuser -Password (ConvertTo-SecureString 'Lf-test-pw-1!' -AsPlainText -Force) | Out-Null
+          icacls "$PWD\music" /grant "lfuser:(OI)(CI)RX" /T /Q
+          New-SmbShare -Name LFMusic -Path "$PWD\music" -ReadAccess lfuser | Out-Null
+      - name: The Windows app itself
+        env: { SHARE: 'localhost/LFMusic', SHARE_USER: lfuser, SHARE_PASS: 'Lf-test-pw-1!' }
+        run: |
+          python tests/online/fake_drive.py music > drive.log 2>&1 &
+          sleep 2; node tests/online/desktop.cjs music

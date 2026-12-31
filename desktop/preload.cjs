@@ -39,7 +39,8 @@ const BACKEND = ['pickFolder', 'getLibrary', 'scan', 'getPlaylists', 'savePlayli
   'openAccessibilitySettings', 'openBackgroundSettings', 'canInstallUpdates', 'openInstallSettings', 'installDownloadedUpdate', 'pickMedia', 'getCanvas', 'saveCanvas', 'getSongInfo', 'exportMedia',
   'importMedia', 'putPic', 'picPath', 'delPic', 'listPics', 'readJson', 'writeJson', 'openEqualizer', 'getDeviceInfo', 'getBluetooth', 'requestBluetooth', 'openBluetooth', 'setAutoLibrary', 'allowWrite',
   'writeTags', 'readTags', 'writeLrc', 'deleteLrc', 'lrcFiles', 'pickLrc', 'outputPicker', 'castPicker', 'castStop', 'getNativeLog', 'insets', 'notificationStatus', 'requestNotifications',
-  'openNotificationSettings', 'notificationTest'];
+  'openNotificationSettings', 'notificationTest',
+  'onlineState', 'onlineConnect', 'onlineGoogle', 'onlineSync', 'onlineChange', 'onlineRemove', 'onlineRemoveSong', 'onlineProxy', 'onlineProxyTest', 'onlineAddFiles'];   // online library (lib/online.cjs)
 const plugin = {};
 PLAYER.forEach(n => { plugin[n] = args => Promise.resolve().then(() => eng()[n](args || {})); });
 BACKEND.forEach(n => { plugin[n] = args => call(n, args || {}); });

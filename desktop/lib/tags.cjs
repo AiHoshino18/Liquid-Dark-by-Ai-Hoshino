@@ -105,20 +105,24 @@ function create({ dataDir, library, log = () => {} }) {
 
   /** Song Info: every tag the file has (UPPER-case names like on Android), the audio details, the pictures and the matched .lrc. */
   async function getSongInfo({ uri, lrc = '' }) {
-    const f = need(uri), { parseFile } = await meta(), r = await parseFile(f, { duration: true }), fm = r.format || {}, tags = {};
+    const f = need(uri), { parseFile } = await meta(); let size = 0; try { size = fs.statSync(f).size; } catch { }
+    const o = infoOf(await parseFile(f, { duration: true }), { size }), lp = lrc && (fileOf(lrc) || lrc);
+    if (lp && fs.existsSync(lp)) { const st = fs.statSync(lp), r = readLrc(lp); o.lrc = { path: lp, name: path.basename(lp), size: st.size, encoding: r.encoding, text: r.text.slice(0, 200000) }; }
+    return o;
+  }
+  /** the same for tags read already (online library) */
+  function infoOf(r, { size = 0 }) {
+    const fm = r.format || {}, tags = {};
     for (const list of Object.values(r.native || {})) for (const tg of list || []) {
       if (!tg || tg.id == null) continue; const id = String(tg.id).replace(/^TXXX:/, '').toUpperCase(), v = tg.value;
       if (v && typeof v === 'object' && (v.data || v.format)) continue;   // pictures are listed below
       const s = typeof v === 'string' || typeof v === 'number' ? String(v) : v && typeof v.text === 'string' ? v.text : Array.isArray(v) ? v.join('/') : v && v.no != null ? `${v.no}${v.of ? '/' + v.of : ''}` : '';
       if (!s) continue; tags[id] = tags[id] ? tags[id] + '; ' + s : s;
     }
-    let size = 0; try { size = fs.statSync(f).size; } catch { }
     const tech = { bits: fm.bitsPerSample || 0, rate: fm.sampleRate || 0, channels: fm.numberOfChannels || 0, samples: fm.numberOfSamples || Math.round((fm.duration || 0) * (fm.sampleRate || 0)), dur: fm.duration || 0,
       kbps: fm.bitrate ? Math.round(fm.bitrate / 1000) : 0, size, codec: fm.codec || '', container: fm.container || '', lossless: !!fm.lossless, minBlock: 0, maxBlock: 0, md5: '' };
     const pics = ((r.common && r.common.picture) || []).map(p => ({ type: p.type || 'Other', mime: p.format || '', size: p.data ? p.data.length : 0, desc: p.description || '' }));
-    let lrcInfo = null; const lp = lrc && (fileOf(lrc) || lrc);
-    if (lp && fs.existsSync(lp)) { const st = fs.statSync(lp), r = readLrc(lp); lrcInfo = { path: lp, name: path.basename(lp), size: st.size, encoding: r.encoding, text: r.text.slice(0, 200000) }; }   // v405e: + encoding (Song info > LRC encoding), as on the phone
-    return { tags, tech, pics, lrc: lrcInfo };
+    return { tags, tech, pics, lrc: null };
   }
 
   /* ---------- .lrc files in the song's own folder ---------- */
@@ -160,6 +164,6 @@ function create({ dataDir, library, log = () => {} }) {
     const c = r.common || {}; if (c.replaygain_track_gain) s += 'replaygain_track_gain=' + c.replaygain_track_gain.dB + '\n'; if (c.replaygain_album_gain) s += 'replaygain_album_gain=' + c.replaygain_album_gain.dB + '\n';
     return s;
   }
-  return { readTags, writeTags, getLyrics, getSongInfo, lrcFiles, writeLrc, deleteLrc, gainText, kindOf };
+  return { readTags, writeTags, getLyrics, getSongInfo, infoOf, lrcFiles, writeLrc, deleteLrc, gainText, kindOf };
 }
 module.exports = { create, kindOf };

@@ -141,7 +141,7 @@ test('Windows app wiring: desktop layout, Settings > Windows, updates, popups, E
 test('Windows workflow (Windows.yml = .github/workflows/windows.yml): builds after the Android run, never touches the APK, keeps no secrets', () => {
   // the project keeps a copy at desktop/Windows.yml (a zip never writes .github/); once the owner has added it on GitHub, that file must be the same
   const w = rd('desktop/Windows.yml');
-  assert.match(w, /^\s+check:\n\s+if: github\.event_name == 'workflow_dispatch' \|\| github\.event\.workflow_run\.conclusion == 'success'\n\s+runs-on: ubuntu-latest/m, 'the quick check runs on Linux first');
+  assert.match(w, /^\s+check:\n\s+if: github\.event_name == 'workflow_dispatch' \|\| \(github\.event\.workflow_run\.conclusion == 'success' && github\.event\.workflow_run\.head_branch == github\.event\.repository\.default_branch\)[^\n]*\n\s+runs-on: ubuntu-latest/m, 'the quick check runs on Linux first');
   assert.match(w, /\n\s+windows:\n\s+needs: check\n\s+if: needs\.check\.outputs\.go == 'yes'\n\s+runs-on: windows-latest/, 'the Windows machine only when there is something new');
   assert.match(w, /default branch \(main\)/, 'says the file must be on the default branch');
   assert.match(w, /require\('ffmpeg-static'\)/, 'checks that the Windows ffmpeg arrived');

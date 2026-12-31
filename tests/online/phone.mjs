@@ -24,7 +24,7 @@ const songs = async sid => (await call('getLibrary')).tracks.filter(x => x.src =
 async function plays(x, label) {
   await js('(E.pos = 0, E.err = null, 1)'); await call('play', { items: [item(x)], index: 0 }); const a = await until(() => js('E.pos > 1.5'), 25000); let b = null;
   if (a) { const to = Math.floor(x.dur * .7); await call('seek', { sec: to }); b = await until(() => js(`E.pos > ${to + 1} && E.pos < ${to + 9}`), 20000); }
-  return t(a && b, `${label}: plays and jumps to 70 %${a ? '' : ' (no sound: ' + JSON.stringify(await js('E')) + ')'}`);
+  return t(a && b, `${label}: plays and jumps to 70 %${a ? '' : ' (no sound)'}${a && b ? '' : ' ' + JSON.stringify(await js('E')) + ' dur ' + x.dur}`);
 }
 
 for (const p of ['MANAGE_EXTERNAL_STORAGE', 'POST_NOTIFICATION']) try { sh(`appops set ${PKG} ${p} allow`); } catch { } try { sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`); } catch { }
@@ -66,9 +66,10 @@ let conf = ''; try { conf = sh(`run-as ${PKG} cat files/online/sources.json`); }
 try {
   sh('mkdir -p /sdcard/Download'); adb('push', 'music/Mira Sol/Glass Hours/02 Track mp3.mp3', '/sdcard/Download/drivesong.mp3'); sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/drivesong.mp3'); await js(`(window.R = null, P.onlineAddFiles({}).then(r => { R = r.result; }, e => { R = { e: String(e.message || e) }; }), 1)`); await wait(4000);
   const tap = re => { sh('uiautomator dump /sdcard/u.xml'); const x = sh('cat /sdcard/u.xml'), m = [...x.matchAll(/<node [^>]*>/g)].map(q => q[0]).find(q => re.test(q)); if (!m) return false; const b = m.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/).slice(1).map(Number); sh(`input tap ${(b[0] + b[2]) >> 1} ${(b[1] + b[3]) >> 1}`); return true; };
-  if (!tap(/drivesong/)) { tap(/Show roots/); await wait(1500); tap(/text="Downloads"/); await wait(2000); tap(/drivesong/); } const r = await until(() => js('R && JSON.stringify(R)'), 20000); t(r && /"added":1/.test(r), 'file picker: ' + r); await plays((await songs('files'))[0], 'a picked song');
+  const seen = () => [...sh('cat /sdcard/u.xml').matchAll(/(?:text|content-desc)="([^"]+)"/g)].map(m => m[1]).join(' | ').slice(0, 600);
+  if (!tap(/drivesong/)) { console.log('picker shows: ' + seen()); tap(/Show roots/); await wait(1500); tap(/text="Downloads"/); await wait(2000); tap(/drivesong/); } let r = await until(() => js('R && JSON.stringify(R)'), 6000); if (!r) { sh('uiautomator dump /sdcard/u.xml'); console.log('picker shows: ' + seen()); tap(/text="(SELECT|Select|OPEN|Open)"/); r = await until(() => js('R && JSON.stringify(R)'), 12000); } t(r && /"added":1/.test(r), 'file picker: ' + r); await plays((await songs('files'))[0], 'a picked song');
 } catch (e) { t(false, 'file picker: ' + e.message); }
 // 9. removing
 for (const id of Object.values(S)) await call('onlineRemove', { id }); t((await call('getLibrary')).tracks.length === 1, 'removed servers leave the library, the picked song stays');
-if (bad) console.log(adb('logcat', '-d').split('\n').filter(l => /LiquidNative|AndroidRuntime|avc: denied.*fuse|ExoPlayer/.test(l)).slice(-150).join('\n'));
+if (bad) console.log(adb('logcat', '-d').split('\n').filter(l => / [WEF] LiquidNative|AndroidRuntime|avc: denied.*fuse|ExoPlayerImplInternal/.test(l)).slice(-150).join('\n'));
 console.log(`${ok} ok, ${bad} failed`); process.exit(bad ? 1 : 0);

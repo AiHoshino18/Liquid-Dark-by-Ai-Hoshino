@@ -81,7 +81,7 @@ final class OnlineCore {
   }
   private static volatile ProxyCfg proxy;
   static void setProxy(ProxyCfg p) {
-    proxy = p;
+    proxy = p; BASE.connectionPool().evictAll();   // no kept connection of the old setting is used again
     // Java's SOCKS5 sign-in can only be answered here. It answers the proxy itself and nobody else.
     if (p != null && "socks5".equals(p.type) && !p.user.isEmpty()) java.net.Authenticator.setDefault(new java.net.Authenticator() {
       @Override protected java.net.PasswordAuthentication getPasswordAuthentication() {
@@ -180,7 +180,9 @@ final class OnlineCore {
     @Override public long size() throws IOException { if (size <= 0) openAt(0).close(); if (size <= 0) throw new NetError("server", "The server did not say how long the file is"); return size; }
     @Override public InputStream openAt(long pos) throws IOException {
       if (size > 0 && pos >= size) return new ByteArrayInputStream(new byte[0]);
-      final Response r = send.send(req.make().header("Range", "bytes=" + pos + "-").header("Accept-Encoding", "identity"));
+      Response r0 = send.send(req.make().header("Range", "bytes=" + pos + "-").header("Accept-Encoding", "identity"));
+      if (r0.code() >= 500) { r0.close(); try { Thread.sleep(400); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new java.io.InterruptedIOException(); } r0 = send.send(req.make().header("Range", "bytes=" + pos + "-").header("Accept-Encoding", "identity")); }   // Jellyfin can stumble over its very first songs
+      final Response r = r0;
       boolean ok = false;
       try {
         if (r.code() == 416) return new ByteArrayInputStream(new byte[0]);

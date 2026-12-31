@@ -116,10 +116,10 @@ function createEngine({ invoke, send, emit, fileUrl, ipc, test = false }) {
     post(seg.d, { t: 'data', id, d: f }, [f.buffer]);
     if (!seg.held && seg.avail > HIGH) { seg.held = true; ipc.send('pcm-flow', { id, go: false }); }
   });
-  ipc.on('pcm-end', (id, ok, err) => onPcmEnd(id, ok, err));
-  function onPcmEnd(id, ok, err) {
+  ipc.on('pcm-end', (id, ok, err, why) => onPcmEnd(id, ok, err, why));
+  function onPcmEnd(id, ok, err, why) {
     const seg = segs.get(id); if (!seg) return;
-    seg.decoded = true; if (!ok && !seg.gotData) { seg.failed = true; send('log', 'could not play ' + (seg.it.title || seg.it.uri) + ': ' + err); }
+    seg.decoded = true; if (!ok && !seg.gotData) { seg.failed = true; seg.why = why || null; send('log', 'could not play ' + (seg.it.title || seg.it.uri) + ': ' + err); }
     post(seg.d, { t: 'end', id });
   }
   function fromWorklet(d, m) {
@@ -140,6 +140,8 @@ function createEngine({ invoke, send, emit, fileUrl, ipc, test = false }) {
     if (seg.d !== A()) return;                       // the old deck after a crossfade
     if (seg.failed) {   // could not be decoded: go on with the song after it (never round and round)
       if (S.next === seg) S.next = null;
+      /* online library: the server is off or refuses the sign-in: stop here and say so, instead of running through the whole queue; Play tries this song again */
+      if (seg.why) { emit('onPlayError', seg.why); if (seg.why.code !== 'notfound') { S.index = seg.index; S.seg = null; S.fails = 0; tStop(); S.playing = false; S.restorePos = seg.start * 1000; trackChanged(); sendState(); return; } }
       if (wasCur || seg.index === nextIndex(true)) { S.index = seg.index; S.seg = null; if (++S.fails >= Math.max(1, S.items.length) || S.repeat === 'one') { S.fails = 0; tStop(); S.playing = false; sendState(); return; } advance(false); }
       return;
     }

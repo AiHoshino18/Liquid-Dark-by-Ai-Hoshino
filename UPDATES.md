@@ -13,6 +13,7 @@
 ## v407 Online library: your servers and Google Drive
 - New in Settings > Library > Online library: connect Jellyfin, Navidrome or any Subsonic server, WebDAV or Nextcloud, a shared folder on a PC or NAS, and Google Drive. The songs show up next to the ones on the phone, with covers and lyrics.
 - Google Drive works three ways: pick songs (they are copied to the phone), a shared folder link, or signing in with your Google account.
+- In the Windows app too.
 - Optional proxy (HTTP or SOCKS5). Passwords are stored encrypted on the phone. New songs on a server are found when the app opens.
 
 ## v406 Every music format named on Home and in Settings
