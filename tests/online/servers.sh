@@ -15,5 +15,6 @@ curl -sf $J/Startup/User >/dev/null; curl -sf -X POST $J/Startup/User -H "$C" -d
 T=$(curl -sf -X POST $J/Users/AuthenticateByName -H "$H" -H "$C" -d '{"Username":"ann","Pw":"p@ss wörd"}' | python3 -c "import json,sys;print(json.load(sys.stdin)['AccessToken'])")
 curl -sf -X POST "$J/Library/VirtualFolders?name=Music&collectionType=music&paths=%2Fmedia&refreshLibrary=true" -H "$H, Token=\"$T\"" -H "$C" -d '{"LibraryOptions":{}}'
 for i in $(seq 30); do curl -sf -X POST http://localhost:4533/auth/createAdmin -H "$C" -d '{"username":"ann","password":"p@ss wörd"}' >/dev/null && break; sleep 2; done
-for i in $(seq 40); do N=$(curl -sf "$J/Items?recursive=true&includeItemTypes=Audio" -H "$H, Token=\"$T\"" | python3 -c "import json,sys;print(json.load(sys.stdin)['TotalRecordCount'])"); [ "$N" = 10 ] && break; sleep 2; done
+for i in $(seq 60); do N=$(curl -sf "$J/Items?recursive=true&includeItemTypes=Audio" -H "$H, Token=\"$T\"" | python3 -c "import json,sys;print(json.load(sys.stdin)['TotalRecordCount'])"); [ "$N" = 10 ] && break; [ $((i % 10)) = 9 ] && curl -s -X POST "$J/Library/Refresh" -H "$H, Token=\"$T\""; sleep 2; done
+[ "$N" = 10 ] || { echo "the test Jellyfin did not read its music"; exit 1; }
 echo "Jellyfin has $N songs"
