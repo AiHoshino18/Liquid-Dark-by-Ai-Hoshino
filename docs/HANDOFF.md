@@ -5,6 +5,9 @@
 # Liquid Dark: HANDOFF [v148]  (lives at `docs/HANDOFF.md` since v45; read this first; old long notes: docs/archive/HISTORY_v25.md, incl. the full v27 / v28 / v29 / v30 notes at the end)
 
 
+## Session: v409 Old WebViews - version stays 0.210.0
+src/oldweb.js: the app opens on WebView 91. See HANDOFF_STATUS.md v409.
+
 ## Session: v408 Online library on Android 15 - version stays 0.210.0
 Reading goes on when the app is left (OnlineSyncService); requests made while away wait. See HANDOFF_STATUS.md v408.
 

@@ -10,6 +10,9 @@
 
 
 
+## v409 Blank page on phones with an old WebView
+- On a phone whose Android System WebView was never updated (Android 12 came with version 91) the app stayed black. It opens now.
+
 ## v408 Online library on Android 15
 - Leaving the app while it reads a server no longer stops the reading: a small notification shows while it runs.
 - Google sign-in and anything else that was asked while the app was not on the screen waits until you are back, instead of failing.

@@ -23,7 +23,9 @@ const click = s => js(`(() => { const e = [...document.querySelectorAll(${JSON.s
 const fill = (id, v) => js(`(document.getElementById('${id}').value = ${JSON.stringify(v)}, 1)`), text = s => js(`(document.querySelector(${JSON.stringify(s)}) || {}).innerText || ''`);
 const item = x => ({ id: x.uri, uri: x.uri, title: x.title, artist: x.artist, album: x.album, albumArtist: x.albumArtist || '', no: 1, cover: x.cover || '' });
 const songs = async sid => (await call('getLibrary')).tracks.filter(x => x.src === sid);
-const quiet = async () => { await call('pause'); await wait(700); await js('(E.pos = 0, E.err = null, 1)'); };   // the song before must not speak any more
+/** The app's own permission questions may have opened a settings screen: back to the app, as a person would. */
+const front = async () => { for (let i = 0; i < 6 && !/flacplayer/.test(sh('dumpsys activity activities | grep -m1 -i resumedActivity')); i++) { sh(i % 2 ? `am start -n ${PKG}/.MainActivity` : 'input keyevent KEYCODE_BACK'); await wait(1500); } };
+const quiet = async () => { await front(); await call('pause'); await wait(700); await js('(E.pos = 0, E.err = null, 1)'); };   // the song before must not speak any more
 async function plays(x, label) {
   await quiet();
   await js('(E.pos = 0, E.err = null, 1)'); await call('play', { items: [item(x)], index: 0 }); const a = await until(() => js('E.pos > 1.5 && E.pos < 12'), 25000); let b = null;
@@ -47,6 +49,7 @@ for (const [n, a] of Object.entries({ Navidrome: { type: 'subsonic', url: '10.0.
 const g = await fails('onlineConnect', { type: 'gdrive', ...D }); t(/input: .*API key/.test(g), 'Google Drive answers the phone (wrong key): ' + g);
 // 3. every song of every server
 for (const [n, id] of Object.entries(S)) {
+  await front();
   const l = await songs(id); t(l.length >= 9, `${n}: ${l.length} songs in the library`); t(l.filter(x => x.cover).length >= 8, `${n}: covers ${l.filter(x => x.cover).length}`);
   const u = l.find(x => /cödé/.test(x.title)); t(u && u.artist.includes('Kira Vale') && u.album === 'Aftergløw #1', `${n}: odd letters and tags ${u && u.title}`);
   const lo = l.find(x => x.title === 'Long One'); if (lo) { const y = await call('getLyrics', { uri: lo.uri, lrc: lo.lrc || '' }); t(/\[00:01\.00\]Red tail lamps/.test(y.text), `${n}: lyrics`); const i = await call('getSongInfo', { uri: lo.uri, lrc: '' }); t(i.tech && Math.round(i.tech.dur || i.tech.samples / i.tech.rate) === 300, `${n}: song info`); }
@@ -72,7 +75,7 @@ const again = (await call('onlineSync', { id: S['WebDAV digest'] })).result; t(a
 let conf = ''; try { conf = sh(`run-as ${PKG} cat files/online/sources.json`); } catch { } t(conf && !/p@ss/.test(conf), 'no readable password on the phone'); let logs = ''; for (let i = 0; i < 3 && !logs; i++) try { logs = adb('logcat', '-d'); } catch { await wait(2000); } t(logs && !/p@ss|FATAL EXCEPTION/.test(logs), 'no password and no crash in the log');
 // 8. Android's file picker (what Google Drive uses)
 try {
-  sh('mkdir -p /sdcard/Download'); adb('push', 'music/Mira Sol/Glass Hours/02 Track mp3.mp3', '/sdcard/Download/drivesong.mp3'); sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/drivesong.mp3'); for (let i = 0; i < 6 && !/flacplayer/.test(sh('dumpsys activity activities | grep -m1 topResumedActivity')); i++) { sh(i % 2 ? `am start -n ${PKG}/.MainActivity` : 'input keyevent KEYCODE_BACK'); await wait(1500); }   // the app's own permission questions may have opened a settings screen
+  sh('mkdir -p /sdcard/Download'); adb('push', 'music/Mira Sol/Glass Hours/02 Track mp3.mp3', '/sdcard/Download/drivesong.mp3'); sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/drivesong.mp3'); await front();
   await js(`(window.R = null, P.onlineAddFiles({}).then(r => { R = r.result; }, e => { R = { e: String(e.message || e) }; }), 1)`); await wait(4000);
   const tap = re => { sh('uiautomator dump /sdcard/u.xml'); const x = sh('cat /sdcard/u.xml'), m = [...x.matchAll(/<node [^>]*>/g)].map(q => q[0]).find(q => re.test(q)); if (!m) return false; const b = m.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/).slice(1).map(Number); sh(`input tap ${(b[0] + b[2]) >> 1} ${(b[1] + b[3]) >> 1}`); return true; };
   const seen = () => [...sh('cat /sdcard/u.xml').matchAll(/(?:text|content-desc)="([^"]+)"/g)].map(m => m[1]).join(' | ').slice(0, 600);

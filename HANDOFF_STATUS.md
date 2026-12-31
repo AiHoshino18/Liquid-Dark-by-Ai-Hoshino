@@ -7,6 +7,10 @@
 
 
 
+## v409 The app opens on an old Android System WebView - version stays 0.210.0
+WHAT: src/oldweb.js (first import of main.js) adds Object.hasOwn where it is missing (WebView below 93). FILES: src/oldweb.js, src/main.js, tests/old-webview.test.mjs, online-library-test.yml (Android 12 and 13 too). WHY: black page on Android 12 with WebView 91.
+DO NOT REDO: keep oldweb.js the first import; a newer browser function needs a stand-in there.
+
 ## v408 Online library on Android 15 - version stays 0.210.0
 WHAT: OnlineSyncService (foreground service, type dataSync) runs while a server is read; OnlineCore.waitBack(): a failed connection while the app is not on the screen waits until it is back, then tries again.
 FILES: native-android/OnlineSyncService.java, OnlineCore.java, OnlineHub.java, scripts/install-native.sh, scripts/verify-native-patches.py, tests/online/phone.mjs.
