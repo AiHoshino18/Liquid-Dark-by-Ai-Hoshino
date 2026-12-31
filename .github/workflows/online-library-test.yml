@@ -8,7 +8,7 @@ jobs:
   phone:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { api: [34, 35] } }
+    strategy: { fail-fast: false, matrix: { api: [31, 33, 34, 35] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
