@@ -11,6 +11,8 @@ async function attach() {
     ws = new WebSocket(pg.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); ws.onmessage = e => { const m = JSON.parse(e.data), f = open.get(m.id); if (f) { open.delete(m.id); f(m); } };
     if (await js('!!(window.Capacitor && document.querySelector("#main"))')) { await js(`(() => { const P = Capacitor.Plugins.LiquidNative || Capacitor.registerPlugin('LiquidNative'); window.P = P; window.E = { pos: 0, err: null }; P.addListener('onProgress', e => { E.pos = e.pos; }); P.addListener('onPlayError', e => { E.err = e; }); return 1; })()`); return; }
   } catch { } await wait(1000); }
+  try { console.log('pid ' + sh(`pidof ${PKG} || true`), sh('dumpsys package com.google.android.webview | grep versionName | head -2'), sh('dumpsys activity activities | grep -m3 -i resumed'), sh('cat /proc/net/unix | grep -i devtools || true')); } catch (e) { console.log(String(e).slice(0, 300)); }
+  try { console.log((await (await fetch('http://127.0.0.1:9333/json')).text()).slice(0, 800)); } catch (e) { console.log('devtools: ' + e.message); } console.log(adb('logcat', '-d').split('\n').filter(l => /AndroidRuntime|flacplayer|chromium|LiquidNative|Capacitor/.test(l)).slice(-60).join('\n'));
   throw new Error('the page never came up');
 }
 const js = async x => { const id = ++seq; const p = new Promise(r => open.set(id, r)); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: x, awaitPromise: true, returnByValue: true } })); const m = await Promise.race([p, wait(90000).then(() => ({ result: { exceptionDetails: 'timeout' } }))]), r = m.result; if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception ? r.exceptionDetails.exception.description || r.exceptionDetails.exception.value : r.exceptionDetails).slice(0, 400)); return r.result.value; };
@@ -22,7 +24,7 @@ const fill = (id, v) => js(`(document.getElementById('${id}').value = ${JSON.str
 const item = x => ({ id: x.uri, uri: x.uri, title: x.title, artist: x.artist, album: x.album, albumArtist: x.albumArtist || '', no: 1, cover: x.cover || '' });
 const songs = async sid => (await call('getLibrary')).tracks.filter(x => x.src === sid);
 async function plays(x, label) {
-  await js('(E.pos = 0, E.err = null, 1)'); await call('play', { items: [item(x)], index: 0 }); const a = await until(() => js('E.pos > 1.5'), 25000); let b = null;
+  await js('(E.pos = 0, E.err = null, 1)'); await call('play', { items: [item(x)], index: 0 }); const a = await until(() => js('E.pos > 1.5 && E.pos < 12'), 25000); let b = null;
   if (a) { const to = Math.floor(x.dur * .7); await call('seek', { sec: to }); b = await until(() => js(`E.pos > ${to + 1} && E.pos < ${to + 9}`), 20000); }
   return t(a && b, `${label}: plays and jumps to 70 %${a ? '' : ' (no sound)'}${a && b ? '' : ' ' + JSON.stringify(await js('E')) + ' dur ' + x.dur}`);
 }
