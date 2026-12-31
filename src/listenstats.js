@@ -50,7 +50,9 @@ const bump = (m, k, init) => { let e = m.get(k); if (!e) { e = init(); m.set(k, 
 export function aggregate(segs, from, to, meta) {
   const A = { from, to, totalMs: 0, fgMs: 0, bgMs: 0, plays: 0, songs: new Map(), artists: new Map(), albums: new Map(), genres: new Map(), hours: new Array(24).fill(0), weekdays: new Array(7).fill(0), days: new Map(), sessions: new Map(), songDay: new Map(), first: null, last: null, repeats: 0 };
   const qplays = [];   // v149: every counted play, to find repeats (the same song played again right after itself in one session = a loop / replay)
+  const seen = new Set();   // v381: the same stored segment read twice (an overlapping history read) is counted once
   for (const g of segs) {
+    if (g && g.pid != null && g.q != null) { const k = g.pid + '|' + g.s + '|' + g.d; if (seen.has(k)) continue; seen.add(k); }
     if (!g || typeof g.s !== 'number' || typeof g.d !== 'number' || !isFinite(g.s) || !isFinite(g.d)) continue;   // BUG-356 / BUG-357: one bad row must not blank the whole period
     const s0 = Math.max(g.s, from), e0 = Math.min(g.s + g.d, to); if (e0 <= s0) continue;
     const ms = e0 - s0, inStart = g.s >= from && g.s < to, q = g.q && inStart ? 1 : 0, m = meta(g);
@@ -59,9 +61,9 @@ export function aggregate(segs, from, to, meta) {
     if (q) { qplays.push({ s: g.s, sid: g.sid, id: m.id }); A.days.get(dayKey(g.s)).plays++; const sd = bump(A.songDay, m.id + '|' + dayKey(g.s), () => ({ id: m.id, day: dayKey(g.s), t: startOfDay(g.s).getTime(), plays: 0 })); sd.plays++; }
     const song = bump(A.songs, m.id, () => ({ id: m.id, name: m.title, artists: m.artists, albumKey: m.albumKey, album: m.album, plays: 0, ms: 0, last: 0, first: Infinity }));
     song.ms += ms; song.plays += q; song.last = Math.max(song.last, e0); song.first = Math.min(song.first, s0);
-    for (const a of m.artists) { const e = bump(A.artists, a, () => ({ id: a, name: a, plays: 0, ms: 0, last: 0, songs: new Set() })); e.ms += ms; e.plays += q; e.last = Math.max(e.last, e0); e.songs.add(m.id); }
+    for (const a of new Set(m.artists)) { const e = bump(A.artists, a, () => ({ id: a, name: a, plays: 0, ms: 0, last: 0, songs: new Set() })); e.ms += ms; e.plays += q; e.last = Math.max(e.last, e0); e.songs.add(m.id); }
     const al = bump(A.albums, m.albumKey, () => ({ id: m.albumKey, name: m.album, plays: 0, ms: 0, last: 0, songs: new Set() })); al.ms += ms; al.plays += q; al.last = Math.max(al.last, e0); al.songs.add(m.id);
-    for (const n of m.genres) { const e = bump(A.genres, n, () => ({ id: n, name: n, plays: 0, ms: 0, last: 0, songs: new Set() })); e.ms += ms; e.plays += q; e.last = Math.max(e.last, e0); e.songs.add(m.id); }
+    for (const n of new Set(m.genres)) { const e = bump(A.genres, n, () => ({ id: n, name: n, plays: 0, ms: 0, last: 0, songs: new Set() })); e.ms += ms; e.plays += q; e.last = Math.max(e.last, e0); e.songs.add(m.id); }
     const se = bump(A.sessions, g.sid, () => ({ id: g.sid, ms: 0, start: s0, end: e0, songs: new Set() })); se.ms += ms; se.start = Math.min(se.start, s0); se.end = Math.max(se.end, e0); se.songs.add(m.id);
     if (!A.first || s0 < A.first.at) A.first = { at: s0, id: m.id, name: m.title };
     if (!A.last || e0 > A.last.at) A.last = { at: e0, id: m.id, name: m.title };

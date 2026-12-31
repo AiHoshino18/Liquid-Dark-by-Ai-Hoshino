@@ -32,7 +32,6 @@ exe = pw_helper.chromium_exe()
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path=str(exe) if exe else None, args=['--no-sandbox'])
     ctx = br.new_context(viewport=PORT, has_touch=True, is_mobile=True, device_scale_factor=2, record_video_dir=str(OUT / 'video'), record_video_size=PORT); ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
-    ctx.add_init_script("try{localStorage.setItem('lf.mylyrics', JSON.stringify({t10: %s}))}catch(e){}" % json.dumps(LRC))
     p = ctx.new_page(); errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
     p.goto(URL); p.wait_for_selector('.tabbar'); p.wait_for_timeout(600)
     for _ in range(3):
@@ -51,6 +50,11 @@ with sync_playwright() as pw:
     p.evaluate("document.querySelector('[data-act=settings]').click()"); p.wait_for_timeout(600)
     order = p.evaluate("[...document.querySelectorAll('#tabs > .tab')].map(t => t.dataset.tab)"); check(order[1] == 'settings', f'a customised order puts the gear where you put it ({order})')
     p.evaluate("document.querySelector('#tabs > .tab').click()"); p.wait_for_timeout(600)
+    # v379: no lyrics are kept in the app any more: a fake phone holds the song's .lrc file (__fs), read and written through the Native calls
+    p.evaluate("""lrc => { window.__fs = { 'content://x/t10.lrc': lrc }; const N = __lf.Native;
+      N.lrcFiles = o => Promise.resolve({ exists: !!(o.lrc && __fs[o.lrc] != null), song: true, files: [{ uri: 'content://x/t10.lrc', name: 'song.lrc', size: 100, m: 0, here: true }] });
+      N.getLyrics = (t, only) => Promise.resolve(t && t.lrc && __fs[t.lrc] != null && only !== 'embedded' ? { text: __fs[t.lrc], from: 'lrc', lrc: t.lrc } : { text: '', from: '' });
+      N.writeLrc = o => { const u = o.lrc || 'content://x/t10.lrc'; __fs[u] = o.text; return Promise.resolve({ lrc: u, name: 'song.lrc' }); }; return 1; }""", LRC)
     p.evaluate("__lf.demoPlay()"); p.wait_for_timeout(500)
     # opened from the lyrics screen's pencil, like the owner's other player
     p.evaluate("document.querySelector('#np [data-act=lyrics]').click()"); p.wait_for_selector('#lyr [data-act=lyh-more]'); p.tap('#lyr [data-act=lyh-more]'); p.wait_for_selector('#sheet [data-act=tm-lytime]'); p.tap('#sheet [data-act=tm-lytime]')
@@ -87,8 +91,8 @@ with sync_playwright() as pw:
     txt = p.input_value('#lyedtext')
     check(txt.startswith('[ar:Kira Vale]') and '[00:21.45]v1: <00:21.452>Milli <00:21.795>point changed' in txt and '[00:30.00]A new line' in txt, 'Simple shows the whole file, header and word timings kept')
     p.screenshot(path=str(OUT / 'simple.png'))
-    p.tap('[data-act=lyt-save]'); p.wait_for_selector('[data-act=lyt-save-app]'); p.screenshot(path=str(OUT / 'save.png')); p.tap('[data-act=lyt-save-app]'); p.wait_for_timeout(300)
-    saved = json.loads(p.evaluate("localStorage.getItem('lf.mylyrics')"))['t10']
+    p.tap('[data-act=lyt-save]'); p.wait_for_timeout(600)   # v379: ✓ writes into the .lrc at once
+    saved = p.evaluate("__fs['content://x/t10.lrc']")
     check('[ar:Kira Vale]' in saved and 'v1: <00:21.452>Milli <00:21.795>point changed' in saved and '[00:30.00]A new line' in saved, 'saved text keeps header, voice tags and word timings')
     p.tap('[data-act=lyt-mode][data-m=simple]'); p.wait_for_selector('#lyedtext')
     p.fill('#lyedq', 'point changed'); p.tap('[data-act=lyt-find]'); p.wait_for_timeout(200)
@@ -119,7 +123,7 @@ with sync_playwright() as pw:
     p.tap('.lyedrow .lyedtxt'); p.wait_for_selector('#lytshtime'); p.fill('#lytshtime', '0:09.21'); p.tap('[data-act=lyt-sh-ok]'); p.wait_for_timeout(200)
     p.tap('[data-act=lyt-mode][data-m=simple]'); p.wait_for_selector('#lyedtext')
     check(p.input_value('#lyedtext').strip() == '[00:09.21]hey', f"Simple shows [00:09.21]hey ({p.input_value('#lyedtext')!r})")
-    p.fill('#lyedtext', '[00:010.2]hey'); p.tap('[data-act=lyt-save]'); p.wait_for_selector('[data-act=lyt-save-app]'); p.tap('[data-act=lyt-save-app]'); p.wait_for_timeout(300)
+    p.fill('#lyedtext', '[00:010.2]hey'); p.tap('[data-act=lyt-save]'); p.wait_for_timeout(600)
     p.tap('[data-act=lyt-close]'); p.wait_for_timeout(900)
     check(not p.evaluate("document.querySelector('#app').classList.contains('lyedit')"), 'closing the editor brings the bars back')
     check(p.evaluate("!!document.querySelector('#lyr.open')"), 'opened with ✎ from the lyrics screen: closing goes back to the lyrics screen, like the video')

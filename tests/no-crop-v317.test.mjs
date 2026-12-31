@@ -20,7 +20,7 @@ test('v317b (owner: "artists still cropped, fix it everywhere"): no round pictur
     /\.lyr-bgl>img,\.lyr-bgl>video\{[^}]*object-fit:contain/]) assert.match(C, r);
 });
 test('v317c (owner: "lyrics backgrounds never cropped"): Home picture behind the lyrics = whole picture; Cover blur detail layer fits', () => {
-  assert.match(C, /--bgpaint-fit:linear-gradient\(var\(--bgdimc\),var\(--bgdimc\)\),var\(--bgimg\) center\/contain no-repeat,#000/);
+  assert.match(C, /--bgpaint-fit:linear-gradient\(var\(--bgdimc\),var\(--bgdimc\)\),var\(--bgimg\) center\/contain no-repeat,var\(--bgblurv,none\) center\/cover no-repeat,#000/);   // v404: still the whole picture; the space around it is its blurred copy (Smart fit) or black
   assert.match(C, /html\[data-bg="1"\]\[data-lybg="home"\] \.lyr\{background:var\(--bgpaint-fit\)\}/);
   assert.match(C, /html\[data-bg="1"\]\[data-lyrstyle="classic"\] \.lyr\{background:var\(--bgpaint-fit\)\}/);
   assert.match(C, /\.lyr-blur>\.lb-d\{left:0;top:0;width:100%;height:100%;object-fit:contain;/);

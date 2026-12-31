@@ -30,7 +30,7 @@ test('v309 (owner): Rescan art / Rescan library can show all, original only or y
 });
 test('v310: a full disc queues the picture (never skips it); cards wait for the queue; library = song + album covers', () => {
   const S = fs.readFileSync(new URL('../src/scanview.js', import.meta.url), 'utf8');
-  assert.match(S, /if \(chips >= maxChips\) \{ if \(dup\) pend\.push\(src\); return; \}/); assert.match(S, /if \(pend\.length && el && el\.classList\.contains\('on'\) && !hiddenByUser\) chip\(pend\.shift\(\), true\)/);
+  assert.match(S, /if \(chips >= maxChips\) \{ if \(dup\) \{ pend\.push\(src\); if \(!again\) asked\+\+; \} return; \}/); assert.match(S, /if \(pend\.length && el && el\.classList\.contains\('on'\) && !hiddenByUser\) chip\(pend\.shift\(\), true, true\)/);
   assert.match(S, /if \(pend\.length && !hiddenByUser\) \{ clearTimeout\(finT\); finT = setTimeout\(\(\) => this\.finish\(r\), 150\)/);
   assert.match(M, /scanView\.idle\(\)\.then/); assert.match(M, /for \(const al of albums\) \{ try \{[^]*?if \(own\) \{ const c = alpUrls\.get\(al\.id\)/);
   assert.ok(fs.readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8').includes('animation:sc-in var(--scd,1.8s)'));

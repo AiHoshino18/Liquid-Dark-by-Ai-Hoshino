@@ -29,6 +29,22 @@ let finT = 0, feedT = 0, minUntil = 0, wantMin = 0, feedList = [], feedI = 0, ma
 const seen = new Set();
 const FEED_MS = 280, ART_GAP = 260;   // v220: the slow, calm pace of the first library scan (about 3 pictures in the air): one picture every ~0.28 s (the same picture may come again)
 let lastArtAt = 0;
+/* v387 (owner: "the scan / reload-art card says 100% and keeps going: it is really at 85%"): the card waits until every picture has flown into the disc, so the
+   percentage now counts BOTH: the work done (songs read / pictures reloaded) and the pictures that have landed. 100% only when both are finished. */
+let asked = 0, landed = 0, lastWork = 0, workInd = false, artTotal = 0, artDone = 0;
+const C_RING = 377;   // 2 * PI * 60
+export function shownPct(work, landedN, askedN, expectN = 0) {
+  work = Math.max(0, Math.min(100, Math.floor(+work || 0)));
+  if (!askedN) return work;   // no pictures fly (Reduce Motion, nothing to show): the work alone
+  const want = Math.max(askedN, expectN || 0);
+  return Math.min(work, Math.floor(Math.min(1, (landedN || 0) / want) * 100));
+}
+function paint() {
+  if (!refs || workInd) return;
+  const pct = shownPct(lastWork, landed, asked, listMode ? (artTotal || feedList.length) : 0);
+  refs.val.style.strokeDashoffset = String(C_RING * (1 - pct / 100)); refs.pct.firstChild.nodeValue = String(pct); refs.fill.style.width = pct + '%';
+  if (artTotal) refs.count.textContent = `${n(Math.min(artDone, Math.floor(artTotal * pct / 100)))} / ${n(artTotal)} pictures and GIFs`;
+}
 function stopFeed() { clearInterval(feedT); feedT = 0; pend = []; }
 /* v308 + v310 (owner): EVERY picture is sucked in, not a sample, even 10,000+. n pictures: 2.6 s at least; the chips fly faster (0.95 s -> 0.5 s) and more are in the air
    (60 -> 120) as n grows, and the pace never outruns what the disc can swallow, so none is skipped: 1,000 ~ 12 s, 10,000 ~ 1 minute. A picture that finds the disc full waits in a queue (pend). */
@@ -76,15 +92,16 @@ function build() {
   q('.scanv-hide').addEventListener('click', () => { hiddenByUser = true; el.classList.remove('on'); });   // the scan keeps running, only the card goes
 }
 
-function chip(src, dup = false) {   // dup: the same picture may fly again (a custom picture used by many songs counts for each of them)
+function chip(src, dup = false, again = false) {   // dup: the same picture may fly again (a custom picture used by many songs counts for each of them); again = from the waiting queue (counted already)
   if (!src || (!dup && seen.has(src)) || !el || !el.classList.contains('on')) return;
-  if (chips >= maxChips) { if (dup) pend.push(src); return; }   // v310: full disc: it waits its turn instead of being skipped
+  if (chips >= maxChips) { if (dup) { pend.push(src); if (!again) asked++; } return; }   // v387: a waiting picture counts too
+  if (!again) asked++;   // v387: one more picture the card waits for   // v310: full disc: it waits its turn instead of being skipped
   if (!dup) { seen.add(src); if (seen.size > 500) seen.clear(); }
   const im = document.createElement('img'), a = Math.PI * (-1.1 + Math.random() * 1.2), r = 112 + Math.random() * 28;
   im.className = 'sc-chip'; im.alt = ''; im.decoding = 'async';
   im.style.setProperty('--sx', Math.round(Math.cos(a) * r) + 'px'); im.style.setProperty('--sy', Math.round(Math.sin(a) * r) + 'px'); im.style.setProperty('--sr', Math.round(Math.random() * 50 - 25) + 'deg');
   let gone = false; chips++;
-  const off = () => { if (gone) return; gone = true; chips = Math.max(0, chips - 1); im.remove(); /* BUG-121 */ if (pend.length && el && el.classList.contains('on') && !hiddenByUser) chip(pend.shift(), true); };
+  const off = () => { if (gone) return; gone = true; chips = Math.max(0, chips - 1); landed++; im.remove(); /* BUG-121 */ if (pend.length && el && el.classList.contains('on') && !hiddenByUser) chip(pend.shift(), true, true); paint(); };
   im.addEventListener('load', () => im.classList.add('go'));   // starts flying only once the picture is ready
   im.addEventListener('animationend', off); im.addEventListener('error', off); setTimeout(off, CHIP_S * 1000 + 1600);   // v313: safety net longer than the flight
   im.src = src; refs.fly.appendChild(im);
@@ -95,8 +112,9 @@ function render(p) {
   const s = scanState(p), C = 377;   // 2 * PI * 60
   refs.title.textContent = s.title; refs.count.textContent = s.count;
   el.classList.toggle('ind', s.indeterminate);
-  refs.val.style.strokeDashoffset = String(C * (1 - s.pct / 100));
-  refs.pct.firstChild.nodeValue = String(s.pct); refs.fill.style.width = s.indeterminate ? '' : s.pct + '%';
+  lastWork = s.pct; workInd = s.indeterminate;
+  if (s.indeterminate) { refs.val.style.strokeDashoffset = String(C * (1 - s.pct / 100)); refs.pct.firstChild.nodeValue = String(s.pct); refs.fill.style.width = ''; }
+  else paint();   // v387: the work AND the pictures still flying
   if (p.name && p.name !== lastName) { lastName = p.name; refs.file.textContent = p.name; }
   if (p.cover && !listMode) chip(p.cover, true);   // v348 (owner: "songs with the same cover showed only once"): every song's cover flies in, even when many share one picture; v334: a rescan with its own list (All / Original only / Yours only) shows exactly that list, not also the covers the scan happens to read
 }
@@ -107,7 +125,7 @@ export const scanView = {
   start(opts = {}) {
     clearTimeout(showT); clearTimeout(doneT); clearTimeout(finT); stopFeed(); maxChips = 7; minUntil = 0; wantMin = opts.minMs || 0;
     if (el) el.classList.remove('on', 'done');   // BUG-151: a finished card from the last scan must not stay on screen; BUG #3: 'on' goes too, or a new scan that ends before the card is due (finish() returns early) would leave the old card showing
-    active = true; shown = false; hiddenByUser = false; latest = null; lastName = ''; seen.clear(); listMode = !!opts.covers;
+    active = true; shown = false; hiddenByUser = false; latest = null; lastName = ''; seen.clear(); listMode = !!opts.covers; asked = 0; landed = 0; lastWork = 0; workInd = false; artTotal = 0; artDone = 0;
     showT = setTimeout(() => {
       if (!active || hiddenByUser) return;
       build(); el.classList.remove('done', 'ind'); chips = 0; refs.fly.textContent = '';
@@ -142,7 +160,7 @@ export const scanView = {
   /* v220: REFRESH ART uses this same card (title, ring, bar, pictures sucked into the disc). The pictures are the user's own custom pictures / GIFs. */
   startArt(title, sub) {
     clearTimeout(showT); clearTimeout(doneT); clearTimeout(finT); stopFeed();
-    build(); active = true; shown = true; hiddenByUser = false; latest = null; lastName = ''; seen.clear(); listMode = true; maxChips = 60; lastArtAt = 0; chips = 0; refs.fly.textContent = '';
+    build(); active = true; shown = true; hiddenByUser = false; latest = null; lastName = ''; seen.clear(); listMode = true; maxChips = 60; lastArtAt = 0; chips = 0; refs.fly.textContent = ''; asked = 0; landed = 0; lastWork = 0; workInd = true; artTotal = 0; artDone = 0; feedList = [];
     el.classList.remove('done'); el.classList.add('ind'); void el.offsetWidth; el.classList.add('on');
     refs.title.textContent = title; refs.count.textContent = sub || ''; refs.file.textContent = ''; refs.fill.style.width = '';
     this.mode = 'art';
@@ -154,10 +172,11 @@ export const scanView = {
     if (!el || !shown) return;
     const t = Math.max(0, Math.floor(+p.total || 0)), d = Math.min(t, Math.max(0, Math.floor(+p.done || 0))), pct = t ? Math.min(100, Math.floor(d / t * 100)) : 0, C = 377;
     if (p.title) refs.title.textContent = p.title;
-    if (t) { el.classList.remove('ind'); refs.count.textContent = `${n(d)} / ${n(t)} pictures and GIFs`; refs.val.style.strokeDashoffset = String(C * (1 - pct / 100)); refs.pct.firstChild.nodeValue = String(pct); refs.fill.style.width = pct + '%'; }
+    if (t) { el.classList.remove('ind'); artTotal = t; artDone = d; lastWork = pct; workInd = false; }   // v387: painted below, with the pictures still flying counted
     else if (p.count) refs.count.textContent = p.count;
     if (p.name) refs.file.textContent = p.name;
-    if (!hiddenByUser && p.covers && p.covers.length) { if (p.all) p.covers.forEach(c => chip(c, true)); else if (Date.now() - lastArtAt >= ART_GAP) { lastArtAt = Date.now(); chip(p.covers[0], true); } }   // v308: all = every picture given flies in now (Refresh art paces them itself)
+    if (!hiddenByUser && p.covers && p.covers.length) { if (p.all) p.covers.forEach(c => chip(c, true)); else if (Date.now() - lastArtAt >= ART_GAP) { lastArtAt = Date.now(); chip(p.covers[0], true); } }
+    if (t) paint(); void C;   // v308: all = every picture given flies in now (Refresh art paces them itself)
   },
   artFinish({ title = 'Rescan art finished', count = '', note = '' } = {}) {
     active = false; this.mode = ''; stopFeed();

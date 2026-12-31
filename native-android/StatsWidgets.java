@@ -60,7 +60,8 @@ public class StatsWidgets {
   private static final Pattern STRONG = Pattern.compile("\\s*;\\s*|\\s+(?:feat\\.?|ft\\.?|featuring)\\s+", Pattern.CASE_INSENSITIVE);
   private static final Pattern FEAT_OPEN = Pattern.compile("\\s*[(\\[]\\s*(?:feat\\.?|ft\\.?|featuring)\\s+", Pattern.CASE_INSENSITIVE);
   private static final Pattern FEAT_TITLE = Pattern.compile("[(\\[]\\s*(?:feat\\.?|ft\\.?|featuring)\\s+([^)\\]]+)[)\\]]", Pattern.CASE_INSENSITIVE);
-  private static final Pattern WEAK = Pattern.compile("\\s*,\\s*|\\s+&\\s+|\\s+and\\s+|\\s+/\\s+|\\s+(?:with|vs\\.?)\\s+|\\s+(?:x|\u00d7)\\s+", Pattern.CASE_INSENSITIVE);
+  private static final Pattern WEAK = Pattern.compile("\\s*,\\s*|\\s+&\\s+|\\s+and\\s+|\\s*/\\s*|\\s+\\+\\s+|\\s+(?:with|vs\\.?)\\s+|\\s+(?:x|\u00d7)\\s+", Pattern.CASE_INSENSITIVE);   // v398: "A/B" and "A + B" too (as artistnames.js)
+  private static final Pattern WITH_TITLE = Pattern.compile("[(\\[]\\s*(?:with|w/)\\s+([^)\\]]+)[)\\]]", Pattern.CASE_INSENSITIVE);   // v398: "(with The Weeknd)" when a name in it is a known artist
   private static void addArtist(Map<String, String> out, String n) {
     if (n == null) return; n = n.replaceAll("\\s+", " ").trim();
     if (n.isEmpty() || n.equalsIgnoreCase("Unknown Artist")) return;
@@ -120,8 +121,9 @@ public class StatsWidgets {
       List<String> pieces = new ArrayList<>();
       for (String p : WEAK.split(part.trim())) if (!p.trim().isEmpty()) pieces.add(p.trim());
       int known = 0; for (String p : pieces) if (knownKeys.contains(keyOf(p))) known++;
-      boolean protectedAct = knownSmart && knownProtect.contains(artistKey(part));
-      if (pieces.size() > 1 && !knownKeys.contains(keyOf(part)) && !protectedAct && known > 0 && known * 2 >= pieces.size()) out.addAll(pieces);
+      boolean protectedAct = knownProtect.contains(artistKey(part));   // v398: one-name acts are never split (as artistnames.js)
+      boolean list = pieces.size() >= 3 && part.contains(",");   // v398: "Metro Boomin, The Weeknd & 21 Savage" is a credit list: one known artist is enough
+      if (pieces.size() > 1 && !knownKeys.contains(keyOf(part)) && !protectedAct && known > 0 && (known * 2 >= pieces.size() || list)) out.addAll(pieces);
       else out.add(part);
     }
     return out;
@@ -135,6 +137,7 @@ public class StatsWidgets {
       if (!s.isEmpty() && !s.equalsIgnoreCase("Unknown Artist")) for (String part : splitKnown(s)) addArtist(out, part);
     }
     if (title != null) { Matcher m = FEAT_TITLE.matcher(title); while (m.find()) for (String n : WEAK.split(m.group(1))) addArtist(out, n); }
+    if (title != null) { Matcher w = WITH_TITLE.matcher(title); while (w.find()) { String[] ps = WEAK.split(w.group(1)); boolean any = false; for (String n : ps) if (knownKeys.contains(keyOf(n.trim()))) any = true; if (any) for (String n : ps) addArtist(out, n); } }   // v398
     if (albumArtist != null && knownSmart) { if (!VARIOUS.matcher(albumArtist.trim()).matches()) for (String n : splitKnown(albumArtist)) addArtist(out, n); }
     else addArtist(out, albumArtist);
     return new ArrayList<>(out.values());

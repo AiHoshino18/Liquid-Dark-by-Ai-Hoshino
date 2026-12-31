@@ -46,12 +46,12 @@ test('lyrics editor: rows from synced / plain lyrics, add / remove / retime, LRC
   assert.equal(nudge(1, -0.1), 0.9); assert.equal(nudge(0.05, -0.1), 0); assert.equal(nudge(null, 1), null); assert.equal(lrcStamp(3723.456), '[62:03.46]');
   assert.deepEqual(parseLrc(l).lines.map(x => x.text), ['a', 'new line', 'c']);   // the app reads its own output
 });
-test('lyrics: save in app or overwrite / write the .lrc file; old text kept 24 h as previous versions', () => {
+test('lyrics: overwrite / write the .lrc file or the music file; old text kept 24 h as previous versions', () => {
   assert.match(M, /const LYH_MS = 24 \* 3600 \* 1000/);
-  assert.match(M, /lyHistAdd\(t\.id, lyt\.fileText, lyt\.lrcUri \? 'The \.lrc file before your edit' : 'The song\\'s own lyrics before your edit'\)/);   // v337
-  assert.match(M, /src\.kind === 'lrc' \? 'Overwrite the existing LRC file' : 'Overwrite the embedded lyrics'/); assert.match(M, /rows\.push\(row\('lyt-save-file', 'Write a new LRC file'/);   // v337 / v339: its own option 
+  assert.match(M, /lyHistAdd\(t\.id, prev, embed \? 'The lyrics inside the music file before your edit' : 'The \.lrc file before your edit'\)/);   // v337 / v379
+  assert.match(M, /return lyTimeCommit\(lyt\.lrcUri && !lyt\.lrcGone \? true : 'new'\);/);   // v379: ✓ overwrites the .lrc or makes a new one 
   assert.match(M, /case 'lyt-ver': lyTimeVersion\(d\.i\)/); assert.match(M, /case 'lyt-discard': lyTimeDiscard\(\)/);
-  assert.match(M, /text = myLyricsOf\(t\);   \/\/ v324/);   // your saved lyrics are what the lyrics screen shows
+  assert.match(M, /try \{ text = \(await lyricsOf\(t\)\)\.text \|\| ''; \}/);   // v379: the lyrics screen reads the .lrc / the music file (never lyrics kept in the app)
 });
 test('every feature has its switch, and the switches are exported', () => {
   for (const k of ['xfOn', 'spdOn', 'skipSil', 'autoOn', 'castOn', 'smartPl', 'savedQ', 'tagEdit', 'lyTimer']) assert.match(M, new RegExp(`tg\\('${k}'`), k);

@@ -10,7 +10,7 @@ const M = rd('src/main.js'), G = rd('src/glidebar.js'), CSS = rd('src/styles/app
 
 test('cleanTabs: defaults, bad values, and at least one page icon always on', () => {
   assert.deepEqual(cleanTabs(undefined), DEF_TABS); assert.deepEqual(cleanTabs(null), DEF_TABS); assert.deepEqual(cleanTabs([1, 2]), DEF_TABS); assert.deepEqual(cleanTabs('x'), DEF_TABS);
-  assert.deepEqual(cleanTabs({ albums: false, settings: true }), { home: true, albums: false, library: true, search: true, settings: true });
+  assert.deepEqual(cleanTabs({ albums: false, settings: true }), { home: true, albums: false, library: true, search: true, stats: false, settings: true });
   assert.deepEqual(cleanTabs({ home: 'no', albums: 0, library: null, search: 1 }), DEF_TABS, 'only real booleans count');
   const none = cleanTabs({ home: false, albums: false, library: false, search: false, settings: true });
   assert.equal(none.home, true, 'Settings alone would leave no page: Home comes back'); assert.equal(none.settings, true);
@@ -18,8 +18,9 @@ test('cleanTabs: defaults, bad values, and at least one page icon always on', ()
 test('visibleTabs: bar order, Settings is the fifth icon and off by default', () => {
   assert.deepEqual(visibleTabs().map(t => t[0]), ['home', 'albums', 'library', 'search']);
   assert.deepEqual(visibleTabs({ settings: true }).map(t => t[0]), ['home', 'albums', 'library', 'search', 'settings']);
+  assert.deepEqual(visibleTabs({ stats: true }).map(t => t[0]), ['home', 'albums', 'library', 'search', 'stats'], 'v381: the Stats icon, off by default');
   assert.deepEqual(visibleTabs({ home: false, library: false }).map(t => t[0]), ['albums', 'search']);
-  assert.deepEqual(TAB_DEFS.map(t => t[0]), [...PAGE_TABS, 'settings']);
+  assert.deepEqual(TAB_DEFS.map(t => t[0]), [...PAGE_TABS, 'stats', 'settings']);
 });
 test('toggleTab: flips one icon, refuses to remove the last page icon, ignores unknown keys', () => {
   let t = DEF_TABS;
@@ -85,7 +86,8 @@ test('every src/*.js file parses (a stray // comment once swallowed the rest of 
 });
 import { cleanTabOrder, moveTab, DEF_ORDER } from '../src/tabbar.js';
 test('v284: icon order: cleaned, moved left / right, used by visibleTabs, saved + exported as set.tabOrder', () => {
-  assert.deepEqual(cleanTabOrder(undefined), DEF_ORDER); assert.deepEqual(cleanTabOrder(['search', 'x', 'search', 7, 'home']), ['search', 'home', 'albums', 'library', 'settings']);
+  assert.deepEqual(cleanTabOrder(undefined), DEF_ORDER); assert.deepEqual(cleanTabOrder(['search', 'x', 'search', 7, 'home']), ['search', 'home', 'albums', 'library', 'stats', 'settings']);
+  assert.deepEqual(cleanTabOrder(['library', 'settings', 'home', 'albums', 'search']), ['library', 'stats', 'settings', 'home', 'albums', 'search'], 'v381: a saved order gets Stats just before Settings');
   const a = moveTab(DEF_ORDER, 'search', -1); assert.equal(a.ok, true); assert.deepEqual(a.order.slice(0, 4), ['home', 'albums', 'search', 'library']);
   assert.equal(moveTab(DEF_ORDER, 'home', -1).ok, false); assert.equal(moveTab(DEF_ORDER, 'settings', 1).ok, false); assert.equal(moveTab(DEF_ORDER, 'nope', 1).ok, false); assert.deepEqual(DEF_ORDER.slice(0, 1), ['home'], 'never mutates');
   assert.deepEqual(visibleTabs({ settings: true }, ['settings', 'search', 'home']).map(t => t[0]), ['settings', 'search', 'home', 'albums', 'library']);
@@ -94,11 +96,12 @@ test('v284: icon order: cleaned, moved left / right, used by visibleTabs, saved 
   assert.match(M, /case 'tabmv':/); assert.match(M, /data-act="navcustom"/, 'v295: the order is now changed by dragging on Customize navigation');
 });
 test('v284: the lit icon follows the screen (Settings open + a Settings icon = that icon is lit)', () => {
-  assert.match(M, /const barIdx = \(\) => \{ const top = stack\[stack\.length - 1\], si = TABS\.findIndex\(t => t\[0\] === 'settings'\); return top && top\.t === 'settings' && si >= 0 \? si : tabIdx\(\); \};/);
+  assert.match(M, /const pageKey = \(\) => \{ for \(const s of stack\) \{ if \(!s\) continue; if \(s\.t === 'settings'\) return 'settings'; if \(LS_PAGES\.includes\(s\.t\)\) return 'stats'; \} return ''; \};/);
+  assert.match(M, /const barIdx = \(\) => \{ const k = pageKey\(\), si = k \? TABS\.findIndex\(t => t\[0\] === k\) : -1; return si >= 0 \? si : tabIdx\(\); \};/);   // v380: every page inside Settings keeps Settings lit; v381: Listening Stats lights Stats   // v380 (owner): every page inside Settings keeps Settings lit
   assert.match(M, /function renderSub\(keep = false, back = false\) \{[^\n]*\n  try \{ barSync\(\); \} catch \{\}/);
 });
 test('v287: Settings is its own page from the glass bar / gear (no back arrow, big title); without a Settings icon the gear opens the usual screen', () => {
   assert.match(M, /const openSettingsPage = \(\) => \{[^\n]*stack = \[\{ t: 'settings', id: 'page' \}\]; renderSub\(\); \};/);
   assert.match(M, /\$\{id === 'page' \? '<h1 class="large setpage-h">Settings<\/h1>' : /);
-  assert.match(M, /case 'settings': if \(!TABS\.some\(t => t\[0\] === 'settings'\)\) \{ setTabTemp = true; TABS = visibleTabs\(\{ \.\.\.set\.tabs, settings: true \}, set\.tabOrder\); buildBar\(\); \} openSettingsPage\(\); barLast = null; barSync\(\); break;/);   // v325 (owner): without a Settings icon the gear still opens the Settings PAGE, with a gear icon lit in the bar at its place in your icon order
+  assert.match(M, /case 'settings': if \(!TABS\.some\(t => t\[0\] === 'settings'\)\) \{ setTabTemp = true; TABS = barTabs\(\); buildBar\(\); \} openSettingsPage\(\); barLast = null; barSync\(\); break;/); assert.match(M, /const barTabs = \(\) => visibleTabs\(\{ \.\.\.set\.tabs, \.\.\.\(setTabTemp \? \{ settings: true \} : \{\}\), \.\.\.\(statTabTemp \? \{ stats: true \} : \{\}\) \}, set\.tabOrder\);/);   // v325 (owner): without a Settings icon the gear still opens the Settings PAGE, with a gear icon lit in the bar at its place in your icon order
 });

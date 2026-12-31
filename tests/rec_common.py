@@ -16,7 +16,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         if path == '/':
             html = (ROOT / 'index.html').read_text().replace('<script type="module"',
                 '<script type="importmap">{"imports":{"@capacitor/core":"/@capacitor/core","@capacitor/app":"/@capacitor/app"}}</script>'
-                '<link rel="stylesheet" href="/src/styles/tokens.css"><link rel="stylesheet" href="/src/styles/app.css">\n<script type="module"')
+                '<link rel="stylesheet" href="/src/styles/tokens.css"><link rel="stylesheet" href="/src/styles/app.css"><link rel="stylesheet" href="/src/styles/wrapped.css">\n<script type="module"')   # v393: wrapped.css too (the Wrapped banner on Stats)
             return self._send(200, 'text/html', html.encode())
         if path in MAP: return self._send(200, 'text/javascript', (ROOT / MAP[path]).read_bytes())
         f = ROOT / path.lstrip('/')
@@ -33,7 +33,7 @@ URL = f'http://127.0.0.1:{port}/'
 
 import pw_helper; exe = pw_helper.chromium_exe()
 import demo_pics
-OUT = ROOT / 'docs' / 'screen-recordings'; OUT.mkdir(parents=True, exist_ok=True)
+OUT = ROOT / 'docs' / 'recordings'   # v393: the folder the README links (the old docs/screen-recordings is not used)
 
 # Oshi no Ko theme (original names and lyrics; the characters are from the show, the songs are made up for this demo).
 THEME_JS = r"""async () => {
@@ -59,6 +59,7 @@ THEME_JS = r"""async () => {
   d.artists.splice(0, d.artists.length, ...names);
   const PL = { p1: 'Stage Night', p2: "Ai's Favorites", p3: 'Tour Bus' };
   d.playlists.forEach(p => { if (PL[p.id]) p.name = PL[p.id]; });
+  if (d.setSmartArtists && d.smartArtists) { const on = d.smartArtists(); d.setSmartArtists(!on); d.setSmartArtists(on); }   // v393: rebuild the artist index from the new names (Stats lists artists from it)
   return true;
 }"""
 

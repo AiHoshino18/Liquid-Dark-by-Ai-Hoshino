@@ -25,7 +25,7 @@ test('v293c Canvas video: Cover blur still picked ahead (same 8 moments), Home /
   assert.match(M, /if \(lyVidPre\.size > 4\)/, 'at most a few videos kept');
 });
 test('v293 ready = same frame: lyricsLoad and lyApplyTint paint a known song at once', () => {
-  assert.match(M, /function coverTintNow\(t\) \{ try \{ const S = tintSource\(trackAlbum\(t\), t\); return covTint\.get\(S\.key\) \|\| null; \}/);
+  assert.match(M, /function coverTintNow\(t\) \{ try \{ const S = tintSource\(trackAlbum\(t\), t\), c = covTint\.get\(S\.key\); return c && \(!c\.src0 \|\| c\.src0 === S\.src\) \? c : null; \}/);   // v380: only colours of the picture shown now
   assert.match(M, /const now = coverTintNow\(t\); if \(now\) \{ lyPaint\(el, now\); return; \}/);
   assert.match(M, /const st = lyStillMem\.get\(s\.src\);/, "Cover blur: a GIF or Canvas still picked ahead is drawn at once");
   assert.match(M, /<img src="\$\{st\}" alt="" decoding="sync" data-fz="1">/);

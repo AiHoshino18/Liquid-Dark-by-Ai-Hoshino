@@ -86,6 +86,13 @@ with sync_playwright() as pw:
                     g.first.click(); p.wait_for_timeout(650); s = p.evaluate(STATE)
                     if 'settings' in order: check(s['reds'] == ['settings'] and s['subTop'] == 'settings-page', f'{tag}: gear -> Settings page, Settings red {s["reds"]}')
                     else: check(s['reds'] == ['settings'] and s['subTop'] == 'settings-page', f'{tag}: gear (no Settings icon) -> Settings page with its own gear icon lit (v325, owner) {s["reds"]}')
+                    # v380 (owner: "inside Settings pages the bar shows Home"): every page opened inside Settings keeps Settings lit, and back to Settings too
+                    for act in ('lyranimopen', 'bgopen', 'homeopen', 'animopen'):
+                        if not p.locator(f'#sub [data-act={act}]').count(): continue
+                        p.evaluate(f"document.querySelector('#sub [data-act={act}]').click()"); p.wait_for_timeout(500); s = p.evaluate(STATE)
+                        check(s['reds'] == ['settings'], f'{tag}: Settings > {act}: Settings stays lit {s["reds"]}')
+                        p.evaluate("document.querySelector('#sub [data-act=back]') && document.querySelector('#sub [data-act=back]').click()"); p.wait_for_timeout(450); s = p.evaluate(STATE)
+                        check(s['reds'] == ['settings'] and s['subTop'] == 'settings-page', f'{tag}: back from {act}: the Settings page, Settings lit {s["reds"]}')
                     if 'settings' not in order: p.click('#tabs > .tab[data-tab="home"]'); p.wait_for_timeout(500); check(p.evaluate("!document.querySelector('#tabs > .tab[data-tab=settings]')"), f'{tag}: leaving Settings removes the added gear icon')
                     back_home(p); p.wait_for_timeout(300)
                 if music and vn == 'landscape':   # stop and restart music while on Library: the water merge / split must not move the red icon

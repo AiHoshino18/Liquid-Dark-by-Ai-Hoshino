@@ -18,10 +18,16 @@ export function glide(root, { onChange, initial = 0, selector = 'button', persis
   const mag = document.createElement('div'); mag.className = 'lens-mag'; mag.setAttribute('aria-hidden', 'true'); lens.appendChild(mag);
   root.prepend(lens);
   const items = () => [...root.querySelectorAll(selector)].filter(b => !b.closest('.lens'));
-  const pad = () => parseFloat(getComputedStyle(root).paddingLeft) || 0;
+  // v405e: a bar can also stand up (the Windows app's sidebar: flex-direction column). Then everything is worked out in "bar space" (along = y, across = x)
+  // and only measuring (rect / pointer) and drawing (paint) swap the axes back, so the same springs, stretch, wobble and magnifier run up and down.
+  let V = false;
+  const isVert = () => { try { return getComputedStyle(root).flexDirection === 'column'; } catch { return false; } };
+  const rect = el => { const r = el.getBoundingClientRect(); return V ? { left: r.top, top: r.left, width: r.height, height: r.width, right: r.bottom, bottom: r.right } : r; };
+  const ptr = e => (V ? e.clientY : e.clientX);
+  const pad = () => parseFloat(V ? getComputedStyle(root).paddingTop : getComputedStyle(root).paddingLeft) || 0;
   const geo = i => {
     const b = items()[i]; if (!b) return null;
-    const r = root.getBoundingClientRect(), br = b.getBoundingClientRect();
+    const r = rect(root), br = rect(b);
     return { left: br.left - r.left - pad(), w: br.width, top: br.top - r.top, h: br.height };
   };
   // Liquid pill: the two edges (l, r) are separate springs. While dragging, the edge that leads is stiff and the trailing edge lags and
@@ -39,15 +45,16 @@ export function glide(root, { onChange, initial = 0, selector = 'button', persis
     [...mag.children].forEach((c, k) => c.classList.toggle('on', k === idx));
   };
   const aim = g => { S.tl = g.left; S.tr = g.left + g.w; S.it = g.top; S.ih = g.h; };   // point the pill at an item (its x range + its own top / height)
-  const contentH = () => { let h = 40; for (const b of items()) { const c = [...b.children]; if (c.length) { const t = c[0].getBoundingClientRect().top, bt = c[c.length - 1].getBoundingClientRect().bottom; h = Math.max(h, bt - t); } } return h; };
-  const contentW = () => { let w = 40; for (const b of items()) for (const c of b.children) w = Math.max(w, c.getBoundingClientRect().width); return w; };
+  const contentH = () => { let h = 40; for (const b of items()) { const c = [...b.children]; if (c.length) { const t = rect(c[0]).top, bt = rect(c[c.length - 1]).bottom; h = Math.max(h, bt - t); } } return h; };
+  const contentW = () => { let w = 40; for (const b of items()) for (const c of b.children) w = Math.max(w, rect(c).width); return w; };
   // BUG-120: the layout is read once (at the start of a press, and after any change of size or tabs), not on every animation frame
-  const itemMids = () => { const rr = root.getBoundingClientRect(); return items().map(b => { const br = b.getBoundingClientRect(); return br.left + br.width / 2 - rr.left; }); };
+  const itemMids = () => { const rr = rect(root); return items().map(b => { const br = rect(b); return br.left + br.width / 2 - rr.left; }); };
   let metricsC = null;
-  const metrics = () => metricsC || (metricsC = { h: contentH(), w: contentW(), mids: itemMids(), p: pad() });
-  const dropMetrics = () => { metricsC = null; };
+  const along = () => { const its = items(); if (!its.length) return root.clientWidth; return rect(its[its.length - 1]).right - rect(root).left + pad(); };   // standing bar: the length the tabs use (the empty part below them does not count)
+  const metrics = () => metricsC || (V = isVert(), metricsC = { h: contentH(), w: contentW(), mids: itemMids(), p: pad(), along: V ? along() : 0 });
+  const dropMetrics = () => { metricsC = null; V = isVert(); };
   const paint = () => {
-    const p = S.pop, pp = Math.max(0, p), pad0 = metrics().p, rh = root.clientHeight, rw = root.clientWidth, rref = Math.max(rh, REF_BAR_H);   // v224: rref = the bar height the pill's overshoot is measured against: a short bar (landscape, 58 px) gets the same room to stretch and magnify as a portrait bar (the sliders did almost nothing there)
+    const p = S.pop, pp = Math.max(0, p), pad0 = metrics().p, rh = V ? root.clientWidth : root.clientHeight, rw = V ? metrics().along : root.clientWidth, rref = Math.max(rh, REF_BAR_H);   // v224: rref = the bar height the pill's overshoot is measured against: a short bar (landscape, 58 px) gets the same room to stretch and magnify as a portrait bar (the sliders did almost nothing there)
     const big = persist && root.classList.contains('tabbar'), barIn = S.ih || rh - 2 * pad0, tabW = Math.max(1, S.tr - S.tl), cur = S.r - S.l;
     const ext = Math.max(-0.45, Math.min(1.2, (cur - tabW) / tabW));  // spring lag stretch (+) / squash (-)
     const Wb = Math.max(tabW * 0.6, rw * 0.19); let W = Math.max(Wb * 0.85, tabW + 4, Wb + (cur - tabW) + rw * ((big ? 0.03 : 0.02) * A.pillSize * pp + 0.12 * S.sq * A.pillStretch));   // v72: never narrower than the tab, so the label always fits
@@ -55,11 +62,12 @@ export function glide(root, { onChange, initial = 0, selector = 'button', persis
     let T0 = 0; const full = persist ? rh : barIn; let H = full * (big ? 0.86 + 0.1 * A.pillSize * Math.min(pp, 1) : 0.84 + 0.06 * A.pillSize * Math.min(pp, 1)) * (1 - 0.1 * Math.min(ext, 1.2) - (ext < 0 ? 0.2 * ext : 0)) / (1 + 0.1 * S.sq * A.pillStretch);   // nearly the full bar height, only a little thinner while stretched
     let L = pad0 + (S.l + S.r) / 2 - W / 2 + S.dir * 0.15 * Math.max(0, W - Math.max(Wb, tabW + 4));   /* v288b: only the EXTRA (stretched) width leans forward: at rest the pill is centred on its icon (wide landscape bar: it sat 4-7 px off, Home was shifted right) */ const T = persist ? (rh - H) / 2 : (S.it || pad0) + (barIn - H) / 2; L = Math.max(persist ? 3 - 0.06 * rw * Math.min(1, pp) : 0, Math.min(rw - W - (persist ? 3 - 0.06 * rw * Math.min(1, pp) : 0), L));   // v72: the pill stays inside the bar   // the front edge gets the bigger share: it stretches FORWARD
     if (persist) { const ov = 0.22 * Math.min(1, pp) * Math.min(A.pillSize, 3) * rref; H = Math.min(rh - 4 + 2 * ov, Math.max(24, H + S.ob - S.ot + ov)); T0 = Math.max(2 - ov, Math.min(rh - H - 2 + ov, T + S.ot - ov / 2)); } else T0 = T;   // v74: top and bottom edges are their own springs: the pill wobbles up / down too
-    lens.style.width = W + 'px'; lens.style.height = H + 'px';
-    lens.style.transform = `translate3d(${L}px,${T0}px,0)`;
+    lens.style.width = (V ? H : W) + 'px'; lens.style.height = (V ? W : H) + 'px';
+    const X = V ? T0 : L, Y = V ? L : T0, CX = V ? T0 + H / 2 : L + W / 2, CY = V ? L + W / 2 : T0 + H / 2;
+    lens.style.transform = `translate3d(${X}px,${Y}px,0)`;
     const ch = metrics().h, k = Math.max(1, Math.min(1 + (big ? 0.35 : 0.25) * A.magnify * Math.min(1, pp), MAGNIFY_MAX, (H - (rh >= REF_BAR_H ? 10 : rh * 0.1)) / ch, (W - 14) / metrics().w));   // v72: magnified icon + label always fit inside the pill                         // magnification
     if (!persist) lens.style.opacity = Math.min(1, pp * 3).toFixed(3);   // invisible at rest: it fades in under the finger and out after the release
-    if (magnify) mag.style.cssText = `width:${rw}px;height:${rh}px;left:${-L}px;top:${-T0}px;transform-origin:${L + W / 2}px ${T0 + H / 2}px;transform:scale(${k});opacity:${Math.min(1, pp * 2.4)};`;
+    if (magnify) mag.style.cssText = `width:${root.clientWidth}px;height:${root.clientHeight}px;left:${-X}px;top:${-Y}px;transform-origin:${CX}px ${CY}px;transform:scale(${k});opacity:${Math.min(1, pp * 2.4)};`;
     lens.style.setProperty('--pop', Math.min(1, pp).toFixed(3));
     if (persist && pp > 0.05) {   // v74: every icon the pill is over turns red (real tab + magnified copy)
       const its = items(), mids = metrics().mids;
@@ -102,15 +110,15 @@ export function glide(root, { onChange, initial = 0, selector = 'button', persis
   }
   const itemAt = x => {   // the tab under a finger x (clamped to the first / last tab)
     const n = items().length; let best = 0, bd = Infinity;
-    for (let k = 0; k < n; k++) { const g = geo(k), r = root.getBoundingClientRect(), d = Math.abs(r.left + pad() + g.left + g.w / 2 - x); if (d < bd) { bd = d; best = k; } }
+    for (let k = 0; k < n; k++) { const g = geo(k), r = rect(root), d = Math.abs(r.left + pad() + g.left + g.w / 2 - x); if (d < bd) { bd = d; best = k; } }
     return best;
   };
 
   root.addEventListener('pointerdown', e => {
     if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;   // Bug 13: a second finger (or a right / middle click) must not restart the drag
-    dragging = true; startX = e.clientX; lastX = e.clientX; lastT = e.timeStamp; pNot = false; S.f = force(e); S.fv = 0; root.setAttribute('data-down', ''); dropMetrics();   // BUG-120: measured again for this press   // renderNP() waits while a finger is on a row (it rebuilt the row mid-tap: sleep timer ticks!)
+    dropMetrics(); dragging = true; startX = ptr(e); lastX = ptr(e); lastT = e.timeStamp; pNot = false; S.f = force(e); S.fv = 0; root.setAttribute('data-down', ''); dropMetrics();   // BUG-120: measured again for this press   // renderNP() waits while a finger is on a row (it rebuilt the row mid-tap: sleep timer ticks!)
     syncClone();
-    const i = itemAt(e.clientX), g = geo(i); if (!g) { dragging = false; root.removeAttribute('data-down'); return; }   // BUG-138 / 253
+    const i = itemAt(ptr(e)), g = geo(i); if (!g) { dragging = false; root.removeAttribute('data-down'); return; }   // BUG-138 / 253
     pressBtn = items()[i] || null;
     pressAct = (items()[i] || {}).dataset ? items()[i].dataset.act || '' : '';
     addEventListener('pointerup', end, true); addEventListener('pointercancel', cancel, true);
@@ -122,8 +130,8 @@ export function glide(root, { onChange, initial = 0, selector = 'button', persis
   });
   root.addEventListener('pointermove', e => {
     if (!dragging || !e.isPrimary) return;
-    { const dt = Math.max(1, e.timeStamp - lastT) / 1000; S.fv += ((e.clientX - lastX) / dt - S.fv) * 0.4; lastX = e.clientX; lastT = e.timeStamp; S.f += (force(e) - S.f) * 0.3; }
-    const dx = e.clientX - startX;
+    { const dt = Math.max(1, e.timeStamp - lastT) / 1000; S.fv += ((ptr(e) - lastX) / dt - S.fv) * 0.4; lastX = ptr(e); lastT = e.timeStamp; S.f += (force(e) - S.f) * 0.3; }
+    const dx = ptr(e) - startX;
     const n = items().length, lastG = n ? geo(n - 1) : null; if (!lastG) return;
     const nx = Math.max(0, Math.min(lastG.left, startLeft + dx));
     let near = 0, best = Infinity;                      // nearest tab by position (tabs need not have equal widths)
@@ -136,7 +144,7 @@ export function glide(root, { onChange, initial = 0, selector = 'button', persis
     removeEventListener('pointerup', end, true); removeEventListener('pointercancel', cancel, true); root.removeAttribute('data-down'); root.classList.remove('lensing'); setTimeout(() => document.dispatchEvent(new Event('lf-release')), 500);
     if (!persist) {   // a button row: release on a button = press that button (a release far above / below the row = cancelled)
       const rr = root.getBoundingClientRect(), out = e && (e.clientY < rr.top - 48 || e.clientY > rr.bottom + 48), b = items()[idx] || (pressAct && root.querySelector(`[data-act="${pressAct}"]`));
-      const tap = pressBtn && e && Math.abs(e.clientX - startX) < 10, hit = tap ? pressBtn : b;   // v79: a plain tap always presses the button that was touched
+      const tap = pressBtn && e && Math.abs(ptr(e) - startX) < 10, hit = tap ? pressBtn : b;   // v79: a plain tap always presses the button that was touched
       if (items()[idx]) set(idx, true); if (!out && hit && !hit.disabled) { eatClick = performance.now() + 600; hit.click(); onChange && onChange(idx); }
       return;
     }
