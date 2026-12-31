@@ -156,8 +156,11 @@ final class OnlineCore {
     }
   }
 
+  /** A folder that is forbidden, or was deleted while the list was read. */
+  static boolean skippable(NetError e) { return "forbidden".equals(e.code) || "notfound".equals(e.code); }
   private static NetError status(int code, String host) {
-    if (code == 401 || code == 403) return new NetError("auth", "The server refused the sign-in (" + code + ")");
+    if (code == 401) return new NetError("auth", "The server refused the sign-in (" + code + ")");
+    if (code == 403) return new NetError("forbidden", host + " does not allow this (403)");
     if (code == 407) return new NetError("proxy", "The proxy wants a user name and password");
     if (code == 404 || code == 410) return new NetError("notfound", "Not found on " + host);
     return new NetError("server", host + " answered with error " + code);
@@ -542,7 +545,7 @@ final class OnlineCore {
     @Override public List<JSONObject> songs(Progress p) { return null; }
     @Override public List<Entry> files(Progress p) throws IOException {
       List<Entry> out = new ArrayList<>(); ArrayDeque<String> dirs = new ArrayDeque<>(); Set<String> seen = new HashSet<>(); dirs.add("");
-      while (!dirs.isEmpty()) { String d = dirs.poll(); if (!seen.add(d)) continue; if (d.startsWith(".") || d.contains("/.") || d.contains("@eaDir")) continue; folder(d, out, dirs); p.at(out.size(), 0); }
+      while (!dirs.isEmpty()) { String d = dirs.poll(); if (!seen.add(d)) continue; if (d.startsWith(".") || d.contains("/.") || d.contains("@eaDir")) continue; try { folder(d, out, dirs); } catch (NetError e) { if (d.isEmpty() || !skippable(e)) throw e; } p.at(out.size(), 0); }
       return out;
     }
     @Override public RemoteFile open(final String id) { return new HttpFile(() -> new Request.Builder().url(at(id, false)), this::send, 0); }
@@ -651,7 +654,7 @@ final class OnlineCore {
     String await() throws IOException {
       while (true) {
         String line; try (java.net.Socket s = srv.accept()) {
-          s.setSoTimeout(10000); java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8)); line = r.readLine();
+          s.setSoTimeout(3000); java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8)); try { line = r.readLine(); } catch (IOException e) { continue; }   // a spare connection the browser opened and does not use
           HttpUrl u = line == null || !line.startsWith("GET /") ? null : HttpUrl.parse("http://127.0.0.1" + line.split(" ")[1]); boolean ours = u != null && state.equals(u.queryParameter("state")); String err = ours ? u.queryParameter("error") : null, code = ours ? u.queryParameter("code") : null;
           byte[] body = ("<!doctype html><meta name=viewport content='width=device-width'><body style='background:#000;color:#fff;font:18px sans-serif;padding:2em'>" + (code != null ? "Signed in. Go back to Liquid Dark." : ours ? "Not signed in. Go back to Liquid Dark." : "Nothing here.")).getBytes(StandardCharsets.UTF_8);
           s.getOutputStream().write(("HTTP/1.1 " + (ours ? "200 OK" : "404 Not Found") + "\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII)); s.getOutputStream().write(body); s.getOutputStream().flush();
@@ -682,7 +685,8 @@ final class OnlineCore {
       if (e instanceof NetError) return (NetError) e;
       for (Throwable t = e; t != null; t = t.getCause()) if (t instanceof com.hierynomus.mssmb2.SMBApiException) {
         com.hierynomus.mserref.NtStatus s = ((com.hierynomus.mssmb2.SMBApiException) t).getStatus(); String n = String.valueOf(s);
-        if (n.contains("LOGON") || n.contains("ACCESS_DENIED") || n.contains("ACCOUNT") || n.contains("PASSWORD") || n.contains("WRONG")) return new NetError("auth", "The PC or NAS refused the sign-in", e);
+        if (n.contains("LOGON") || n.contains("ACCOUNT") || n.contains("PASSWORD") || n.contains("WRONG")) return new NetError("auth", "The PC or NAS refused the sign-in", e);
+        if (n.contains("ACCESS_DENIED")) return new NetError("forbidden", "This account may not open it", e);
         if (n.contains("BAD_NETWORK_NAME")) return new NetError("notfound", "There is no shared folder called " + share, e);
         if (n.contains("NOT_FOUND") || n.contains("NO_SUCH")) return new NetError("notfound", "That folder or file is not on the server", e);
         return new NetError("server", host + " answered: " + n, e);
@@ -719,8 +723,10 @@ final class OnlineCore {
       try {
         while (!dirs.isEmpty()) {
           String d = dirs.poll();
-          for (com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation i : disk().list(win(d))) {
-            String n = i.getFileName(); if (n.startsWith(".") || n.equals("@eaDir") || n.equals("$RECYCLE.BIN")) continue; String rel = d.isEmpty() ? n : d + "/" + n;
+          List<com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation> in;
+          try { in = disk().list(win(d)); } catch (Exception e) { NetError n = err(e, host, share); if (!d.isEmpty() && skippable(n)) continue; throw n; }   // one folder this account may not open: the others are still read
+          for (com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation i : in) {
+            String n = i.getFileName(); if (n.startsWith(".") || n.equals("@eaDir") || n.equals("$RECYCLE.BIN") || n.equals("System Volume Information")) continue; String rel = d.isEmpty() ? n : d + "/" + n;
             if ((i.getFileAttributes() & com.hierynomus.msfscc.FileAttributes.FILE_ATTRIBUTE_DIRECTORY.getValue()) != 0) { if ((i.getFileAttributes() & com.hierynomus.msfscc.FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT.getValue()) == 0) dirs.add(rel); continue; }
             Entry x = new Entry(); x.path = rel; x.size = i.getEndOfFile(); x.modified = i.getLastWriteTime().toEpochMillis(); out.add(x);
           }
@@ -733,7 +739,7 @@ final class OnlineCore {
       for (int i = 0; ; i++) {
         try {
           return disk().openFile(win(id), java.util.EnumSet.of(com.hierynomus.msdtyp.AccessMask.GENERIC_READ), null, com.hierynomus.mssmb2.SMB2ShareAccess.ALL, com.hierynomus.mssmb2.SMB2CreateDisposition.FILE_OPEN, null);
-        } catch (Exception e) { NetError n = err(e, host, share); if (i > 0 || "notfound".equals(n.code) || "auth".equals(n.code)) throw n; synchronized (this) { closeAll(); } }   // the NAS dropped an idle connection: once more
+        } catch (Exception e) { NetError n = err(e, host, share); if (i > 0 || "notfound".equals(n.code) || "auth".equals(n.code) || "forbidden".equals(n.code)) throw n; synchronized (this) { closeAll(); } }   // the NAS dropped an idle connection: once more
       }
     }
     @Override public RemoteFile open(final String id) {

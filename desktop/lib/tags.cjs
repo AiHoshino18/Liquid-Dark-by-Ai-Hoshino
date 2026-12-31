@@ -107,7 +107,7 @@ function create({ dataDir, library, log = () => {} }) {
   async function getSongInfo({ uri, lrc = '' }) {
     const f = need(uri), { parseFile } = await meta(); let size = 0; try { size = fs.statSync(f).size; } catch { }
     const o = infoOf(await parseFile(f, { duration: true }), { size }), lp = lrc && (fileOf(lrc) || lrc);
-    if (lp && fs.existsSync(lp)) { const st = fs.statSync(lp), r = readLrc(lp); o.lrc = { path: lp, name: path.basename(lp), size: st.size, encoding: r.encoding, text: r.text.slice(0, 200000) }; }
+    if (lp && fs.existsSync(lp)) { const st = fs.statSync(lp), r = readLrc(lp), lrcInfo = { path: lp, name: path.basename(lp), size: st.size, encoding: r.encoding, text: r.text.slice(0, 200000) }; o.lrc = lrcInfo; }
     return o;
   }
   /** the same for tags read already (online library) */

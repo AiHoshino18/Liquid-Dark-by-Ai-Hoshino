@@ -50,3 +50,7 @@ test('Windows server code: the same rules for addresses as the phone', async () 
 });
 test('the phone log never holds a password: the bridge does not log calls', () => assert.equal(JSON.parse(rd('capacitor.config.json')).android.loggingBehavior, 'none'));
 test('Windows installer is published from the main branch only', () => { for (const f of ['.github/workflows/windows.yml', 'desktop/Windows.yml']) assert.match(rd(f), /head_branch == github\.event\.repository\.default_branch/); });
+test('hiding a server never moves its favourites to a song on the phone', async () => {
+  const { keyOf } = await import('../src/idrelink.js'); assert.equal(keyOf({ src: 's1', path: 'NAS/A/X/01.flac' }), ''); assert.equal(keyOf({ path: 'A/X/01.flac' }), 'a/x/01.flac');
+});
+test('a folder the account may not open does not stop the others, and is not a wrong password', () => { assert.deepEqual(splitErr('forbidden: no'), { code: 'forbidden', text: 'no' }); assert.match(core, /if \(d\.isEmpty\(\) \|\| !skippable\(e\)\) throw e;/); assert.match(rd('desktop/lib/online.cjs'), /EACCES\|EPERM\|ENOENT/); });

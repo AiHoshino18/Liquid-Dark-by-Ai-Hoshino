@@ -6,7 +6,7 @@
 export const IDKEYS_FILE = 'idkeys';
 
 /** The URI-independent identity of a track: its path inside the picked folder, lower-case, "/" separated. '' = unknown. */
-export const keyOf = t => String((t && t.path) || '').replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase();
+export const keyOf = t => t && t.src ? '' : String((t && t.path) || '').replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase();
 
 /** Clean a value read from disk: { id: non-empty key string }. Anything else = {}. */
 export function cleanKeys(x) {

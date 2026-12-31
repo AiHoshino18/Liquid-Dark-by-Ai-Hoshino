@@ -17,12 +17,13 @@ export const formOf = s => (s.type === 'gdrive' ? (s.user ? 'gdrive' : 'gdriveli
 export const kindName = t => (t === 'files' ? 'Copied into the app' : t === 'gdrive' ? 'Google Drive' : (KINDS[t] || { name: t }).name);
 
 /** "auth: The server refused" -> { code, text } */
-export const splitErr = e => { const m = String((e && e.message) || e || '').replace(/^Error:\s*/, ''), x = m.match(/^(auth|unreachable|cert|notfound|server|input|proxy|busy|tokenauth):\s*([\s\S]*)$/); return x ? { code: x[1], text: x[2] } : { code: '', text: m }; };
+export const splitErr = e => { const m = String((e && e.message) || e || '').replace(/^Error:\s*/, ''), x = m.match(/^(auth|forbidden|unreachable|cert|notfound|server|input|proxy|busy|tokenauth):\s*([\s\S]*)$/); return x ? { code: x[1], text: x[2] } : { code: '', text: m }; };
 /** One sentence a person can act on. */
 export function errText(code, text, name = 'The server') {
   const t = String(text || '').trim();
   switch (code) {
     case 'auth': return 'Wrong user name or password, or this account may not open it.';
+    case 'forbidden': return 'This account may not open it.';
     case 'unreachable': return `${name} can not be reached. Is it switched on, and are you on the right Wi-Fi or VPN?`;
     case 'cert': return `${name} now shows a different security certificate. Sign in again to check it.`;
     case 'notfound': return t || 'That is not on the server.';

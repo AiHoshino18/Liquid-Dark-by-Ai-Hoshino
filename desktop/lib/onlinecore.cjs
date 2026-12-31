@@ -65,9 +65,9 @@ class Http {
   }
   close() { this.agent.destroy(); }
 }
-async function all(r, max = 64 << 20) { const l = []; let n = 0; try { for await (const b of r.stream) { l.push(b); n += b.length; if (n > max) { r.stream.destroy(); throw new NetError('server', 'The answer was too big'); } } } catch (e) { if (e instanceof NetError) throw e; throw new NetError('unreachable', 'The connection was cut'); } return Buffer.concat(l); }
+async function all(r, max = 64 << 20) { if (!r.stream) return Buffer.alloc(0); const l = []; let n = 0; try { for await (const b of r.stream) { l.push(b); n += b.length; if (n > max) { r.stream.destroy(); throw new NetError('server', 'The answer was too big'); } } } catch (e) { if (e instanceof NetError) throw e; throw new NetError('unreachable', 'The connection was cut'); } return Buffer.concat(l); }
 const good = r => r.status >= 200 && r.status < 300;
-const status = (r) => { const c = r.status, h = new URL(r.url).hostname; r.stream.resume(); return c === 401 || c === 403 ? new NetError('auth', `The server refused the sign-in (${c})`) : c === 404 || c === 410 ? new NetError('notfound', 'Not found on ' + h) : new NetError('server', `${h} answered with error ${c}`); };
+const status = (r) => { const c = r.status, h = new URL(r.url).hostname; r.stream.resume(); return c === 401 ? new NetError('auth', `The server refused the sign-in (${c})`) : c === 403 ? new NetError('forbidden', h + ' does not allow this (403)') : c === 404 || c === 410 ? new NetError('notfound', 'Not found on ' + h) : new NetError('server', `${h} answered with error ${c}`); };
 const jsonOf = async (r, what) => { const b = await all(r); try { return JSON.parse(b.toString('utf8')); } catch { throw new NetError('server', what); } };
 
 /** One file over HTTP with byte ranges -> { stream, size }. A server without ranges: the bytes before pos are read and dropped. */
@@ -200,7 +200,7 @@ class WebDav {
     }
   }
   login() { return firstThatAnswers(this.c.url, async u => { this.base = u; this.dg = null; await this.folder('', [], []); return { base: u, pass: this.c.pass, server: new URL(u).hostname }; }); }
-  async files(p) { const out = [], dirs = [''], seen = new Set(); while (dirs.length) { const d = dirs.shift(); if (seen.has(d) || /(^|\/)\./.test(d) || d.includes('@eaDir')) continue; seen.add(d); await this.folder(d, out, dirs); p(out.length, 0); } return out; }
+  async files(p) { const out = [], dirs = [''], seen = new Set(); while (dirs.length) { const d = dirs.shift(); if (seen.has(d) || /(^|\/)\./.test(d) || d.includes('@eaDir')) continue; seen.add(d); try { await this.folder(d, out, dirs); } catch (e) { if (!d || !['forbidden', 'notfound'].includes(e.code)) throw e; } p(out.length, 0); } return out; }
   open(id, pos, len) { return openHttp(h => this.send('GET', this.at(id), h), pos, len); }
   async cover(id) { return all(await this.open(id, 0)); }
   async lyrics() { return ''; }
