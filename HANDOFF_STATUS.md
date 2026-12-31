@@ -7,6 +7,12 @@
 
 
 
+## v410 Search in Settings + step-by-step Google Drive guide - version stays 0.210.0
+WHAT: src/setsearch.js (matching, other words = ALIAS); main.js setIndex() reads the rows from the HTML of the Settings page and its sub-pages (SET_PAGES), setGo() opens the page and lights the row up; online.js KINDS.*.steps.
+FILES: src/setsearch.js, src/main.js, src/online.js, src/styles/app.css, OnlineCore.java + desktop/lib/onlinecore.cjs (7-day text), tests/settings-search.test.mjs.
+WHY: owner: too many settings to scroll; people got stuck in Google Cloud (enable the API, test user, Continue).
+DO NOT REDO: a new Settings sub-page must be added to SET_PAGES.
+
 ## v409 The app opens on an old Android System WebView - version stays 0.210.0
 WHAT: src/oldweb.js (first import of main.js) adds Object.hasOwn where it is missing (WebView below 93). FILES: src/oldweb.js, src/main.js, tests/old-webview.test.mjs, online-library-test.yml (Android 12 and 13 too). WHY: black page on Android 12 with WebView 91.
 DO NOT REDO: keep oldweb.js the first import; a newer browser function needs a stand-in there.

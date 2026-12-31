@@ -35,6 +35,7 @@ import * as ZR from './zipread.js';   // (PLAYLIST_WANT: playlist zips)   // ope
 import { zipFiles, safeName, stamp as dateStamp } from './transfer.js';
 import { shouldCheck, changeText } from './autocheck.js';
 import { makeOnline } from './online.js';
+import { findSettings } from './setsearch.js';
 import { scanView, feedPace } from './scanview.js';
 import { FAV_FILE, cleanFavs, isFav, toggleFav, favTracks } from './favorites.js';
 import { SLEEP_MINUTES, SLEEP_MAX, cleanMinutes, parseSleepInput, pillText, setText } from './sleep.js';
@@ -1013,6 +1014,7 @@ const sub = {
     const row = (t, d, right = '') => `<div class="setrow"><div class="tx"><b>${t}</b>${d ? `<span>${d}</span>` : ''}</div>${right}</div>`;
     const tg = (k, on) => `<button class="toggle ${on ? 'on' : ''}" data-act="tg" data-k="${k}"></button>`;
     return `${id === 'page' ? '<h1 class="large setpage-h">Settings</h1>' : `<div class="top"><button class="gbtn" data-act="back">${I.back}</button><b style="font-size:1.25rem">Settings</b><span style="width:44px"></span></div>`}
+    ${setBar()}
     <div class="setcols"><div class="profile"><button class="pfmain" data-act="pfpick" aria-label="Choose profile picture, GIF or video"><span class="avatar">${pfHtml() || '<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4.5 20c.9-4 4-6 7.5-6s6.6 2 7.5 6"/></svg>'}</span></button>
       ${set.userName && !nameEdit ? `<button class="tx pfnamebtn" data-act="nameedit" aria-label="Your name is ${escH(set.userName)}. Tap to change it"><b>${escH(set.userName)}</b><span>Tap your name to change it</span></button>`
         : `<span class="tx"><b>${set.userName ? 'Change your name' : 'Your name'}</b><span>Shown in the Home greeting. Tap the picture for a photo, GIF or video.</span><input class="pfname" id="pfname" type="text" maxlength="24" value="${escH(set.userName || '')}" placeholder="Type your name" autocomplete="given-name" autocapitalize="words" aria-label="Your name, shown in the Home greeting"><span class="pfbtns"><button class="chip sel" data-act="name-save">Save</button>${set.userName ? '<button class="chip" data-act="name-cancel">Cancel</button><button class="chip" data-act="name-rm">Remove name</button>' : ''}</span></span>`}${pfHtml() ? '<button class="chip" data-act="pfrm">Remove</button>' : ''}</div>
@@ -1574,6 +1576,27 @@ function lyPrevStart() {   // the Lyrics animation page: a small copy of the lyr
    at once in place (scroll kept, no entrance animation) and the tapped switch keeps its look; if only the switch changed, nothing else is touched. */
 let subInner = '';
 const toggleless = h => String(h).replace(/class="toggle[^"]*"/g, 'class="toggle"');
+/* ---------- search in Settings (src/setsearch.js): the rows are read from the pages' own HTML ---------- */
+let setQ = '', setIdx = null, setHits = [];
+const SET_PAGES = { animation: 'Liquid glass & animation', homeset: 'Home screen', bgset: 'Background picture or GIF', npui: 'Player screen', navcustom: 'Customize navigation', lysize: 'Text size', lyranim: 'Lyrics animation', online: 'Online library', widgets: 'Widgets', phoneinfo: Native.isDesktop ? 'PC info' : 'Phone info' };
+const rowTitle = r => { const b = r.querySelector('b'); if (!b) return ''; const c = b.cloneNode(true); c.querySelectorAll('em,input,span').forEach(x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
+const setRows = el => [...el.querySelectorAll('.setrow,.animrow')].filter(r => !r.closest('#setres') && rowTitle(r));
+function setIndex() {
+  const out = [], read = (page, html) => { const t = document.createElement('template'); t.innerHTML = html; let section = ''; const rows = new Set(setRows(t.content));
+    for (const e of t.content.querySelectorAll('.sethead,.setrow,.animrow')) if (e.classList.contains('sethead')) section = e.textContent.trim(); else if (rows.has(e)) out.push({ title: rowTitle(e), text: e.textContent, desc: ((e.querySelector('.tx>span') || {}).textContent || '').trim(), section, page, pageName: page ? SET_PAGES[page] : '' }); };
+  const q = setQ; setQ = ''; try { read('', sub.settings('page')); for (const p of Object.keys(SET_PAGES)) if (sub[p] && !(Native.isDesktop && p === 'widgets')) try { read(p, sub[p]()); } catch (e) { logLine('W', 'settings search: ' + p + ': ' + e.message); } } finally { setQ = q; }
+  return out;
+}
+function setResHtml() {
+  if (!setQ.trim()) return ''; setIdx = setIdx || setIndex(); setHits = findSettings(setIdx, setQ);
+  return setHits.length ? `<div class="setcard">${setHits.map((r, i) => `<button class="setrow" data-act="setgo" data-i="${i}" style="width:100%;text-align:left"><span class="tx"><b>${escH(r.title)}</b>${r.desc ? `<span class="setdesc">${escH(r.desc)}</span>` : ''}<span class="setwhere">${escH(['Settings', r.page ? r.pageName : '', r.section].filter(Boolean).join(' › '))}</span></span>${I.chev}</button>`).join('')}</div>` : `<div class="empty">No setting found for “${escH(setQ.trim())}”</div>`;
+}
+const setBar = () => `<div class="setfind${setQ.trim() ? ' on' : ''}" id="setfind"><label class="searchpill">${I.search}<input id="setq" type="text" aria-label="Search settings" placeholder="Search settings" value="${escH(setQ)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"><button class="setx" data-act="setq-clear" aria-label="Clear the search">✕</button></label><div id="setres" aria-live="polite">${setResHtml()}</div></div>`;
+function setFind(v) { if (!setQ.trim()) setIdx = null; setQ = v; const f = $('#setfind'), r = $('#setres'); if (!f || !r) return; f.classList.toggle('on', !!v.trim()); r.innerHTML = setResHtml(); const sc = $('#sub .screen'); if (sc && v.trim()) sc.scrollTop = 0; subInner = ''; }
+function setGo(r) {   // to the setting itself: its page opens, the row scrolls into view and lights up
+  if (!r) return; if (document.activeElement) document.activeElement.blur(); if (r.page) push(r.page); else { setQ = ''; renderSub(true); }
+  requestAnimationFrame(() => { const el = setRows($('#sub')).find(x => rowTitle(x) === r.title); if (!el) return; el.scrollIntoView({ block: 'center' }); el.classList.add('setflash'); setTimeout(() => el.classList.remove('setflash'), 1800); });
+}
 function syncPage(b) {
   const top = stack[stack.length - 1]; if (!top || !sub[top.t]) return;
   let html; try { html = sub[top.t](top.id); } catch { return; }
@@ -1590,6 +1613,7 @@ function renderSub(keep = false, back = false) { try { autoSoon(); } catch {} tr
   if (!top) { el.innerHTML = ''; if (back) $('#main').scrollTop = mainY; return; }
   // v145: the Credits picture and the About logo are the SAME DOM nodes before and after a rebuild: nothing is re-decoded and a GIF does not restart.
   const liveNodes = ['lf-credit-gif-pic', 'lf-about-logo'].map(id => document.getElementById(id)).filter(n => n && el.contains(n));
+  const ae = document.activeElement, typing = keep && ae && ae.id === 'setq' ? [ae.selectionStart, ae.selectionEnd] : null;
   const inner = sub[top.t](top.id); subInner = inner;   // v395: what the page shows now (syncPage compares against it)
   const subHtml = `<div class="screen sub${keep || back ? ' still' : ''}">${inner}</div>`;
   if (keep && ['lstats', 'lall', 'ldetail', 'lwrap'].includes(top.t) && el.firstChild) morphHtml(el, subHtml);   // v149: the live refresh of the listening screens patches what changed, nothing blinks
@@ -1597,12 +1621,13 @@ function renderSub(keep = false, back = false) { try { autoSoon(); } catch {} tr
   for (const old of liveNodes) { const fresh = document.getElementById(old.id); if (fresh && fresh !== old) fresh.replaceWith(old); }
   if (liveNodes.length) { creditPicShow(); syncAppLogo(); }
   if (keep || back) { const sc = $('#sub .screen'); if (sc) sc.scrollTop = y; }
+  if (typing) { const q = $('#setq'); if (q) { q.focus(); try { q.setSelectionRange(typing[0], typing[1]); } catch {} } }   // a live refresh does not end typing in the Settings search
   initDemoBar(); lyPrevStart();
 }
 const rememberScroll = () => { const top = stack[stack.length - 1], sc = top ? $('#sub .screen') : $('#main'); const y = sc ? sc.scrollTop : 0; if (top) top.y = y; else mainY = y; };
 const push = (t, id) => { rememberScroll(); stack.push({ t, id }); renderSub(); };
 const goBack = () => { stack.pop(); renderSub(false, true); };   // Bug 6
-const openSettingsPage = () => { const top = stack[stack.length - 1]; if (top && top.t === 'settings' && top.id === 'page') return; rememberScroll(); stack = [{ t: 'settings', id: 'page' }]; renderSub(); };   // v287: Settings as its own page (the glass bar's Settings icon): it replaces the screens underneath, like switching to Home or Albums
+const openSettingsPage = () => { const top = stack[stack.length - 1]; if (top && top.t === 'settings' && top.id === 'page') return; rememberScroll(); setQ = ''; stack = [{ t: 'settings', id: 'page' }]; renderSub(); };   // v287: Settings as its own page (the glass bar's Settings icon): it replaces the screens underneath, like switching to Home or Albums
 const keepFocus = (root, fn) => {   // D2: a re-render must not drop the focused button
   const a = document.activeElement; let sel = '', k = 0;
   if (a && a !== document.body && root.contains(a)) { sel = a.id ? '#' + a.id : a.dataset && a.dataset.act ? `[data-act="${a.dataset.act}"]` : ''; if (sel) k = [...root.querySelectorAll(sel)].indexOf(a); }
@@ -4795,6 +4820,8 @@ document.addEventListener('click', e => {
     case 'npreset': setNpCover(0, true); break;
     case 'navcustom': push('navcustom'); break;
     case 'setsub': push(d.sub); break;
+    case 'setgo': setGo(setHits[+d.i]); break;
+    case 'setq-clear': e.preventDefault(); setFind(''); { const q = $('#setq'); if (q) { q.value = ''; q.focus(); } } break;
     case 'lyquick': set.lyQuick = ['ask', 'file', 'app'].includes(d.v) ? d.v : 'ask'; applySettings(); renderSub(true); break;   // v335
     case 'albnum': set.albNum = ['tag', 'pos', 'off'].includes(d.v) ? d.v : 'tag'; applySettings(); renderSub(true); break;   // v332
     case 'npui-tg': set.npUi = npToggle(set.npUi, d.k); applySettings(); renderSub(true); renderNP(); break;   // v325
@@ -4849,6 +4876,8 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pfname') { nameSave(); return; } if (e.key === 'Enter' && e.target.id === 'hsren') { homeRenSave(); return; } if (e.key === 'Enter' && e.target.id === 'q') { set.recent = addRecent(set.recent, e.target.value); applySettings(); e.target.blur(); } });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'setq') setFind(e.target.value); });
+document.addEventListener('keydown', e => { if (e.target && e.target.id === 'setq') { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { e.stopPropagation(); e.target.value = ''; setFind(''); } } }, true);
 document.addEventListener('input', e => { if (e.target && e.target.id === 'acq') { acTyped = e.target.value; const sg = $('#acsug'); if (sg) sg.innerHTML = acSugHtml(); if (artistName(E(acTyped.trim()))) acRun(acTyped); } });   // v399: an exact artist name checks at once
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'acq') { e.preventDefault(); acTyped = e.target.value; acRun(acTyped); e.target.blur(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'lyedq') { e.preventDefault(); lytFind(); } });   // v327: Enter in the search box finds the next match
@@ -4992,6 +5021,7 @@ updGateRestorePromise = updGateRestore().catch(() => {}); startAppLogoWatcher();
 // T18: coming back to the app = maybe check for new music (autoCheck itself limits this to once per 10 minutes)
 // v90: coming back to the app also re-reads the sleep timer (it may have fired while the app was away)
 if (Native.isNative) import('@capacitor/app').then(({ App }) => { App.addListener('appStateChange', ({ isActive }) => { if (isActive) { clearInstalledBuildCache(); autoCheck(); checkLatestPopup({ force: true }).catch(() => {}); bgAllowCheck(); checkLatestAppLogo({ force: true }).catch(() => {}); startUpdateCheck().catch(() => {}); updRefresh().catch(() => {}); Native.getSleepTimer().then(renderNP).catch(() => {}); } }); return App.addListener('backButton', () => {
+    { const tp = stack[stack.length - 1]; if (tp && tp.t === 'settings' && setQ.trim() && !$('#sheet').innerHTML && !$('#np').classList.contains('open')) { const q = $('#setq'); if (q) q.value = ''; setFind(''); return; } }   // Back ends the Settings search first
   if (bgAllowClose()) return;
   if (closeTop()) return;
   if (stack.length) { plEdit = false; goBack(); }

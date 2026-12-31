@@ -5,6 +5,9 @@
 # Liquid Dark: HANDOFF [v148]  (lives at `docs/HANDOFF.md` since v45; read this first; old long notes: docs/archive/HISTORY_v25.md, incl. the full v27 / v28 / v29 / v30 notes at the end)
 
 
+## Session: v410 Search in Settings + Google Drive guide - version stays 0.210.0
+See HANDOFF_STATUS.md v410.
+
 ## Session: v409 Old WebViews - version stays 0.210.0
 src/oldweb.js: the app opens on WebView 91. See HANDOFF_STATUS.md v409.
 

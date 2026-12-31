@@ -588,7 +588,7 @@ final class OnlineCore {
       try (Response r = http.call(new Request.Builder().url(googleToken).post(b).build())) {
         JSONObject o; try { o = new JSONObject(new String(all(r.body().byteStream(), 1 << 20), StandardCharsets.UTF_8)); } catch (org.json.JSONException e) { throw new NetError("server", "Google answered with error " + r.code()); }
         if (r.isSuccessful() && !o.optString("access_token").isEmpty()) return o;
-        String e = o.optString("error"); throw new NetError("input", e.equals("invalid_grant") ? "Google signed this app out. Sign in with Google again." : e.startsWith("invalid_client") || e.equals("unauthorized_client") ? "Google does not know this client ID and secret. Copy both again." : "Google said: " + o.optString("error_description", e));
+        String e = o.optString("error"); throw new NetError("input", e.equals("invalid_grant") ? "Google signed this app out. Sign in with Google again. (A project in Testing is signed out every 7 days: the last step of the guide stops that.)" : e.startsWith("invalid_client") || e.equals("unauthorized_client") ? "Google does not know this client ID and secret. Copy both again." : "Google said: " + o.optString("error_description", e));
       }
     }
     private Request.Builder sign(Request.Builder b, boolean fresh) throws IOException {

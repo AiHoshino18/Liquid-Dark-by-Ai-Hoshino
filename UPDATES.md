@@ -10,6 +10,10 @@
 
 
 
+## v410 Search in Settings, and a full Google Drive guide
+- Settings has a search box at the top: type a word and tap the result; the setting opens and lights up. It also looks inside the sub-pages (Home screen, Player screen, Online library and the others).
+- Google Drive folder link and sign-in now have every step, with links: enabling the Google Drive API, the API key settings, adding yourself as a test user, what to tap at “Google hasn't verified this app”, and how to avoid being signed out after 7 days.
+
 ## v409 Blank page on phones with an old WebView
 - On a phone whose Android System WebView was never updated (Android 12 came with version 91) the app stayed black. It opens now.
 

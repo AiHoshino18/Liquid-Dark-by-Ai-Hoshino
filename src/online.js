@@ -8,9 +8,26 @@ export const KINDS = {
   webdav: { name: 'WebDAV or Nextcloud', sub: 'A music folder on Nextcloud, ownCloud, a NAS or any WebDAV server.', hint: 'Address of the folder, like https://my.cloud/remote.php/dav/files/me/Music', user: 'User name', pass: 'Password (Nextcloud: an app password)', needUser: false },
   smb: { name: 'Shared folder (PC or NAS)', sub: 'A folder shared in your home network: Windows, Mac, Synology, QNAP, Samba.', hint: 'Address, like 192.168.1.5/Music', user: 'User name (empty = guest)', pass: 'Password', needUser: false },
   gdrivelink: { type: 'gdrive', group: 'g', name: 'Google Drive folder link', sub: 'A whole folder you shared as “Anyone with the link”. New songs show up by themselves.', hint: 'Folder link', pass: 'Google API key', needUser: false,
-    help: 'In Google Drive, share the folder as “Anyone with the link” and copy the link. The free API key comes from console.cloud.google.com: make a project, switch on “Google Drive API”, then Credentials > Create credentials > API key.' },
+    steps: [
+      'In Google Drive: the folder\'s ⋮ > Share > General access > <b>Anyone with the link</b>, then Copy link.',
+      'Open <a href="https://console.cloud.google.com/">console.cloud.google.com</a> and sign in. Pick a project at the top, or make a new one with any name. It is free: ignore “Free trial ended” and “Activate”.',
+      '<a href="https://console.cloud.google.com/apis/library/drive.googleapis.com">Google Drive API</a>: tap <b>Enable</b>. By hand: APIs &amp; Services > Library, search “Google Drive API” (it is under Google Workspace).',
+      '<a href="https://console.cloud.google.com/apis/credentials">Credentials</a> > Create credentials > <b>API key</b>.',
+      'Under “Select API restrictions” tick <b>Google Drive API</b> and tap OK. Leave “Application restrictions” on <b>None</b>. Tap Create.',
+      'Copy the key. Paste the link and the key below. Keep the key to yourself.',
+    ] },
   gdrive: { type: 'gdrive', group: 'g', name: 'Google Drive sign-in', sub: 'Your own private Drive, or one folder of it, with your Google account. New songs show up by themselves.', hint: 'Folder link (empty = all of your Drive)', user: 'Client ID', pass: 'Client secret', needUser: true, google: true,
-    help: 'Once, at console.cloud.google.com: make a project, switch on “Google Drive API”, fill in the consent screen, press Publish app, then Credentials > Create credentials > OAuth client ID > Desktop app. Paste its ID and secret here. Google then warns that the app is not verified: that is your own project, tap Advanced to go on. If the page keeps loading at the end, just come back to Liquid Dark.' },
+    steps: [
+      'Open <a href="https://console.cloud.google.com/">console.cloud.google.com</a> and sign in. Pick a project at the top, or make a new one with any name. It is free: ignore “Free trial ended” and “Activate”.',
+      '<a href="https://console.cloud.google.com/apis/library/drive.googleapis.com">Google Drive API</a>: tap <b>Enable</b>. By hand: APIs &amp; Services > Library, search “Google Drive API” (it is under Google Workspace).',
+      '<a href="https://console.cloud.google.com/auth/overview">OAuth consent screen</a> > Get started: any app name, your email, Audience <b>External</b>, your email again, then Create.',
+      '<a href="https://console.cloud.google.com/auth/audience">Audience</a> > Test users > <b>Add users</b>: type the Gmail address of the Drive you want to use, then Save. Without this Google blocks the sign-in.',
+      '<a href="https://console.cloud.google.com/auth/clients">Clients</a> > Create client > Application type <b>Desktop app</b> > Create.',
+      'Copy the <b>Client ID</b> and the <b>Client secret</b> right away (the secret is shown only once) and paste both below. Keep them to yourself.',
+      'Tap Sign in with Google below. At “Google hasn\'t verified this app” tap <b>Continue</b>, not Back to safety: it is your own project. Tap Continue again when it asks for access to your Drive.',
+      'Come back to Liquid Dark. If the page in the browser keeps loading, come back anyway.',
+      'To stay signed in: while the project is in “Testing”, Google signs you out after 7 days. Fill in what <a href="https://console.cloud.google.com/auth/branding">Branding</a> asks for, then Audience > <b>Publish app</b>, and sign in here once more. The warning then has Advanced > Go to … instead of Continue.',
+    ] },
 };
 /** Which form a connected server uses. */
 export const formOf = s => (s.type === 'gdrive' ? (s.user ? 'gdrive' : 'gdrivelink') : s.type);
@@ -86,7 +103,7 @@ export function makeOnline({ Native, pc = false, $, sheetHtml, closeSheet, toast
   function connectSheet(kind, s, keep) {
     const k = KINDS[kind], f = keep || { kind, type: k.type || kind, id: s ? s.id : '', url: s ? s.url : '', user: s ? s.user : '', pass: '', name: s ? s.name : '', pin: '' }; form = f;
     $('#sheet').innerHTML = sheetHtml(`<b>${s ? 'Sign in again' : k.name}</b>
-      ${k.help ? `<p>${k.help}</p>` : ''}${field('onl-url', k.group ? 'Folder link' : 'Address', f.url, { hint: k.hint, mode: 'url' })}${k.user ? field('onl-user', k.user, f.user) : ''}${field('onl-pass', k.pass, f.pass, { type: 'password' })}${field('onl-name', 'Name in the app (optional)', f.name)}
+      ${k.steps ? `<details class="onlsteps"${s ? '' : ' open'}><summary>How to set it up, step by step</summary><ol>${k.steps.map(x => `<li>${x}</li>`).join('')}</ol></details>` : ''}${field('onl-url', k.group ? 'Folder link' : 'Address', f.url, { hint: k.hint, mode: 'url' })}${k.user ? field('onl-user', k.user, f.user) : ''}${field('onl-pass', k.pass, f.pass, { type: 'password' })}${field('onl-name', 'Name in the app (optional)', f.name)}
       <p id="onlmsg" role="status" aria-live="polite"></p><div class="actions"><button data-act="sheet-close">Cancel</button><button data-act="onl-connect">${k.google ? 'Sign in with Google' : 'Connect'}</button></div>`);
   }
   let going = null;   // the form that is being sent: another one may be opened meanwhile (a Google sign-in can wait for minutes)

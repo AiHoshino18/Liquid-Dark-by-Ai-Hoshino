@@ -210,7 +210,7 @@ const G = { api: 'https://www.googleapis.com', token: 'https://oauth2.googleapis
 const FOLDER = 'application/vnd.google-apps.folder';
 async function googleToken(h, form) {
   const r = await h.send('POST', G.token, { 'Content-Type': 'application/x-www-form-urlencoded' }, Buffer.from(new URLSearchParams(form).toString())), ok = good(r), o = await jsonOf(r, 'Google answered with error ' + r.status); if (ok && o.access_token) return o; const e = String(o.error || '');
-  throw new NetError('input', e === 'invalid_grant' ? 'Google signed this app out. Sign in with Google again.' : e.startsWith('invalid_client') || e === 'unauthorized_client' ? 'Google does not know this client ID and secret. Copy both again.' : 'Google said: ' + (o.error_description || e));
+  throw new NetError('input', e === 'invalid_grant' ? 'Google signed this app out. Sign in with Google again. (A project in Testing is signed out every 7 days: the last step of the guide stops that.)' : e.startsWith('invalid_client') || e === 'unauthorized_client' ? 'Google does not know this client ID and secret. Copy both again.' : 'Google said: ' + (o.error_description || e));
 }
 class GDrive {
   constructor(c) {
