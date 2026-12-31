@@ -10,6 +10,10 @@
 
 
 
+## v408 Online library on Android 15
+- Leaving the app while it reads a server no longer stops the reading: a small notification shows while it runs.
+- Google sign-in and anything else that was asked while the app was not on the screen waits until you are back, instead of failing.
+
 ## v407 Online library: your servers and Google Drive
 - New in Settings > Library > Online library: connect Jellyfin, Navidrome or any Subsonic server, WebDAV or Nextcloud, a shared folder on a PC or NAS, and Google Drive. The songs show up next to the ones on the phone, with covers and lyrics.
 - Google Drive works three ways: pick songs (they are copied to the phone), a shared folder link, or signing in with your Google account.

@@ -92,6 +92,16 @@ final class OnlineCore {
     else java.net.Authenticator.setDefault(null);
   }
 
+  /* ================= not on the screen ================= */
+  /** Android 15 cuts the internet of an app that is not on the screen (and plays nothing). true = that is the case now. Set by OnlineHub. */
+  interface Away { boolean cut(); }
+  static volatile Away away;
+  /** After a failed connection: the app was not on the screen -> waits until it is back (at most 10 minutes), then true = try again. false = it was a real failure. */
+  static boolean waitBack() {
+    Away a = away; if (a == null || !a.cut()) return false; long end = System.currentTimeMillis() + 10 * 60000L;
+    try { while (a.cut()) { if (System.currentTimeMillis() > end) return false; Thread.sleep(400); } Thread.sleep(800); return true; } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+  }
+
   /* ================= HTTP ================= */
   static String hex(byte[] b) { StringBuilder s = new StringBuilder(); for (byte x : b) s.append(String.format(Locale.ROOT, "%02x", x & 0xff)); return s.toString(); }
   static String md5(String s) { try { return hex(MessageDigest.getInstance("MD5").digest(s.getBytes(StandardCharsets.UTF_8))); } catch (Exception e) { throw new IllegalStateException(e); } }
@@ -141,13 +151,14 @@ final class OnlineCore {
       } catch (Exception e) { throw new NetError("server", "Secure connections are not available: " + e.getMessage(), e); }
     }
     Response call(Request r) throws IOException {
-      try { return c.newCall(r).execute(); }
+      for (;;) try { return c.newCall(r).execute(); }
       catch (javax.net.ssl.SSLException e) {
         if (!trust.seen.isEmpty() && (e instanceof javax.net.ssl.SSLHandshakeException || e instanceof javax.net.ssl.SSLPeerUnverifiedException)) throw new NetError("cert", trust.seen, e);
         throw new NetError("unreachable", "The secure connection failed: " + e.getMessage(), e);
       }
       catch (NetError e) { throw e; }
       catch (IOException e) {
+        if (waitBack()) continue;
         String m = String.valueOf(e.getMessage()), l = m.toLowerCase(Locale.ROOT);
         if (proxy != null && (l.contains("proxy") || l.contains("socks") || l.contains("407") || l.contains(proxy.host.toLowerCase(Locale.ROOT)))) throw new NetError("proxy", "The proxy did not work: " + m, e);
         if (e instanceof java.net.UnknownHostException) throw new NetError("unreachable", "No server was found at " + r.url().host(), e);
@@ -693,7 +704,10 @@ final class OnlineCore {
       }
       return new NetError("unreachable", host + " did not answer (" + e.getMessage() + ")", e);
     }
-    private synchronized com.hierynomus.smbj.share.DiskShare disk() throws IOException {
+    private com.hierynomus.smbj.share.DiskShare disk() throws IOException {
+      for (;;) try { return connected(); } catch (NetError e) { if (!"unreachable".equals(e.code) || !waitBack()) throw e; }
+    }
+    private synchronized com.hierynomus.smbj.share.DiskShare connected() throws IOException {
       if (disk != null && con != null && con.isConnected() && disk.isConnected()) return disk;
       closeAll();
       try {

@@ -244,6 +244,8 @@ open(g, 'w').write(s)
 m = 'android/app/src/main/AndroidManifest.xml'; s = open(m).read()
 if '.OnlineProvider' not in s:
     assert '</application>' in s; s = s.replace('</application>', '<provider android:name=".OnlineProvider" android:authorities="com.liquid.flacplayer.online" android:exported="false"/>\n    </application>', 1)
+if '.OnlineSyncService' not in s:
+    s = s.replace('</application>', '<service android:name=".OnlineSyncService" android:exported="false" android:foregroundServiceType="dataSync"/>\n    </application>', 1)
 if 'usesCleartextTraffic' not in s:
     assert '<application' in s; s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)   # a server at home has no https; OnlineCore never picks http for an internet address by itself
 open(m, 'w').write(s)

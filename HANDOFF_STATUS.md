@@ -7,6 +7,12 @@
 
 
 
+## v408 Online library on Android 15 - version stays 0.210.0
+WHAT: OnlineSyncService (foreground service, type dataSync) runs while a server is read; OnlineCore.waitBack(): a failed connection while the app is not on the screen waits until it is back, then tries again.
+FILES: native-android/OnlineSyncService.java, OnlineCore.java, OnlineHub.java, scripts/install-native.sh, scripts/verify-native-patches.py, tests/online/phone.mjs.
+WHY: Android 15 cuts the internet of an app that is not on the screen, so a reading or a Google sign-in could fail.
+DO NOT REDO: startForeground must stay the first thing in onStartCommand; stop the service only through end().
+
 ## v407 Online library: Jellyfin, Navidrome / Subsonic, WebDAV / Nextcloud, shared folders (SMB), Google Drive - version stays 0.210.0
 WHAT:
 - Settings > Library > Online library: connect Jellyfin, Navidrome or any Subsonic server, WebDAV / Nextcloud, a shared folder on a PC or NAS, or Google Drive (folder link + API key, or Google sign-in). "Pick songs" copies songs from Google Drive or any app through Android's file picker. Optional HTTP or SOCKS5 proxy.

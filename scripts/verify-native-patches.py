@@ -39,7 +39,7 @@ for k, label in [('androidx.media3.session.MediaLibraryService', 'PlaybackServic
     if k not in man: bad.append('manifest: %s' % label)
 for dep in ['com.squareup.okhttp3:okhttp:', 'com.hierynomus:smbj:', 'androidx.media3:media3-datasource:']:   # online library
     if dep not in gr: bad.append('gradle: %s dependency' % dep.rstrip(':'))
-for k, label in [('.OnlineProvider', 'OnlineProvider'), ('android:usesCleartextTraffic="true"', 'http:// servers at home')]:
+for k, label in [('.OnlineProvider', 'OnlineProvider'), ('.OnlineSyncService', 'OnlineSyncService'), ('android:usesCleartextTraffic="true"', 'http:// servers at home')]:
     if k not in man: bad.append('manifest: %s' % label)
 if 'lf_black' not in st: bad.append('res: black splash theme (styles.xml)')
 if 'lf_update_files' not in rd('app/src/main/res/xml/file_paths.xml'): bad.append('res: file_paths.xml update path')

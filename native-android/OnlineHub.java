@@ -58,6 +58,7 @@ final class OnlineHub {
     ctx = c; dir = new File(c.getFilesDir(), "online"); dir.mkdirs();
     JSONObject o = read(new File(dir, "sources.json")); conf = o == null ? new JSONObject() : o;
     if (conf.optJSONArray("sources") == null) try { conf.put("sources", new JSONArray()); } catch (Exception ignored) { }
+    OnlineCore.away = () -> { android.app.ActivityManager.RunningAppProcessInfo i = new android.app.ActivityManager.RunningAppProcessInfo(); android.app.ActivityManager.getMyMemoryState(i); return i.importance > android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE; };   // playing music or OnlineSyncService count as "here"
     try { applyProxy(); } catch (Throwable t) { Log.w("LiquidNative", "online: proxy not applied: " + t); }
   }
 
@@ -250,6 +251,8 @@ final class OnlineHub {
   JSONObject sync(String sid, Tools tools, Tell tell) throws Exception {
     if (FILES.equals(sid)) return new JSONObject();
     if (busy.putIfAbsent(sid, "1") != null) throw new OnlineCore.NetError("busy", "This server is being read already");
+    final boolean[] shown = { false, false };   // { notification on, reading over }: a quick check for new songs shows nothing
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { synchronized (shown) { if (!shown[1]) { shown[0] = true; OnlineSyncService.begin(ctx); } } }, 2500);
     try {
       tell.at("list", 0, 0);
       OnlineCore.Source s = client(sid); JSONObject prev = list(sid); Map<String, JSONObject> old = new HashMap<>(); JSONArray pa = prev.optJSONArray("tracks");
@@ -258,7 +261,7 @@ final class OnlineHub {
       List<JSONObject> api = s.songs(prog); JSONObject r = api != null ? readApi(sid, s, api, old, tools, tell) : readFiles(sid, s, s.files(prog), old, tools, tell);
       errors.remove(sid); return r;
     } catch (Exception e) { errors.put(sid, e instanceof OnlineCore.NetError ? ((OnlineCore.NetError) e).code + ": " + e.getMessage() : "server: " + e.getMessage()); throw e; }
-    finally { busy.remove(sid); }
+    finally { busy.remove(sid); synchronized (shown) { shown[1] = true; if (shown[0]) OnlineSyncService.end(); } }
   }
 
   private static JSONObject result(JSONArray t, int skipped, int failed) throws Exception { return new JSONObject().put("at", System.currentTimeMillis()).put("skipped", skipped).put("failed", failed).put("tracks", t); }

@@ -5,6 +5,9 @@
 # Liquid Dark: HANDOFF [v148]  (lives at `docs/HANDOFF.md` since v45; read this first; old long notes: docs/archive/HISTORY_v25.md, incl. the full v27 / v28 / v29 / v30 notes at the end)
 
 
+## Session: v408 Online library on Android 15 - version stays 0.210.0
+Reading goes on when the app is left (OnlineSyncService); requests made while away wait. See HANDOFF_STATUS.md v408.
+
 ## Session: v407 Online library - version stays 0.210.0
 Servers and Google Drive in the library: OnlineCore / OnlineHub / OnlineProvider / OnlineDataSource (Java) and src/online.js. See HANDOFF_STATUS.md v407. Real servers + a real Android: tests/online/ and online-library-test.yml.
 
