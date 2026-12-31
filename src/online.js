@@ -116,7 +116,7 @@ export function makeOnline({ Native, pc = false, $, sheetHtml, closeSheet, toast
   }
   function proxySheet() {
     const p = (st && st.proxy) || {}, ty = p.type === 'socks5' ? 'socks5' : 'http';
-    $('#sheet').innerHTML = sheetHtml(`<b>Proxy</b><p>For Jellyfin, Navidrome and WebDAV servers. Shared folders at home always connect directly.</p>
+    $('#sheet').innerHTML = sheetHtml(`<b>Proxy</b><p>For Jellyfin, Navidrome, WebDAV and connected Google Drive folders. Shared folders at home always connect directly.</p>
       <div class="setrow onlsw"><div class="tx"><b>Use a proxy</b></div><button class="toggle ${p.on ? 'on' : ''}" id="onl-pon" data-act="onl-pon" aria-label="Use a proxy"></button></div>
       <div class="hsseg gearseg" id="onl-pty">${[['http', 'HTTP'], ['socks5', 'SOCKS5']].map(([v, l]) => `<button class="chip ${ty === v ? 'sel' : ''}" data-act="onl-pty" data-v="${v}">${l}</button>`).join('')}</div>
       ${field('onl-ph', 'Host', p.host || '', { hint: 'Like 10.0.0.2' })}${field('onl-pp', 'Port', p.port || '', { mode: 'numeric', hint: 'Like 8080' })}${field('onl-pu', 'User name (optional)', p.user || '')}${field('onl-pw', 'Password (optional)', '', { type: 'password', hint: p.hasPass ? 'Saved. Type to change it' : '' })}

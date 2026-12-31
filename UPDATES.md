@@ -15,6 +15,7 @@
 - Google Drive works three ways: pick songs (they are copied to the phone), a shared folder link, or signing in with your Google account.
 - In the Windows app too.
 - Optional proxy (HTTP or SOCKS5). Passwords are stored encrypted on the phone. New songs on a server are found when the app opens.
+- Layout fixes: the Wrapped banner shows its name again, covers in a row line up, long button labels fit.
 
 ## v406 Every music format named on Home and in Settings
 - The "No music yet" box on Home and Settings › Music folder now list every format Liquid Dark plays: FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV (they used to say only FLAC, MP3 and AAC).

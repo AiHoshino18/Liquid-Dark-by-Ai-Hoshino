@@ -10,7 +10,7 @@ async function attach() {
     const l = await (await fetch('http://127.0.0.1:9333/json')).json(), pg = l.find(x => x.type === 'page' && /localhost/.test(x.url)); if (!pg) throw 0;
     ws = new WebSocket(pg.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); ws.onmessage = e => { const m = JSON.parse(e.data), f = open.get(m.id); if (f) { open.delete(m.id); f(m); } };
     if (await js('!!(window.Capacitor && document.querySelector("#main"))')) { await js(`(() => { const P = Capacitor.Plugins.LiquidNative || Capacitor.registerPlugin('LiquidNative'); window.P = P; window.E = { pos: 0, err: null }; P.addListener('onProgress', e => { E.pos = e.pos; }); P.addListener('onPlayError', e => { E.err = e; }); return 1; })()`); return; }
-  } catch { } await wait(1000); }
+  } catch { } await wait(1000); if (i % 15 === 14) try { sh(`am start -n ${PKG}/.MainActivity`); } catch { } }   // a phone that is still starting up can lose the first one
   try { console.log('pid ' + sh(`pidof ${PKG} || true`), sh('dumpsys package com.google.android.webview | grep versionName | head -2'), sh('dumpsys activity activities | grep -m3 -i resumed'), sh('cat /proc/net/unix | grep -i devtools || true')); } catch (e) { console.log(String(e).slice(0, 300)); }
   try { console.log((await (await fetch('http://127.0.0.1:9333/json')).text()).slice(0, 800)); } catch (e) { console.log('devtools: ' + e.message); } console.log(adb('logcat', '-d').split('\n').filter(l => /AndroidRuntime|flacplayer|chromium|LiquidNative|Capacitor/.test(l)).slice(-60).join('\n'));
   throw new Error('the page never came up');

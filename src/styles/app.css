@@ -1437,6 +1437,11 @@ html[data-artcheck="0"] .accheck{display:none}
 .animrow.lwoff em{color:var(--accent)}
 /* v404: the Smart fit line under Background > Look */
 .bgfithint{color:var(--text-2);font-size:.85rem;line-height:1.35}
+/* covers of one row stay on one line when a title below wraps */
+.grid,.hscroll{align-items:start}
+#sheet .sheetbox:not(.notifcard) .actions button{padding-left:8px;padding-right:8px;line-height:1.15}
+#sheet .sheetbox:not(.notifcard) .actions:has(>button:nth-child(4)){flex-wrap:wrap}
+#sheet .sheetbox:not(.notifcard) .actions:has(>button:nth-child(4))>button{flex:1 1 40%}
 /* Online library */
 .onlf{display:block;margin:10px 0 0}
 .onlf>span{display:block;margin:0 0 5px 4px;color:var(--text-2);font-size:.875rem}
