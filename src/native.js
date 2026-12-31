@@ -9,6 +9,7 @@ import { tracks, byAlbum } from './data.js';
 import { smartShuffle, restoreOrder } from './shuffle.js';
 import { cleanMinutes } from './sleep.js';
 import { toBase64 } from './transfer.js';
+import { demoOnline } from './online.js';
 
 /* Liquid Dark for Windows (desktop/): the Electron app hands over window.lfDesktop.plugin, the SAME calls, answers and events as the Android plugin
    (desktop/preload.cjs + desktop/lib/*.cjs), so everything below runs unchanged on a PC. isNative stays true there: it means "a real player, real files". */
@@ -121,11 +122,13 @@ if (N) {
   N.addListener('onMediaProgress', e => emit('onMediaProgress', { done: e.done || 0, total: e.total || 0 }));   // v325
   N.addListener('onCast', e => { castNow = { on: !!e.on, name: e.name || '' }; emit('onCast', castNow); });   // v324: casting started / stopped
   N.addListener('onPlayCounted', () => emit('onPlayCounted', {}));   // v145b: the playback service counted a play (see ListenTracker)
+  if (!isDesktop) { N.addListener('onOnline', e => emit('onOnline', e)); N.addListener('onPlayError', e => emit('onPlayError', e)); }   // online library: reading a server / why a song on a server stopped
   N.addListener('onSleepTimer', e => sleepSet(e.active, e.endOfSong, e.endsInMs, e.fired));   // T22: the service started / cancelled / fired the timer
   N.addListener('onBluetooth', e => emit('onBluetooth', e));   // v77: a Bluetooth audio device connected / left: { devices:[{name,type}], change, name }
   N.addListener('onScanProgress', e => emit('onScanProgress', { done: e.done, total: e.total, phase: e.phase || 'read', found: e.found || 0, name: e.name || '', cover: e.cover ? srcOf(e.cover) : '' }));   // T18 / v101: JS-only event { done, total, phase: walk | read | save, found, name (last file), cover (newest saved cover, shown by the scan card) }
 }
 
+const demoNet = demoOnline();   // browser preview only
 export const Native = {
   isNative,
   isDesktop,   // Windows app (desktop/): Android-only settings are hidden, Settings > Windows is shown
@@ -273,6 +276,8 @@ export const Native = {
   getLaunch: () => (N ? N.getLaunch() : Promise.resolve({ tab: '' })),   // v107: tab a widget tap asked for   // v106: pin the home screen widget
   allFilesStatus: () => (N ? N.allFilesStatus() : Promise.resolve({ granted: true })),   // v106
   requestAllFiles: () => (N ? N.requestAllFiles() : Promise.resolve({ granted: true })),
+  // Online library (src/online.js + OnlineHub.java): online('State' | 'Connect' | 'Sync' | 'Change' | 'Remove' | 'RemoveSong' | 'Proxy' | 'ProxyTest' | 'AddFiles', args)
+  online: (what, args) => (isDesktop ? Promise.reject(new Error('Not on Windows yet')) : N ? N['online' + what](args || {}) : demoNet(what, args)),
   pickFolder: () => (N ? N.pickFolder() : Promise.reject('browser')),
   // T18: scan runs on a background thread in Java; progress arrives as the 'onScanProgress' event {done,total}. Result also has { added, reused, newSongs, removed, touched }.
   // Rejects 'busy' (message 'busy') when a scan is already running.

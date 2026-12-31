@@ -19,9 +19,7 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
-import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
@@ -115,14 +113,15 @@ public class PlaybackService extends MediaLibraryService {   // v324: a library 
        estimates the byte position from the bitrate, so every such file can be seeked (exact for CBR, close for VBR). */
     DefaultExtractorsFactory xf = new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setConstantBitrateSeekingAlwaysEnabled(true);
     ExoPlayer p = new ExoPlayer.Builder(this)
-        .setMediaSourceFactory(new DefaultMediaSourceFactory(this, xf))
-        .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 120_000, 250, 500).setTargetBufferBytes(bufBytes).build())   // v322 (owner: "the song does not switch at once when I tap the line"): after a seek it waits for 0.25 s of sound, not 1.5 s (3 s after a stall) - every song is a file on the phone, read in milliseconds
+        .setMediaSourceFactory(OnlineDataSource.media(this, xf))   // online library: songs on a server
+        .setLoadControl(OnlineDataSource.load(bufBytes))   // v322 (owner: "the song does not switch at once when I tap the line"): after a seek it waits for 0.25 s of sound, not 1.5 s (3 s after a stall) - every song is a file on the phone, read in milliseconds
         .setAudioAttributes(new AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).setUsage(C.USAGE_MEDIA).build(), true)
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_LOCAL)
         .build();
     player = p;
     ListenTracker.attach(this, p);   // statistics: counts real playback inside the service, independent of the app UI
+    OnlineDataSource.attach(this, p);   // online library: Wi-Fi stays awake while a server plays; says why a song on a server stopped
     p.addListener(new Player.Listener() {
       @Override public void onAudioSessionIdChanged(int id) { announce(id); }   // T27: the system equalizer attaches to this session
       @Override public void onMediaItemTransition(@Nullable MediaItem m, int reason) { rgText = ""; rgFactor = 1f; if (!xfSwitching) xfKillSoft(); xfDropWarm(); applyVolume(); widgetPush(); resumeSoon(); xfStudySoon(); }   // v324: a new song: its own ReplayGain arrives with onMetadata
@@ -478,7 +477,7 @@ public class PlaybackService extends MediaLibraryService {   // v324: a library 
     main.postDelayed(xfTick, left > 8000 ? 1000 : left > 600 ? 100 : 20);
   }
   private ExoPlayer xfNewPlayer() {
-    ExoPlayer o = new ExoPlayer.Builder(this).setMediaSourceFactory(new DefaultMediaSourceFactory(this, new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setConstantBitrateSeekingAlwaysEnabled(true)))
+    ExoPlayer o = new ExoPlayer.Builder(this).setMediaSourceFactory(OnlineDataSource.media(this, new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setConstantBitrateSeekingAlwaysEnabled(true)))
         .setAudioAttributes(new AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).setUsage(C.USAGE_MEDIA).build(), false).build();
     o.setPlaybackParameters(new PlaybackParameters(speed, pitch)); o.setSkipSilenceEnabled(skipSil);
     return o;

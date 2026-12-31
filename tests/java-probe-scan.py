@@ -48,6 +48,7 @@ ST = '  private static int scanThreads()'
 i = SRC.index(ST); j = SRC.index('\n  }\n', i) + len('\n  }\n')
 body += '\n' + SRC[i:j]   # the real scanThreads() (heap-budget floor is checked by tests/native-android.test.mjs)
 w('ScanSizing.java', (ROOT / 'native-android' / 'ScanSizing.java').read_text(encoding='utf-8').replace('package com.liquid.flacplayer;', ''))
+w('OnlineHub.java', 'class OnlineHub { static OnlineHub get(android.content.Context c) { return new OnlineHub(); } boolean syncing() { return false; } String refText() { return ""; } String stamp() { return "0"; } void addTo(org.json.JSONArray a) { } }')   # online library: nothing connected
 w('CoverCleanup.java', (ROOT / 'native-android' / 'CoverCleanup.java').read_text(encoding='utf-8').replace('package com.liquid.flacplayer;', ''))   # pure java.io: the real file is compiled
 w('Probe.java', 'import android.content.Context; import android.net.Uri; import android.util.Log; import com.getcapacitor.*; import org.json.*;\nimport java.io.*; import java.nio.charset.StandardCharsets; import java.util.*; import java.util.concurrent.*; import java.util.concurrent.atomic.AtomicInteger;\npublic class Probe extends Plugin {\n    static final ExecutorService LIB_POOL = Executors.newCachedThreadPool();   // stub: the real pool is outside the extracted region\n' + fake + body + '}\n')
 (tmp / 'out').mkdir()

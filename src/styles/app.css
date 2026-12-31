@@ -1437,6 +1437,16 @@ html[data-artcheck="0"] .accheck{display:none}
 .animrow.lwoff em{color:var(--accent)}
 /* v404: the Smart fit line under Background > Look */
 .bgfithint{color:var(--text-2);font-size:.85rem;line-height:1.35}
+/* Online library */
+.onlf{display:block;margin:10px 0 0}
+.onlf>span{display:block;margin:0 0 5px 4px;color:var(--text-2);font-size:.875rem}
+.onlf>input{display:block;width:100%;box-sizing:border-box;height:46px;padding:0 14px;border:0;border-radius:var(--r-row);color:var(--text);font:inherit;background:var(--sheen-lite),var(--row-fill);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.onlf>input:focus{outline:2px solid var(--accent);outline-offset:0}
+.onlf>input::placeholder{color:var(--text-2);opacity:.75}
+.tx .onlbad,#sheet .sheetbox .onlbad{color:#ff8a80}
+#sheet .sheetbox .onlfp{font:13px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+#sheet .sheetbox .onlsw{padding-left:0;padding-right:0}
+
 /* ===== v222 (third pass): LANDSCAPE for Settings and Listening Stats (Stats, View All, song / artist / album details, the Snapshot sheet).
    Portrait is not touched: .lsw / .lshd / .lsbd / .setcols are display:contents, so in portrait the markup lays out exactly as before. ===== */
 .lsw,.lshd,.lsbd,.setcols{display:contents}

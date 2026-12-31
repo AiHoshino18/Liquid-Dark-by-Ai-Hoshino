@@ -46,6 +46,7 @@ Every AI must treat the **You** items as locked. Anything marked Suggested can b
 | C2 | Search across artists, albums, songs and lyrics (the Apple Music search bar says "Artists, Songs, Lyrics and more") | You / Screenshot |
 | C3 | Library list: Playlists, Artists, Albums, Songs (Genres and Folders as extra rows) | Screenshot / Suggested |
 | C4 | Folder-based local scan, remembers your music folder, rescans only what changed | Suggested |
+| C-online | Online library: Jellyfin, Navidrome / Subsonic, WebDAV / Nextcloud, SMB shares, Google Drive (picked songs, folder link, sign-in), optional proxy (v407, Android) | You |
 
 ## D. Playback
 | ID | Requirement | Source |

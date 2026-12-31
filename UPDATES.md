@@ -10,6 +10,11 @@
 
 
 
+## v407 Online library: your servers and Google Drive
+- New in Settings > Library > Online library: connect Jellyfin, Navidrome or any Subsonic server, WebDAV or Nextcloud, a shared folder on a PC or NAS, and Google Drive. The songs show up next to the ones on the phone, with covers and lyrics.
+- Google Drive works three ways: pick songs (they are copied to the phone), a shared folder link, or signing in with your Google account.
+- Optional proxy (HTTP or SOCKS5). Passwords are stored encrypted on the phone. New songs on a server are found when the app opens.
+
 ## v406 Every music format named on Home and in Settings
 - The "No music yet" box on Home and Settings › Music folder now list every format Liquid Dark plays: FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV (they used to say only FLAC, MP3 and AAC).
 

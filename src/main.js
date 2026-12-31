@@ -33,6 +33,7 @@ import * as SIO from './settingsio.js';
 import * as ZR from './zipread.js';   // (PLAYLIST_WANT: playlist zips)   // open a .zip pick (Tempo backup, Spotify download)   // settings backup
 import { zipFiles, safeName, stamp as dateStamp } from './transfer.js';
 import { shouldCheck, changeText } from './autocheck.js';
+import { makeOnline } from './online.js';
 import { scanView, feedPace } from './scanview.js';
 import { FAV_FILE, cleanFavs, isFav, toggleFav, favTracks } from './favorites.js';
 import { SLEEP_MINUTES, SLEEP_MAX, cleanMinutes, parseSleepInput, pillText, setText } from './sleep.js';
@@ -576,7 +577,7 @@ function ppOpen(pid, i) {
 const ppClose = () => { ppView = null; const v = $('#ppv'); if (v) v.remove(); };
 
 const loadingBox = () => '<div class="libload" role="status" aria-live="polite"><span class="libdots" aria-hidden="true"><i></i><i></i><i></i></span><span>Loading your music…</span></div>';
-const emptyBox = () => Native.isNative && !tracks.length && libLoading ? loadingBox() : Native.isNative && !tracks.length ? `<div class="empty">No music yet. Pick the folder that holds your music (FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV).</div><div class="actions"><button data-act="pickfolder">${I.folder}Choose music folder</button></div>` : '';
+const emptyBox = () => Native.isNative && !tracks.length && libLoading ? loadingBox() : Native.isNative && !tracks.length ? `<div class="empty">No music yet. Pick the folder that holds your music (FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV).</div><div class="actions"><button data-act="pickfolder">${I.folder}Choose music folder</button>${Native.isDesktop ? '' : '<button data-act="setsub" data-sub="online">Connect a server</button>'}</div>` : '';
 
 /* ---------- T23: sorting + A-Z index (rules in src/sortlist.js) ---------- */
 const sortedSongs = () => sortTracks(tracks, set.sort.songs, trackAlbum);
@@ -962,6 +963,7 @@ const sub = {
       <button class="setrow" data-act="addwidget" data-kind="statsdaily" style="width:100%;text-align:left"><span class="tx"><b>Add Listening: Daily widget</b><span>Large: today hour by hour, time vs yesterday, songs, top artist and song, day / night</span></span></button>
       <button class="setrow" data-act="addwidget" data-kind="statsall" style="width:100%;text-align:left"><span class="tx"><b>Add Listening: Everything widget</b><span>Large: today, week, month, all time, streak, top song / artist / album, chart</span></span></button></div>`;
   },
+  online: () => onl.page(),   // online library (src/online.js)
   phoneinfo: () => {   // v296: Performance + Diagnostics, moved off the main Settings page
     const row = (t, d, c = '') => `<div class="setrow"><div class="tx"><b>${t}</b>${d ? `<span>${d}</span>` : ''}</div>${c}</div>`;
     return `<div class="top"><button class="gbtn" data-act="back">${I.back}</button><b style="font-size:1.25rem">Phone info</b><span style="width:44px"></span></div>
@@ -1073,6 +1075,7 @@ const sub = {
       ${row('Album details', 'Show the artist and song count under each album name. Turn off to see only covers and album names.', tg('albumInfo', set.albumInfo !== false))}
       ${row('Smart artist grouping', 'Merges different spellings of one artist (Lily Rose Depp / Lily-Rose Depp, The Weeknd / Weeknd) and lists each artist of a collab or feat. song on their own page instead of a combined name. Turn off to see artists exactly as tagged.', tg('smartArtists', set.smartArtists !== false))}${row('Artist Check button', 'Shows Artist Check on the Search page: type an artist to see the songs and albums that name them but are not on their page.', tg('artCheck', set.artCheck !== false))}${row('Check for new music automatically', 'Looks for added or removed songs when the app opens or comes back (at most every 10 minutes).', tg('autoCheck', set.autoCheck))}
       <button class="setrow" data-act="pickfolder" style="width:100%;text-align:left"><span class="tx"><b>Music folder</b><span>Choose or change the folder with your music (FLAC, MP3, AAC, ALAC, Opus, Ogg and WAV)</span></span></button>
+      ${Native.isDesktop ? '' : `<button class="setrow" data-act="setsub" data-sub="online" style="width:100%;text-align:left"><span class="tx"><b>Online library</b><span>Connect Jellyfin, Navidrome, WebDAV / Nextcloud or a shared folder, or add songs from Google Drive.</span></span>${I.chev}</button>`}
       <button class="setrow" data-act="rescan" style="width:100%;text-align:left"><span class="tx"><b>Rescan library</b><span>Finds new songs. Every song and album cover flies into the disc while it runs.</span></span></button>
       <div class="setrow"><div class="tx" style="flex:1;min-width:0"><b>Covers shown while rescanning</b><span>Song and album covers only. Original only = the covers inside your music files. Yours only = the pictures and GIFs you set for songs and albums. All = both: every song and album counts its picture or GIF and its original cover, each one on its own.</span><div class="hsseg gearseg" style="margin-top:8px">${[['all', 'All'], ['original', 'Original only'], ['custom', 'Yours only']].map(([v, l]) => `<button class="chip ${set.scanShow === v ? 'sel' : ''}" data-act="scanshow" data-v="${v}">${l}</button>`).join('')}</div></div></div>
       <button class="setrow" data-act="refresh-art" style="width:100%;text-align:left"><span class="tx"><b>Rescan art</b><span>Reloads every picture and GIF you set (songs, albums, artists, genres, playlists, profile, backgrounds, Canvas) and re-checks the folder pictures of every song.</span></span></button>
@@ -1848,6 +1851,7 @@ var libTimerA = 0, libTimerB = 0;   // BUG-333: one pending start-up timer of ea
 const waitScanIdle = async (ms = 90000) => { const t0 = Date.now(); while (scanning && Date.now() - t0 < ms) await new Promise(r => setTimeout(r, 200)); return !scanning; };
 async function loadLib(rescan, forceArt = false, quiet = false, fx = false) {
   if (!Native.isNative) return;
+  if (rescan && forceArt && !hasFolder && tracks.some(t => t.src)) return onl.syncAll();   // online library: no folder on this phone, only servers
   if (scanning) {
     if (!rescan) return;
     if (!quiet) toast('Finishing the check that is running, then rescanning…', 2600);
@@ -1878,7 +1882,17 @@ async function loadLib(rescan, forceArt = false, quiet = false, fx = false) {
   clearTimeout(libTimerA); libTimerA = setTimeout(() => bgAllowHold(askAllFiles().finally(() => { allFilesDone = true; setTimeout(() => startPopup().catch(() => {}), 400); })), 1500);                                   // v106: ask once per launch for "All files access" so .lrc files are found anywhere
   clearTimeout(libTimerB); libTimerB = setTimeout(autoCheck, 3000);                                     // T18: cheap check for new / removed files a moment after start
 }
+/* Online library: the page's own part is src/online.js; the songs come with getLibrary() like the phone's own. */
+async function onlineReload() {   // the servers' songs changed: swap the library in, the screen stays where it is
+  if (!Native.isNative) return; await waitScanIdle();
+  const r = await Native.getLibrary(), m = $('#main'), y1 = stack.length ? mainY : m.scrollTop;
+  infoCache.clear(); setLibrary(r.tracks); tagPrune(); lrcPinApply(); await loadPlaylists(); await relinkSaved(); autoSoon();
+  renderMain(); renderSub(true); if (stack.length) mainY = y1; else m.scrollTop = y1; pushWidgetCovers(); warmCovers();
+}
+const onl = makeOnline({ Native, $, sheetHtml: x => sheetHtml(x), closeSheet: () => closeSheet(), toast, I, redraw: () => renderSub(true), isOpen: () => (stack[stack.length - 1] || {}).t === 'online', reload: onlineReload, autoOn: () => set.autoCheck, log: m => logLine('W', m) });
+on('onOnline', e => onl.event(e)); on('onPlayError', e => { logLine('W', 'online playback:', e.code + ' ' + e.message); onl.playError(e); });
 async function autoCheck() {
+  if (Native.isNative && !Native.isDesktop && !libLoading) onl.auto().catch(() => {});
   if (!Native.isNative || !shouldCheck({ enabled: set.autoCheck, hasFolder, busy: scanning, now: Date.now(), last: lastCheck })) return;
   try {
     if (($('#sheet') || {}).innerHTML) return;   // BUG-15: a sheet is open (maybe a playlist action): check again later, no mid-tap swap
@@ -3298,6 +3312,7 @@ const clockOf = s => { s = Math.max(0, s || 0); const m = Math.floor(s / 60), r 
 /* v379 (owner): the editor reads the phone FRESH each time it opens: which .lrc files belong to the song, their text, and the lyrics inside the music file.
    lyt.place = which one is loaded ('lrc' | 'embed'); both can be loaded, saved (overwrite or make new) and deleted. Nothing is ever kept in the app. */
 async function lyTimeOpen(t, from = '', want = '') {
+  if (t && t.src) return toast('The lyrics of a song on a server can not be changed here', 3000);
   const sc = await lyScan(t), pref = want || (lySrcOf(t) === 'embedded' ? 'embed' : lySrcOf(t) === 'lrc' ? 'lrc' : '');
   const has = { lrc: !!sc.lrcText.trim(), embed: !!sc.embText.trim() };
   const place = pref && (has[pref] || want) ? pref : has.lrc ? 'lrc' : has.embed ? 'embed' : 'lrc';
@@ -3386,7 +3401,7 @@ let lytTypeT = 0;
 function lyTimeDiscard() { if (!lyt) return; lyTimeLoad(lyt.base || '', 'Changes undone: back to the last saved lyrics'); lyt.dirty = false; }
 function lyTimeVersion(i) { const l = lyt ? (lyHist()[lyt.tid] || []) : [], e = l[+i]; if (!e) return toast('That version is gone (versions are kept for 24 hours)'); lyTimeLoad(e.text, 'Loaded. Tap ✓ to save it into the .lrc file or the music file.'); }
 function lyTimeRestart() { if (!lyt) return; lyt.rows.forEach(r => { r.t = null; }); lyt.sel = 0; lyt.dirty = true; lytRender(); Native.seek(0); }
-const canEmbed = t => !!t && /\.(flac|mp3|m4a|mp4|m4b|aac|opus|ogg|oga|wav)$/i.test(decodeURIComponent(String(t.uri || '')).split('?')[0]);   // v339: lyrics / tags can be written INTO FLAC, MP3, AAC + ALAC (.m4a), raw .aac, Opus, Ogg Vorbis (TagWriter)
+const canEmbed = t => !!t && /\.(flac|mp3|m4a|mp4|m4b|aac|opus|ogg|oga|wav)$/i.test(decodeURIComponent(String(t.uri || '')).split('?')[0]) && !t.src;   // v339: lyrics / tags can be written INTO FLAC, MP3, AAC + ALAC (.m4a), raw .aac, Opus, Ogg Vorbis (TagWriter)
 const songFile = t => decodeURIComponent(String((t && t.uri) || '')).split('?')[0].split(/[\/:]/).pop();
 /* v339 / v379 (owner): the .lrc file and the lyrics inside the music file are edited the SAME way. The place bar shows both, what each holds right now
    (read fresh when the editor opened), which one is loaded, and what ✓ does. Tap the other place to load its lyrics instead (↶ Undo brings the text back). */
@@ -3637,6 +3652,7 @@ async function deskSpeakerSheet(rescan) {
    (that also chooses LRC file). v383 (owner: "keep editing in editing and the form in the form"): no edit button here; ⋯ > Edit lyrics… opens the editor with
    both places (LRC file and Embedded lyrics) and the Delete / Remove buttons. Both are read fresh from the phone. */
 async function lySrcSheet(t) {
+  if (t && t.src) return toast('This song uses the lyrics its server has', 3000);
   if (!t) return; const id = t.id, cur = lySrcOf(t);
   $('#sheet').innerHTML = sheetHtml(`<b>Choose lyrics from</b><p>${t.title}</p><div class="empty">Looking at the files…</div>`);
   const sc = await lyScan(t); if (!$('#sheet .sheetbox') || menuTid !== id) return;
@@ -3657,7 +3673,7 @@ function trackMenuSheet(t) {
   const item = (act, label) => `<button class="row" data-act="${act}"><span class="lbl" style="font-size:1.0625rem">${label}</span></button>`;
   $('#sheet').innerHTML = sheetHtml(`<b>${t.title}</b><p>${t.trackArtist || a.artist}, ${a.title}</p>
     ${item('tm-fav', isFav(favs, t.id) ? 'Remove from Favorites' : 'Add to Favorites')}${item('tm-next', 'Play Next')}${item('tm-queue', 'Add to Queue')}${item('tm-addpl', 'Add to Playlist')}
-    ${item('tm-album', 'Go to Album')}${item('tm-artist', 'Go to Artist')}${item('sp-edit', 'Song picture or GIF…')}${item('tm-canvas', 'Canvas…')}${set.tagEdit !== false ? item('tm-tags', 'Edit tags…') : ''}${coverOn() && canEmbed(t) ? item('tm-cover', 'Cover inside the file…') : ''}${set.lyTimer !== false ? item('tm-lytime', 'Edit lyrics…') : ''}${item('lysrc', 'Choose lyrics from…')}${item('tm-info', 'Song Info')}`);
+    ${item('tm-album', 'Go to Album')}${item('tm-artist', 'Go to Artist')}${item('sp-edit', 'Song picture or GIF…')}${item('tm-canvas', 'Canvas…')}${t.src ? '' : set.tagEdit !== false ? item('tm-tags', 'Edit tags…') : ''}${coverOn() && canEmbed(t) ? item('tm-cover', 'Cover inside the file…') : ''}${t.src ? '' : `${set.lyTimer !== false ? item('tm-lytime', 'Edit lyrics…') : ''}${item('lysrc', 'Choose lyrics from…')}`}${item('tm-info', 'Song Info')}${t.src === 'files' ? `<button class="row" data-act="onl-rmsong" data-uri="${escH(t.uri)}"><span class="lbl" style="font-size:1.0625rem">Remove from this phone</span></button>` : ''}`);
 }
 function addPlSheet() {
   const rows = playlists.map(p => `<button class="row" data-act="tm-pl" data-plid="${p.id}">${plArt(p, plTracks(p), 'thumb')}<span class="lbl" style="font-size:1.0625rem">${p.name}</span><span class="cnt">${p.ids.length}</span></button>`).join('');
@@ -4575,6 +4591,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.closest('.tabbar')) return;
   const d = b.dataset;
   if (lyt && /^lyt-|^lyed/.test(d.act) && d.act !== 'lyt-undo' && d.act !== 'lyt-redo') setTimeout(lytSnap, 0);   // v344: every editor change is one Undo step
+  if (/^onl-/.test(d.act)) return void onl.action(d.act, d);   // online library
   if (plAction(d.act, d, b)) return;
   if (trackAction(d.act, d)) return;
   if (statsAction(d.act)) return;
@@ -4823,7 +4840,7 @@ document.addEventListener('click', e => {
     case 'setimport-ok': applyImportedSettings(); break;
     case 'pickfolder': if (scanning) { toast('A scan is running. Try again in a moment.'); break; }   // T18: a running scan would write the OLD folder back into the cache
       Native.pickFolder().then(() => loadLib(true)).catch(() => {}); break;
-    case 'rescan': loadLib(true, true, false, true); break;   // v221: forceArt = every file is read again (new embedded art, tags), not only the changed ones; the automatic check stays quick   // v220: the rescan card shows the covers flying in even on a fast rescan
+    case 'rescan': loadLib(true, true, false, true).then(() => { if (hasFolder && Native.isNative && !Native.isDesktop) return onl.syncAll(); }).catch(() => {}); break;   // v221: forceArt = every file is read again (new embedded art, tags), not only the changed ones; the automatic check stays quick   // v220: the rescan card shows the covers flying in even on a fast rescan
     case 'refresh-art': if (scanning) { toast('A scan is running. Try again in a moment.'); break; } refreshArtRun(); break;   // v213: sucking-in animation while the pictures reload   // BUG-332: pictures and GIFs reloaded, folder art re-checked
     case 'copylog': copyLog(); break;
     case 'log-close': closeSheet(); break;

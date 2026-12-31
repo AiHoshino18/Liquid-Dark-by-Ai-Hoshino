@@ -64,6 +64,7 @@ const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 
 const hex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); };
 export function relPath(uri) {
   try {
+    if (String(uri).startsWith('content://com.liquid.flacplayer.online/')) return '';   // online library: its place comes from the record (srcPath)
     const m = String(uri).match(/\/tree\/([^/]+)\/document\/(.+)$/); if (!m) return '';
     const tree = decodeURIComponent(m[1]), doc = decodeURIComponent(m[2]);
     const rel = doc.startsWith(tree) ? doc.slice(tree.length) : doc.split(':').slice(1).join(':');
@@ -72,6 +73,11 @@ export function relPath(uri) {
 }
 const discDir = d => d.replace(/\/(cd|disc|disk)\s*\d+[^/]*$/i, '');   // "Album/CD2" belongs to "Album"
 const dirKey = uri => discDir(relPath(uri).split('/').slice(0, -1).join('/')).toLowerCase();
+/** Online library: a song on a server has { src: server id, srcName, vdir: its folder there }. Its albums are kept apart from the phone's own folders by the server id;
+ *  the folder view shows it under the server's name. */
+const recKey = r => (r.src ? discDir('online:' + r.src + '/' + (r.vdir || '')).toLowerCase() : dirKey(r.uri));
+const lastOf = uri => { try { return decodeURIComponent(String(uri).split('/').pop()); } catch { return ''; } };
+export const srcPath = r => (r.src ? [String(r.srcName || 'Online').replace(/\//g, '-'), r.vdir, /\/i\/[^/]+\/track\.\w+$/.test(r.uri) ? String(r.title || 'song').replace(/\//g, '-') + '.' + lastOf(r.uri).split('.').pop() : lastOf(r.uri)].filter(Boolean).join('/') : relPath(r.uri));
 const mostCommon = (list, skip = '') => { const m = new Map(); list.forEach(x => { if (x && x !== skip) m.set(x, (m.get(x) || 0) + 1); }); let best = '', n = 0; m.forEach((c, k) => { if (c > n) { best = k; n = c; } }); return best; };
 /** C4: "A feat. B" / "A (ft. B)" -> "A" (the main artist of a track artist or of an old cached album artist). */
 const mainOf = s => String(s || '').replace(/\s*[(\[]\s*(?:feat\.?|ft\.?|featuring)\s[^)\]]*[)\]]?/gi, '').replace(/\s+(?:feat\.?|ft\.?|featuring)\s.*$/i, '').trim();
@@ -119,7 +125,7 @@ export function setLibrary(raw) {
   raw = applyTagEdits((raw || []).filter(r => r && typeof r === 'object'), tagEdits);   // BUG-354: one bad row must not empty the whole library refresh
   // C7: two albums with the same name in one folder are split only when their album-artist TAGS really differ (a missing tag or a "feat." never splits)
   const gAA = new Map(), aaKey = r => r.aaTag === true ? mainOf((r.albumArtist || '').trim()).toLowerCase() : '';
-  raw.forEach(r => { const gk = dirKey(r.uri) + '|' + esc(r.album).toLowerCase(), k = aaKey(r); if (!k) return; let m = gAA.get(gk); if (!m) gAA.set(gk, m = new Map()); m.set(k, (m.get(k) || 0) + 1); });
+  raw.forEach(r => { const gk = recKey(r) + '|' + esc(r.album).toLowerCase(), k = aaKey(r); if (!k) return; let m = gAA.get(gk); if (!m) gAA.set(gk, m = new Map()); m.set(k, (m.get(k) || 0) + 1); });
   const aaBest = gk => { let b = '', n = 0; (gAA.get(gk) || new Map()).forEach((c, k) => { if (c > n) { b = k; n = c; } }); return b; };
   const am = new Map(), ts = [], aIds = new Set(), tIds = new Set(), meta = new Map();
   const uniq = (used, id) => { let u = id, n = 1; while (used.has(u)) u = id + '_' + (n++); used.add(u); return u; };   // a 32-bit hash can collide: keep ids unique
@@ -127,11 +133,11 @@ export function setLibrary(raw) {
   const tidOf = new Map(); [...raw].sort((x, y) => { const a = idBase(x.uri), b = idBase(y.uri); return a < b ? -1 : a > b ? 1 : (x.uri < y.uri ? -1 : x.uri > y.uri ? 1 : 0); }).forEach(r => tidOf.set(r.uri, uniq(tIds, 't' + wide(idBase(r.uri)))));   // BUG-59: a hash collision is settled in path order, not scan order
   raw.forEach(r => {
     // ONE album = same album tag in the same folder: a "feat." artist or a missing album-artist tag no longer splits it in two
-    const name = esc(r.album), gk = dirKey(r.uri) + '|' + name.toLowerCase(), key = (gAA.get(gk) || { size: 0 }).size > 1 ? gk + '|' + (aaKey(r) || aaBest(gk)) : gk;
+    const name = esc(r.album), gk = recKey(r) + '|' + name.toLowerCase(), key = (gAA.get(gk) || { size: 0 }).size > 1 ? gk + '|' + (aaKey(r) || aaBest(gk)) : gk;
     let a = am.get(key);
-    if (!a) { const h = parseInt(hash(key), 36) % 360; const fold = relPath(r.uri).replace(/\\/g, '/').split('/').slice(0, -1).filter(Boolean).pop() || ''; a = { id: uniq(aIds, 'a' + wide(key)), title: name === 'Unknown Album' && fold ? name + ' · ' + esc(fold) : name,   /* v332: songs without an album tag in different folders were several identical "Unknown Album" rows: the folder name tells them apart (the id is unchanged) */ artist: '', year: r.year || '', genre: esc(r.genre || 'Unknown'), g: `linear-gradient(145deg, ${hex(h, 80, 62)}, ${hex((h + 40) % 360, 70, 22)})`, added: 0, g0: '', cover: '', coverPath: '' }; a.g0 = a.g; am.set(key, a); meta.set(a, { aa: [], ar: [], cv: [], tr: [], yr: [] }); }
+    if (!a) { const h = parseInt(hash(key), 36) % 360; const fold = srcPath(r).replace(/\\/g, '/').split('/').slice(0, -1).filter(Boolean).pop() || ''; a = { id: uniq(aIds, 'a' + wide(key)), title: name === 'Unknown Album' && fold ? name + ' · ' + esc(fold) : name,   /* v332: songs without an album tag in different folders were several identical "Unknown Album" rows: the folder name tells them apart (the id is unchanged) */ artist: '', year: r.year || '', genre: esc(r.genre || 'Unknown'), g: `linear-gradient(145deg, ${hex(h, 80, 62)}, ${hex((h + 40) % 360, 70, 22)})`, added: 0, g0: '', cover: '', coverPath: '' }; a.g0 = a.g; am.set(key, a); meta.set(a, { aa: [], ar: [], cv: [], tr: [], yr: [] }); }
     const m = meta.get(a); m.aa.push(mainOf((r.albumArtist || '').trim())); m.ar.push((r.artist || '').trim()); m.yr.push(r.year || ''); if (r.cover) m.cv.push([r.cover, r.coverPath || '']);
-    const t = { id: tidOf.get(r.uri), uri: r.uri, path: esc(relPath(r.uri)), albumId: a.id, title: esc(r.title), composer: esc((r.composer || '').trim()), trackArtist: esc((r.artist || '').trim() || 'Unknown Artist'), dur: r.dur, bits: r.bits, khz: r.khz, fmt: r.fmt || 'FLAC', kbps: r.kbps || 0, lyric: esc(r.lyric), no: r.track || 0, disc: r.disc || 1, discTag: r.disc || 0, year: r.year || 0, genre: '', gRaw: genresOf(r.genre, r.label), added: r.added || 0, cover: r.cover || '', coverPath: r.coverPath || '', lrc: r.lrc || '' };
+    const t = { id: tidOf.get(r.uri), uri: r.uri, path: esc(srcPath(r)), src: r.src || '', albumId: a.id, title: esc(r.title), composer: esc((r.composer || '').trim()), trackArtist: esc((r.artist || '').trim() || 'Unknown Artist'), dur: r.dur, bits: r.bits, khz: r.khz, fmt: r.fmt || 'FLAC', kbps: r.kbps || 0, lyric: esc(r.lyric), no: r.track || 0, disc: r.disc || 1, discTag: r.disc || 0, year: r.year || 0, genre: '', gRaw: genresOf(r.genre, r.label), added: r.added || 0, cover: r.cover || '', coverPath: r.coverPath || '', lrc: r.lrc || '' };
     if (t.added > a.added) a.added = t.added;
     m.tr.push(t); ts.push(t);
   });

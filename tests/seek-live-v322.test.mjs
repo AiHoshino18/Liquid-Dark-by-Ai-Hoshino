@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 const J = fs.readFileSync(new URL('../native-android/PlaybackService.java', import.meta.url), 'utf8'), M = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 test('after a seek the player waits for 0.25 s of sound (was 1.5 s; 0.5 s after a stall, was 3 s)', () => {
-  assert.match(J, /setBufferDurationsMs\(30_000, 120_000, 250, 500\)/); assert.ok(!J.includes('1_500, 3_000'));
+  assert.match(J, /setLoadControl\(OnlineDataSource\.load\(bufBytes\)\)/); assert.match(fs.readFileSync(new URL('../native-android/OnlineDataSource.java', import.meta.url), 'utf8'), /30_000, 120_000, 250, 500, bytes/); assert.ok(!J.includes('1_500, 3_000'));
 });
 test('dragging seeks live (throttled 150 ms / 0.3 s), only for the finger that started, only for the same song', () => {
   assert.match(M, /now - liveAt < 150 \|\| Math\.abs\(scr\.dpos - liveTo\) < 0\.3\) return; liveAt = now; liveTo = scr\.dpos; Native\.seek\(scr\.dpos\);/);

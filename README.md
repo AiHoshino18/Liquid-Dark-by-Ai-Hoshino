@@ -124,7 +124,7 @@ FLAC (16-bit, 24-bit and Hi-Res), MP3, AAC and ALAC (.m4a, also raw .aac), Opus,
 
 ### Does it work offline, without an account?
 
-Yes. Liquid Dark is an offline music player. There is no sign-in, no ads, no streaming and no tracking. Your library stays on your phone.
+Yes. Liquid Dark is an offline music player with no ads, no tracking and no account of its own. If you want, you can also connect your own server or Google Drive; the app then talks only to that server.
 
 ### Does it have synced lyrics like Apple Music?
 
@@ -205,6 +205,7 @@ It plays the music you already own. Lossless **FLAC** is the star (16-bit, 24-bi
 - **A-Z index** and letter headers make long lists easy to move through.
 - **Search** covers artists, albums, songs and lyrics, with recent searches you can tap or clear.
 - **Folder scan.** Pick your music folder once and rescan whenever you like. The app can also check for new or removed files when it opens or comes back to the front, at most every 10 minutes. Covers come from the FLAC picture or from a `cover.jpg`, `folder.jpg`, `front`, `albumart` or `album` image in the folder.
+- **Online library** (optional, Android). Connect Jellyfin, Navidrome or any Subsonic server, WebDAV or Nextcloud, a shared folder on a PC or NAS, or Google Drive. Their songs sit next to the ones on your phone. Passwords are stored encrypted on the phone.
 - **Fast scan with a live progress card.** The scan reads files in parallel, and a rescan skips songs and lyrics that haven't changed. You can hide the card with the X, and the scan keeps going.
 
 | | |

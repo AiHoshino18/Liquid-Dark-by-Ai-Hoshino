@@ -37,6 +37,10 @@ for dep in ['androidx.media3:media3-cast:', 'com.google.android.gms:play-service
 for k, label in [('androidx.media3.session.MediaLibraryService', 'PlaybackService library action (Android Auto)'), ('android.media.browse.MediaBrowserService', 'PlaybackService browser action (Android Auto)'),
                  ('com.google.android.gms.car.application', 'Android Auto meta-data'), ('OPTIONS_PROVIDER_CLASS_NAME', 'Cast options provider'), ('android.permission.ACCESS_NETWORK_STATE"', 'permission ACCESS_NETWORK_STATE')]:
     if k not in man: bad.append('manifest: %s' % label)
+for dep in ['com.squareup.okhttp3:okhttp:', 'com.hierynomus:smbj:', 'androidx.media3:media3-datasource:']:   # online library
+    if dep not in gr: bad.append('gradle: %s dependency' % dep.rstrip(':'))
+for k, label in [('.OnlineProvider', 'OnlineProvider'), ('android:usesCleartextTraffic="true"', 'http:// servers at home')]:
+    if k not in man: bad.append('manifest: %s' % label)
 if 'lf_black' not in st: bad.append('res: black splash theme (styles.xml)')
 if 'lf_update_files' not in rd('app/src/main/res/xml/file_paths.xml'): bad.append('res: file_paths.xml update path')
 for root, _, files in os.walk('native-android/res'):

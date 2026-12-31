@@ -224,6 +224,32 @@ open(m, 'w').write(s)
 print('v324: cast + Android Auto patched')
 PY
 
+# Online library: HTTP + SMB clients, the provider that shows a server's song as a file, http:// servers at home (all idempotent)
+python3 - <<'PY'
+g = 'android/app/build.gradle'; s = open(g).read()
+for dep in ['com.squareup.okhttp3:okhttp:4.12.0', 'com.hierynomus:smbj:0.13.0', 'androidx.media3:media3-datasource:1.3.1']:
+    if dep.rsplit(':', 1)[0] + ':' not in s:
+        assert 'dependencies {\n' in s; s = s.replace('dependencies {\n', 'dependencies {\n    implementation "%s"\n' % dep, 1)
+if 'META-INF/versions/9/OSGI-INF' not in s:
+    s += '''
+
+// online library: files that several of its libraries bring along
+android {
+    packagingOptions {
+        resources { excludes += ["META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST"] }
+    }
+}
+'''
+open(g, 'w').write(s)
+m = 'android/app/src/main/AndroidManifest.xml'; s = open(m).read()
+if '.OnlineProvider' not in s:
+    assert '</application>' in s; s = s.replace('</application>', '<provider android:name=".OnlineProvider" android:authorities="com.liquid.flacplayer.online" android:exported="false"/>\n    </application>', 1)
+if 'usesCleartextTraffic' not in s:
+    assert '<application' in s; s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)   # a server at home has no https; OnlineCore never picks http for an internet address by itself
+open(m, 'w').write(s)
+print('online library patched')
+PY
+
 # BUG-280: stop the build when any patch above silently did not apply (set -e makes a failed check stop the script)
 python3 scripts/verify-native-patches.py
 

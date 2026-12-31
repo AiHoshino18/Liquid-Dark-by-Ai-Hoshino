@@ -112,7 +112,7 @@ public class LiquidNative extends Plugin {
   private java.util.concurrent.Future<Object[]> warm;   // { stamp String, tracks JSArray }
   private Object[] warmDone;                           // last finished { stamp, tracks }
 
-  private String cacheStamp() { File f = cacheFile(); return f.exists() ? f.lastModified() + ":" + f.length() : "none"; }
+  private String cacheStamp() { File f = cacheFile(); return (f.exists() ? f.lastModified() + ":" + f.length() : "none") + "|" + OnlineHub.get(getContext()).stamp(); }   // + the online library: a server that was read gives a new list
 
   private Object[] readLibraryNow() {
     String st = cacheStamp(); JSArray ta;
@@ -304,7 +304,7 @@ public class LiquidNative extends Plugin {
       o.put("newSongs", newSongs); o.put("removed", removed); o.put("touched", touched);
       call.resolve(o);
       // BUG-378: only after a successful scan and a saved cache: delete scan covers that nothing refers to (fresh cache + widget picture overrides). Runs off the plugin thread; user pictures / GIFs live elsewhere and are never touched.
-      final String refText = fresh.toString() + "\n" + getContext().getSharedPreferences("liquid", Context.MODE_PRIVATE).getString("wOv", "{}");
+      final OnlineHub hub = OnlineHub.get(getContext()); final String refText = hub.syncing() ? "" : fresh.toString() + "\n" + hub.refText() + "\n" + getContext().getSharedPreferences("liquid", Context.MODE_PRIVATE).getString("wOv", "{}");
       LIB_POOL.execute(new Runnable() { @Override public void run() { try { int gone = CoverCleanup.clean(new File(getContext().getFilesDir(), "covers"), refText, System.currentTimeMillis()); if (gone > 0) Log.i("LiquidNative", "covers: removed " + gone + " unused"); } catch (Throwable t) { Log.w("LiquidNative", "covers cleanup skipped: " + t); } } });
     } catch (Exception e) { Log.e("LiquidNative", "scan failed", e); call.reject("scan failed: " + e.getMessage()); }
   }
@@ -351,6 +351,7 @@ public class LiquidNative extends Plugin {
   private JSArray tracksFrom(JSONObject cache) throws Exception {
     JSArray a = new JSArray();
     for (Iterator<String> it = cache.keys(); it.hasNext(); ) { JSONObject e = cache.optJSONObject(it.next()); if (e != null && e.optJSONObject("t") != null) { JSONObject t = e.getJSONObject("t"); t.put("added", e.optLong("m")); a.put(t); } }
+    OnlineHub.get(getContext()).addTo(a);   // online library: the songs of the connected servers
     return a;
   }
 
@@ -1290,6 +1291,10 @@ public class LiquidNative extends Plugin {
       }
       @Override public void onPlayWhenReadyChanged(boolean r, int why) { emitState(); }
       @Override public void onPlaybackStateChanged(int st) { emitState(); }
+      @Override public void onPlayerError(androidx.media3.common.PlaybackException e) {   // online library: say why a song on a server stopped (the service noted the server's own answer in lastError)
+        MediaItem m = mc.getCurrentMediaItem(); Uri u = m == null || m.localConfiguration == null ? null : m.localConfiguration.uri; String[] le = OnlineDataSource.lastError; if (le == null && !OnlineHub.isOnline(u)) return; OnlineDataSource.lastError = null;
+        JSObject o = new JSObject(); o.put("index", mc.getCurrentMediaItemIndex()); o.put("code", le == null ? "" : le[0]); o.put("message", le == null ? String.valueOf(e.getMessage()) : le[1]); o.put("source", le == null ? OnlineHub.get(getContext()).nameOf(u) : le[2]); notifyListeners("onPlayError", o);
+      }
     });
     ui.removeCallbacks(ticker);   // never two loops
     ui.post(ticker);
@@ -1605,15 +1610,99 @@ public class LiquidNative extends Plugin {
   }
 
   @PluginMethod
-  public void getLyrics(PluginCall call) {
+  public void getLyrics(final PluginCall call) {
+    if (OnlineHub.isOnline(call.getString("uri", ""))) { LIB_POOL.execute(new Runnable() { @Override public void run() { getLyricsNow(call); } }); return; }   // a server can be slow: it must not hold up the other calls
+    getLyricsNow(call);
+  }
+
+  private void getLyricsNow(PluginCall call) {
     try {
       String lrc = call.getString("lrc", ""), only = call.getString("only", "");   // v379: only = "lrc" (the .lrc file alone) or "embedded" (the music file alone)
       String text = null;
       String from = "";
       if (lrc != null && !lrc.isEmpty() && !"embedded".equals(only)) { try { text = readText(Uri.parse(lrc)); if (text != null && !text.trim().isEmpty()) from = "lrc"; } catch (Exception e) { Log.w("LiquidNative", "lrc unreadable, using embedded lyrics: " + e); } }
+      Uri ou = Uri.parse(call.getString("uri", ""));
+      if ((text == null || text.trim().isEmpty()) && !"lrc".equals(only) && OnlineHub.isOnline(ou)) { try { text = OnlineHub.get(getContext()).lyrics(ou); if (!text.trim().isEmpty()) from = "embedded"; } catch (Exception e) { Log.w("LiquidNative", "server lyrics not read: " + e); } }   // Jellyfin / Navidrome know the lyrics themselves; else the ones inside the file
       if ((text == null || text.trim().isEmpty()) && !"lrc".equals(only)) { text = readVorbisText(Uri.parse(call.getString("uri", ""))); if (text != null && !text.trim().isEmpty()) from = "embedded"; }
       JSObject o = new JSObject(); o.put("text", text == null ? "" : text); o.put("from", from); if ("lrc".equals(from)) o.put("lrc", lrc); call.resolve(o);   // v337: which file the lyrics came from (the editor overwrites THAT .lrc file)
     } catch (Exception e) { Log.w("LiquidNative", "getLyrics failed: " + e); call.reject("lyrics: " + e.getMessage()); }
+  }
+
+  /* ---------- Online library (OnlineHub / OnlineCore): Jellyfin, Navidrome / Subsonic, WebDAV / Nextcloud, SMB, and songs added through Android's file picker (Google Drive ...) ---------- */
+  private final OnlineHub.Tools onlineTools = new OnlineHub.Tools() {
+    @Override public JSONObject readTrack(Uri u, String name, String dir) throws Exception { return LiquidNative.this.readTrack(u, name, dir); }
+    @Override public String saveCover(byte[] b) { return LiquidNative.this.saveCover(b); }
+    @Override public String lrcText(String uri) { return lrcPlain(uri); }
+    @Override public boolean playable(String f) { String m = "FLAC".equals(f) ? "audio/flac" : "MP3".equals(f) ? "audio/mpeg" : "AAC".equals(f) ? "audio/mp4a-latm" : "ALAC".equals(f) ? "audio/alac" : "Opus".equals(f) ? "audio/opus" : "Vorbis".equals(f) ? "audio/vorbis" : ""; return canDecode(m); }
+  };
+  private long onlineTold = 0;
+  /** Event onOnline { id, phase: list | songs | covers | copy, done, total }; phase "ready" = songs can be shown already. At most ten a second. */
+  private OnlineHub.Tell onlineTell(final String id) {
+    return new OnlineHub.Tell() {
+      @Override public void at(String phase, int done, int total) {
+        synchronized (onlineTools) { long n = System.currentTimeMillis(); if (n - onlineTold < 100 && done != total) return; onlineTold = n; }
+        JSObject o = new JSObject(); o.put("id", id); o.put("phase", phase); o.put("done", done); o.put("total", total); notifyListeners("onOnline", o);
+      }
+      @Override public void songsReady() { JSObject o = new JSObject(); o.put("id", id); o.put("phase", "ready"); notifyListeners("onOnline", o); }
+    };
+  }
+  private interface OnlineJob { void run(OnlineHub h, JSObject out) throws Exception; }
+  /** Runs off the plugin thread; answers { ...out, sources, proxy, supported } or rejects "code: message". */
+  private void online(final PluginCall call, final OnlineJob job) {
+    LIB_POOL.execute(new Runnable() { @Override public void run() {
+      try {
+        OnlineHub h = OnlineHub.get(getContext()); JSObject o = new JSObject(); job.run(h, o);
+        o.put("sources", h.view()); o.put("proxy", h.proxyView()); o.put("supported", OnlineHub.supported()); call.resolve(o);
+      } catch (Throwable t) { Log.w("LiquidNative", "online: " + t); call.reject(t instanceof OnlineCore.NetError ? ((OnlineCore.NetError) t).code + ": " + t.getMessage() : "server: " + (t.getMessage() == null ? t.toString() : t.getMessage())); }
+    } });
+  }
+  @PluginMethod
+  public void onlineState(PluginCall call) { online(call, (h, o) -> { }); }
+  /** { id?, type, url, user, pass, name, pin } -> signs in, saves the server, { id }. Rejects "auth: ...", "unreachable: ...", "cert: <fingerprint>" ... */
+  @PluginMethod
+  public void onlineConnect(PluginCall call) { online(call, (h, o) -> { if (!OnlineHub.supported()) throw new OnlineCore.NetError("input", "Servers need Android 8 or newer"); o.put("id", h.connect(call.getData())); }); }
+  /** Like onlineConnect, with "Sign in with Google" in the browser first: { url (folder link, empty = all of Drive), user: client id, pass: client secret }. Answers when the person came back. */
+  @PluginMethod
+  public void onlineGoogle(PluginCall call) {
+    online(call, (h, o) -> { if (!OnlineHub.supported()) throw new OnlineCore.NetError("input", "Servers need Android 8 or newer"); o.put("id", h.connectGoogle(call.getData(), a -> { Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(a)); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(i); })); });
+  }
+  /** { id } -> reads the server's song list; events onOnline meanwhile. -> { count, added, removed, skipped, failed } */
+  @PluginMethod
+  public void onlineSync(PluginCall call) {
+    online(call, (h, o) -> {
+      for (Map.Entry<String, String> e : albumCover.entrySet()) if (!new File(e.getValue()).isFile()) albumCover.remove(e.getKey());   // a picture that was cleaned up since is saved again
+      String id = call.getString("id", ""); o.put("result", h.sync(id, onlineTools, onlineTell(id)));
+    });
+  }
+  @PluginMethod
+  public void onlineChange(PluginCall call) { online(call, (h, o) -> h.change(call.getString("id", ""), call.getBoolean("on"), call.getString("name"))); }
+  @PluginMethod
+  public void onlineRemove(PluginCall call) { online(call, (h, o) -> h.remove(call.getString("id", ""))); }
+  @PluginMethod
+  public void onlineRemoveSong(PluginCall call) { online(call, (h, o) -> h.removeFile(Uri.parse(call.getString("uri", "")))); }
+  /** { on, type: http | socks5, host, port, user, pass? } (no pass = the saved one stays) */
+  @PluginMethod
+  public void onlineProxy(PluginCall call) { online(call, (h, o) -> h.setProxy(Boolean.TRUE.equals(call.getBoolean("on", false)), call.getString("type", "http"), call.getString("host", ""), call.getInt("port", 0), call.getString("user", ""), call.getString("pass"))); }
+  @PluginMethod
+  public void onlineProxyTest(PluginCall call) { online(call, (h, o) -> o.put("host", h.testProxy())); }
+
+  /** Android's own file picker: Google Drive, OneDrive, Dropbox, the phone ... The chosen songs are copied into the app. */
+  @PluginMethod
+  public void onlineAddFiles(PluginCall call) {
+    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
+    i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "audio/*", "application/ogg", "application/flac", "application/x-flac" }); i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+    startActivityForResult(call, i, "onlineFilesResult");
+  }
+  @ActivityCallback
+  private void onlineFilesResult(PluginCall call, ActivityResult r) {
+    if (call == null) return;
+    final Intent d = r.getData(); if (r.getResultCode() != Activity.RESULT_OK || d == null) { call.reject("cancelled"); return; }
+    final List<Uri> us = new ArrayList<>(); if (d.getClipData() != null) for (int i = 0; i < d.getClipData().getItemCount(); i++) us.add(d.getClipData().getItemAt(i).getUri()); else if (d.getData() != null) us.add(d.getData());
+    if (us.isEmpty()) { call.reject("cancelled"); return; }
+    online(call, (h, o) -> {
+      List<OnlineHub.Picked> l = new ArrayList<>(); for (Uri u : us) { OnlineHub.Picked p = new OnlineHub.Picked(); p.uri = u; p.name = displayName(u); if (!isAudioName(p.name)) { String m = getContext().getContentResolver().getType(u), x = m == null ? "" : m.contains("flac") ? ".flac" : m.equals("audio/mpeg") || m.equals("audio/mp3") ? ".mp3" : m.contains("mp4") || m.contains("m4a") ? ".m4a" : m.contains("opus") ? ".opus" : m.contains("ogg") ? ".ogg" : m.contains("wav") ? ".wav" : m.equals("audio/aac") ? ".aac" : ""; p.name += x; } l.add(p); }
+      o.put("result", h.addFiles(l, onlineTools, onlineTell(OnlineHub.FILES)));
+    });
   }
 
   /* ---------- v402 Perfect sync: the lyrics light each word up when the voice really sings it ---------- */
@@ -2376,7 +2465,12 @@ public class LiquidNative extends Plugin {
   }
 
   @PluginMethod
-  public void getSongInfo(PluginCall call) {
+  public void getSongInfo(final PluginCall call) {
+    if (OnlineHub.isOnline(call.getString("uri", ""))) { LIB_POOL.execute(new Runnable() { @Override public void run() { getSongInfoNow(call); } }); return; }
+    getSongInfoNow(call);
+  }
+
+  private void getSongInfoNow(PluginCall call) {
     try {
       Uri fl = Uri.parse(call.getString("uri", ""));
       JSObject o = new JSObject(), tags = new JSObject(), tech = new JSObject();

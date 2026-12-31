@@ -3,6 +3,8 @@ Java probes can COMPILE PlaybackService / AutoLibrary / CastBridge / AudioFxMath
 They only prove "this compiles against the API as remembered"; the real check is the GitHub build. add(stubs) updates a probe's stub dict in place."""
 
 EXTRA = {
+  # ---- online library: only what PlaybackService calls (the real file needs OkHttp + smbj; the GitHub build and online-library-test.yml compile it) ----
+  'com/liquid/flacplayer/OnlineDataSource.java': 'package com.liquid.flacplayer; final class OnlineDataSource { static androidx.media3.exoplayer.source.DefaultMediaSourceFactory media(android.content.Context c, androidx.media3.extractor.DefaultExtractorsFactory x){return null;} static androidx.media3.exoplayer.DefaultLoadControl load(int b){return null;} static void attach(android.content.Context c, androidx.media3.exoplayer.ExoPlayer p){} }',
   # ---- media3 session: library service (Android Auto) ----
   'androidx/media3/session/MediaSession.java': 'package androidx.media3.session; public class MediaSession { public static Callback cb; public static class ControllerInfo { public String pkg; public String getPackageName(){return pkg;} } '
     'public static final class MediaItemsWithStartPosition { public MediaItemsWithStartPosition(java.util.List<androidx.media3.common.MediaItem> l,int i,long p){} } '
